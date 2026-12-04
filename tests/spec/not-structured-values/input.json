@@ -1,0 +1,105 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NotObject": {
+        "description": "not of an object leaves the object type, which admits others: not is ignored, with a warning.",
+        "type": "object",
+        "properties": { "a": { "type": "string" } },
+        "not": { "const": { "a": "x" } }
+      },
+      "NotObjectOrString": {
+        "description": "Each kind stays.",
+        "type": ["object", "string"],
+        "properties": { "a": { "type": "string" } },
+        "not": { "const": { "a": "x" } }
+      },
+      "NotOpenObject": {
+        "description": "An object type of the keys it requires only, with one value each, admits other keys too: it is no one value, and stays, with a warning.",
+        "type": "object",
+        "required": ["a"],
+        "properties": { "a": { "const": "x" } },
+        "not": { "const": { "a": "x" } }
+      },
+      "NotForbiddenKey": {
+        "description": "A property that admits no value admits no object with it: not leaves out nothing, without a warning.",
+        "type": "object",
+        "properties": { "a": { "not": {} }, "b": { "type": "string" } },
+        "not": { "const": { "a": 1 } }
+      },
+      "NotEmptyOptional": {
+        "description": "An object type whose keys are optional admits the empty object.",
+        "type": "object",
+        "properties": { "a": { "type": "string" } },
+        "not": { "const": {} }
+      },
+      "ListedBesideRequired": {
+        "description": "A listed value not leaves out goes; a member that requires a key does not admit it, so there is no warning.",
+        "anyOf": [
+          { "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } },
+          { "enum": [{}, "b"] }
+        ],
+        "not": { "const": {} }
+      },
+      "ListedBesideIntersection": {
+        "description": "Nor does an intersection with an object type admit a string.",
+        "anyOf": [
+          { "type": "object", "properties": { "name": { "type": "string" } }, "allOf": [{ "$ref": "#/components/schemas/Base" }] },
+          { "enum": ["none", "b"] }
+        ],
+        "not": { "const": "none" }
+      },
+      "ListedBesideTuple": {
+        "description": "Nor a tuple a value of another kind or length.",
+        "anyOf": [
+          { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 1 },
+          { "enum": [[], "b", "c"] }
+        ],
+        "not": { "enum": [[], "c"] }
+      },
+      "ListedBesideRef": {
+        "description": "Nor a reference to a component whose type names another kind.",
+        "anyOf": [{ "$ref": "#/components/schemas/Base" }, { "enum": ["a", "b"] }],
+        "not": { "const": "a" }
+      },
+      "Base": { "type": "object", "properties": { "id": { "type": "string" } } },
+      "NotEmptyObject": {
+        "description": "So does an index signature.",
+        "type": "object",
+        "additionalProperties": { "type": "string" },
+        "not": { "const": {} }
+      },
+      "NotEmptyArray": {
+        "description": "So does an array type of that length.",
+        "type": "array",
+        "items": { "type": "string" },
+        "maxItems": 2,
+        "not": { "const": [] }
+      },
+      "NotPair": {
+        "description": "A tuple of other items than the array's admits it too.",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }, { "type": "string" }],
+        "items": false,
+        "minItems": 2,
+        "not": { "const": ["a", "b"] }
+      },
+      "NotListedObject": {
+        "description": "An object enum lists is left out, without a warning.",
+        "enum": [{ "a": "x" }, { "a": "y" }],
+        "not": { "const": { "a": "x" } }
+      },
+      "NotObjectByValue": {
+        "description": "Objects are the same value whatever the order of their keys and however their numbers are written.",
+        "enum": [{ "a": "x", "b": 1.0 }, { "a": "z" }],
+        "not": { "const": { "b": 1, "a": "x" } }
+      },
+      "NotNumberText": {
+        "description": "A number is its value, however it is written.",
+        "enum": [1.0, "y"],
+        "not": { "const": 1 }
+      }
+    }
+  }
+}

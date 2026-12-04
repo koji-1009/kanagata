@@ -477,6 +477,37 @@ export async function mediaTypeParameters(): Promise<void> {
 	await f.post("/urlencoded", { body: { a: "x" } });
 }
 
+interface CasePaths {
+	"/json": {
+		post: {
+			requestBody: { content: { "Application/JSON": { a: number } } };
+			responses: { 200: { content: { "Application/JSON": { b: number } } } };
+		};
+	};
+	"/multipart": {
+		post: {
+			requestBody: { content: { "Multipart/Form-Data": { f: Blob } } };
+			responses: { 204: Record<never, never> };
+		};
+	};
+	"/range": {
+		post: {
+			requestBody: { content: { "Application/*": { c: number } } };
+			responses: { 204: Record<never, never> };
+		};
+	};
+}
+
+export async function mediaTypeCase(): Promise<void> {
+	// A media type is read in any case, as the client reads it at run time.
+	const c = createClient<CasePaths>({ baseUrl: "https://api.test" });
+	await c.post("/json", { body: { a: 1 } });
+	await c.post("/multipart", { body: new FormData() });
+	await c.post("/range", { contentType: "application/x-thing", body: "x" });
+	const res = await c.post("/json", { body: { a: 1 }, parseAs: "json" });
+	if (res.status === 200) expectType<Equal<typeof res.data, { b: number }>>();
+}
+
 interface AnyBodyPaths {
 	"/any": {
 		post: {
@@ -757,6 +788,8 @@ interface JsonParsePaths {
 				202: { content: { "*/*": { c: number } } };
 				203: { content: { "application/*": { d: number } } };
 				204: Record<never, never>;
+				206: { content: { "*/*": Blob } };
+				207: { content: { "*/*": Blob | { e: number } } };
 			};
 		};
 	};
@@ -772,6 +805,10 @@ export async function parseAsJson(): Promise<void> {
 	if (res.status === 202) expectType<Equal<typeof res.data, { c: number }>>();
 	if (res.status === 203) expectType<Equal<typeof res.data, { d: number }>>();
 	if (res.status === 204) expectType<Equal<typeof res.data, undefined>>();
+	// Bytes a wildcard's schema says (`format: binary`, Blob) are no JSON: unknown.
+	if (res.status === 206) expectType<Equal<typeof res.data, unknown>>();
+	// So are they as one member of a union: the bytes could be any JSON.
+	if (res.status === 207) expectType<Equal<typeof res.data, unknown>>();
 	const thing = await api.get("/things/{id}", {
 		path: { id: 1 },
 		parseAs: "json",

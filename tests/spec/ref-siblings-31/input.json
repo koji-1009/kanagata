@@ -30,6 +30,12 @@
       "Negated": {
         "description": "An ignored keyword next to $ref is reported, as it would apply.",
         "$ref": "#/components/schemas/Base",
+        "not": { "const": { "id": "x" } }
+      },
+      "AnyValue": true,
+      "NegatedAny": {
+        "description": "A target without type admits it.",
+        "$ref": "#/components/schemas/AnyValue",
         "not": { "const": "x" }
       }
     }

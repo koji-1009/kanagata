@@ -23,6 +23,9 @@ export type repeated<T extends unknown[], N extends number, D extends string = \
   ? repeated<T, N, E, [...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...[[], T, [...T, ...T], [...T, ...T, ...T], [...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T]][F]]>
   : R;
 `,
+	lazy: `/** \`T\`, which TypeScript resolves only where it is used: a tuple's rest of it may reach the type being declared. */
+export type lazy<T> = T extends unknown ? T : never;
+`,
 	integers: `/** The integers the decimal texts \`S\` spell: \`\`integers<\`1\${0 | 1}\`>\`\` is \`10 | 11\`. */
 export type integers<S extends string> = S extends \`\${infer N extends number}\` ? N : never;
 `,
@@ -96,13 +99,20 @@ interface Member {
 	bounded: boolean;
 	/** Whether it uses `repeated`. */
 	repeated: boolean;
+	/** Whether it uses `lazy`. */
+	lazy: boolean;
 }
 
 /**
  * Items in a row. TypeScript bounds a length only item by item, so equal items in a row
- * are `...repeated<[T], n>` where that is shorter than writing each.
+ * are `...repeated<[T], n>` where that is shorter than writing each, and the item does not
+ * reach the type being declared (`back`): TypeScript resolves an argument of `repeated` as
+ * it resolves the type, so one that reaches it is a circular type (TS2456).
  */
-function runs(items: string[]): { parts: string[]; repeated: boolean } {
+function runs(
+	items: string[],
+	back: readonly boolean[] = [],
+): { parts: string[]; repeated: boolean } {
 	const parts: string[] = [];
 	let repeated = false;
 	for (let i = 0; i < items.length; ) {
@@ -111,7 +121,7 @@ function runs(items: string[]): { parts: string[]; repeated: boolean } {
 		while (j < items.length && items[j] === item) j++;
 		const n = j - i;
 		const run = `...repeated<[${item}], ${n}>`;
-		if (run.length < n * item.length + (n - 1) * 2) {
+		if (!back[i] && run.length < n * item.length + (n - 1) * 2) {
 			repeated = true;
 			parts.push(run);
 		} else for (let k = 0; k < n; k++) parts.push(item);
@@ -273,7 +283,7 @@ class Out {
 		if (t.items.length > MAX_ITEMS) {
 			const all = t.rest === undefined ? t.items : [...t.items, t.rest];
 			const text = this.text(array(union(all)), Prec.Union);
-			return [{ text, bounded: false, repeated: false }];
+			return [{ text, bounded: false, repeated: false, lazy: false }];
 		}
 		const { items, rest, k } = tupleShape(t);
 		const n = items.length;
@@ -284,8 +294,9 @@ class Out {
 					? (texts[i - 1] as string)
 					: this.text(item, Prec.Union),
 			);
+		const back = items.map((item) => this.reaches(item));
 		const exact = (length: number, more?: Ty): Member =>
-			this.row(texts.slice(0, length), more);
+			this.row(texts.slice(0, length), back, more);
 		if (t.min === n) return this.use([exact(n, rest)]);
 		// The items from `k` on are the rest's, or in a closed tuple, the last item's.
 		const last = (rest ?? items[n - 1]) as Ty;
@@ -297,6 +308,7 @@ class Out {
 						text: `${this.text(last, Prec.Postfix)}[]`,
 						bounded: false,
 						repeated: false,
+						lazy: false,
 					}
 				: exact(k, last);
 		if (rest !== undefined) return this.use([...shorter, tail]);
@@ -305,6 +317,7 @@ class Out {
 			text: `${tail.text} & { length: ${length.text} }`,
 			bounded: true,
 			repeated: tail.repeated || length.repeated,
+			lazy: tail.lazy,
 		};
 		const each: Member[] = [];
 		let size = -3;
@@ -319,17 +332,47 @@ class Out {
 		]);
 	}
 
-	/** Members written: the helper they use with them. */
+	/**
+	 * Whether a type reaches the type being declared, as TypeScript resolves it (see `runs`):
+	 * set for each declared type, the only ones outside an object type.
+	 */
+	back!: (t: Ty) => boolean;
+
+	/** How many object types the text being written is in. */
+	private inObject = 0;
+
+	/**
+	 * Whether TypeScript resolves a type as it resolves the type being declared, and so
+	 * reaches it there (`back`). A type inside an object type waits until it is used.
+	 */
+	private reaches(t: Ty): boolean {
+		return this.inObject === 0 && this.back(t);
+	}
+
+	/** Members written: the helpers they use with them. */
 	private use(members: Member[]): Member[] {
 		if (members.some((m) => m.repeated)) this.used.add("repeated");
+		if (members.some((m) => m.lazy)) this.used.add("lazy");
 		return members;
 	}
 
-	/** `[A, B, ...R[]]`: the items, and `rest` after them where it is given. */
-	private row(items: string[], rest?: Ty): Member {
-		const { parts, repeated } = runs(items);
-		if (rest !== undefined) parts.push(`...${this.text(rest, Prec.Postfix)}[]`);
-		return { text: `[${parts.join(", ")}]`, bounded: false, repeated };
+	/**
+	 * `[A, B, ...R[]]`: the items, and `rest` after them where it is given. TypeScript
+	 * resolves the array and tuple types of a rest as it resolves the type, so a rest with
+	 * one that reaches the type being declared is `...lazy<R>[]`, which it resolves where it
+	 * is used.
+	 */
+	private row(items: string[], back: readonly boolean[], rest?: Ty): Member {
+		const { parts, repeated } = runs(items, back);
+		const lazy =
+			rest !== undefined && containers(rest).some((c) => this.reaches(c));
+		if (rest !== undefined)
+			parts.push(
+				lazy
+					? `...lazy<${this.text(rest, Prec.Union)}>[]`
+					: `...${this.text(rest, Prec.Postfix)}[]`,
+			);
+		return { text: `[${parts.join(", ")}]`, bounded: false, repeated, lazy };
 	}
 
 	/**
@@ -394,6 +437,7 @@ class Out {
 		}
 		this.buf += "{\n";
 		this.depth++;
+		this.inObject++;
 		for (const p of props) {
 			if (p.doc !== undefined) this.doc(p.doc);
 			this.indent();
@@ -417,6 +461,7 @@ class Out {
 			this.ty(index, Prec.Union);
 			this.buf += ";\n";
 		}
+		this.inObject--;
 		this.depth--;
 		this.indent();
 		this.buf += "}";
@@ -471,6 +516,55 @@ interface Document {
 	decls: Decl[];
 }
 
+type RefTy = Extract<Ty, { kind: "ref" }>;
+
+/**
+ * The references TypeScript may resolve as it resolves a type: those it is a union or
+ * intersection of, and those of a tuple's items and rest and of an array's items, which
+ * may be arguments of `repeated` or a rest. One inside an object type waits until it is
+ * used.
+ */
+function eagerRefs(t: Ty, out: RefTy[] = []): RefTy[] {
+	if (t.kind === "ref") out.push(t);
+	else if (t.kind === "union" || t.kind === "inter")
+		for (const i of t.items) eagerRefs(i, out);
+	else if (t.kind === "tuple")
+		for (const i of t.rest === undefined ? t.items : [...t.items, t.rest])
+			eagerRefs(i, out);
+	else if (t.kind === "array") eagerRefs(t.elem, out);
+	return out;
+}
+
+/** The array and tuple types a type is, or is a union or intersection of. */
+function containers(t: Ty): Ty[] {
+	if (t.kind === "array" || t.kind === "tuple") return [t];
+	return t.kind === "union" || t.kind === "inter"
+		? t.items.flatMap(containers)
+		: [];
+}
+
+/** The declared types each declared type reaches through `eagerRefs`, by name. */
+function reach(decls: Decl[], name: Namer): (from: string) => Set<string> {
+	const tys = new Map(decls.map((d) => [d.name, d.ty]));
+	const known = new Map<string, Set<string>>();
+	return (from) => {
+		const done = known.get(from);
+		if (done !== undefined) return done;
+		const found = new Set<string>();
+		const stack = [from];
+		while (stack.length > 0)
+			for (const r of eagerRefs(tys.get(stack.pop() as string) as Ty)) {
+				const n = name(r.schema, r.view);
+				if (!found.has(n)) {
+					found.add(n);
+					stack.push(n);
+				}
+			}
+		known.set(from, found);
+		return found;
+	};
+}
+
 export function render(
 	doc: Document,
 	name: Namer,
@@ -486,7 +580,13 @@ export function render(
 		out.object(props);
 		out.buf += "\n";
 	}
+	const reaches = reach(doc.decls, name);
 	for (const decl of doc.decls) {
+		out.back = (t) =>
+			eagerRefs(t).some((r) => {
+				const n = name(r.schema, r.view);
+				return n === decl.name || reaches(n).has(decl.name);
+			});
 		out.buf += "\n";
 		if (decl.doc !== undefined) out.doc(decl.doc);
 		out.buf += `export type ${decl.name} = `;

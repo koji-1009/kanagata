@@ -22,7 +22,8 @@
           { "url": "../v2/{stage}", "variables": { "stage": { "enum": ["beta"], "default": "beta" } } },
           { "url": "../../v3" },
           { "url": "https://x.example.com/`${a}`" },
-          { "url": "https://ports.example.com:{port}", "variables": { "port": { "enum": ["443", 8443], "default": "443" } } }
+          { "url": "https://ports.example.com:{port}", "variables": { "port": { "enum": ["443", 8443], "default": "443" } } },
+          { "url": "{scheme}://api.example.com/v1", "variables": { "scheme": { "enum": ["http", "https"], "default": "https" } } }
         ],
         "responses": { "204": { "description": "ok" } }
       }

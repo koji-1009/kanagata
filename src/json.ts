@@ -353,6 +353,14 @@ class Parser {
 			case 0x75: {
 				// A UTF-16 code unit; a surrogate pair is two escapes, joined by the string.
 				const hex = this.src.slice(this.pos + 1, this.pos + 5);
+				if (!/^[0-9a-fA-F]{4}$/.test(hex)) {
+					// Input that ends within the digits ends within the string.
+					if (/^[0-9a-fA-F]*$/.test(hex)) {
+						this.pos = this.src.length;
+						throw this.err("unexpected end of input in string");
+					}
+					throw this.err("invalid escape sequence", start);
+				}
 				this.pos += 5;
 				return String.fromCharCode(Number.parseInt(hex, 16));
 			}

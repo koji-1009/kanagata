@@ -53,31 +53,40 @@ type Sendable<M extends string> = M extends unknown
 /** Union of every media type in `content`; `undefined` without content. */
 type Content<B> = B extends { content: infer C } ? C[keyof C] : undefined;
 
-/** Whether media type K is M, with or without parameters. */
-type IsMedia<K, M extends string> = K extends M | `${M};${string}`
-	? true
-	: false;
+/** Whether media type K is M (in lower case), in any case, with or without parameters. */
+type IsMedia<K, M extends string> =
+	Lowercase<K & string> extends M | `${M};${string}` ? true : false;
 
 /**
- * Media types whose content is typed by its schema and parsed as JSON: JSON ones, and the
- * wildcards that could be JSON (`*\/*`, `application/*`), as `isBinaryMedia` leaves them.
+ * Media types whose content is typed by its schema and parsed as JSON, in any case: JSON
+ * ones, and the wildcards that could be JSON (`*\/*`, `application/*`), as `isBinaryMedia`
+ * leaves them.
  */
-type KeepsSchema<K> = K extends
-	| "application/json"
-	| `application/json;${string}`
-	| `${string}+json`
-	| `${string}+json;${string}`
-	| "*/*"
-	| `*/*;${string}`
-	| "application/*"
-	| `application/*;${string}`
-	? true
-	: false;
+type KeepsSchema<K> =
+	Lowercase<K & string> extends
+		| "application/json"
+		| `application/json;${string}`
+		| `${string}+json`
+		| `${string}+json;${string}`
+		| "*/*"
+		| `*/*;${string}`
+		| "application/*"
+		| `application/*;${string}`
+		? true
+		: false;
 
-/** What `parseAs: "json"` gives: the schema of JSON media types, unknown for the others. */
+/**
+ * What `parseAs: "json"` gives: the schema of JSON media types, unknown for the others and
+ * for bytes a wildcard's schema says (Blob), which JSON is not, also as one member of it.
+ */
 type JsonContent<B> = B extends { content: infer C }
-	? { [K in keyof C]: KeepsSchema<K> extends true ? C[K] : unknown }[keyof C]
+	? {
+			[K in keyof C]: KeepsSchema<K> extends true ? NoBytes<C[K]> : unknown;
+		}[keyof C]
 	: undefined;
+
+/** A schema's type with each member that is bytes (Blob) as unknown: JSON of any value. */
+type NoBytes<T> = T extends Blob ? unknown : T;
 
 /** The raw bodies the client sends as they are (`isRawBody`) for a binary media type. */
 type RawBinary =
@@ -120,7 +129,7 @@ type BodyVariant<K, T> =
  * one the client encodes a value by (JSON, a form), so naming it takes a raw body.
  */
 type RangeVariant<K, T> = K extends `${infer R}/*` | `${infer R}/*;${string}`
-	? R extends "*" | "application"
+	? Lowercase<R> extends "*" | "application"
 		?
 				| { contentType: K; body: BodyOf<T> }
 				| {
@@ -478,6 +487,11 @@ function resolveBase(baseUrl: string): URL {
 		throw new TypeError(
 			`baseUrl ${JSON.stringify(baseUrl)} has no origin: write its scheme (https://…)`,
 		);
+	// fetch rejects a URL with credentials (`https://u:p@host`); the URL built from the base would drop them.
+	if (url.username !== "" || url.password !== "")
+		throw new TypeError(
+			`baseUrl ${JSON.stringify(baseUrl)} has credentials, which fetch rejects: send them in a header`,
+		);
 	return url;
 }
 
@@ -629,10 +643,11 @@ async function encodeBody(
 		if (type === "multipart/form-data") return form;
 		// fetch writes only multipart/form-data; its parts are named by the object's
 		// properties, which other multipart types allow (OpenAPI 3.1.1, "Encoding
-		// multipart Media Types").
+		// multipart Media Types"). The named type is sent as written, with the boundary.
 		const encoded = new Response(form);
 		const formType = encoded.headers.get("content-type") as string;
-		headers.set("content-type", formType.replace("multipart/form-data", type));
+		const boundary = formType.slice("multipart/form-data".length);
+		headers.set("content-type", `${contentType}${boundary}`);
 		return encoded.blob();
 	}
 	if (type === "application/x-www-form-urlencoded" && !raw) {

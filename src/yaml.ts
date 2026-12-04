@@ -66,6 +66,8 @@ export function parseYaml(src: string, warnings: Diag[]): Value {
 			return node.items.map((item, i) => convert(item, child(at, String(i))));
 		return scalar(node as Scalar);
 	};
+	// A document of comments alone has no node: its value is null (YAML 1.2, 9.1.4).
+	if (doc.contents === null) return null;
 	return convert(doc.contents, "#");
 }
 

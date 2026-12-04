@@ -86,6 +86,14 @@ test("invalid escapes", () => {
 	assert.deepEqual([e.col, e.msg], [2, "invalid escape sequence"]);
 	e = parseError('"\\');
 	assert.deepEqual([e.col, e.msg], [3, "unexpected end of input in string"]);
+	// \u takes exactly four hexadecimal digits (RFC 8259, 7).
+	for (const hex of ["00G1", "+041", " 041", "12", '12"']) {
+		e = parseError(`"x${esc(hex)}"`);
+		assert.deepEqual([e.col, e.msg], [3, "invalid escape sequence"], hex);
+	}
+	// Input that ends within the digits ends within the string.
+	e = parseError(`"x${esc("12")}`);
+	assert.deepEqual([e.col, e.msg], [7, "unexpected end of input in string"]);
 });
 
 test("syntax errors", () => {

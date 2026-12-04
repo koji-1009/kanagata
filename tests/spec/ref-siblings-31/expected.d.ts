@@ -23,6 +23,8 @@ export interface schemas {
   Described: Described;
   Holder: Holder;
   Negated: Negated;
+  AnyValue: AnyValue;
+  NegatedAny: NegatedAny;
 }
 
 export type Base = {
@@ -61,3 +63,8 @@ export type HolderInput = {
 
 /** An ignored keyword next to $ref is reported, as it would apply. */
 export type Negated = Base;
+
+export type AnyValue = unknown;
+
+/** A target without type admits it. */
+export type NegatedAny = AnyValue;

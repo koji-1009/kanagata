@@ -11,7 +11,32 @@
       "Any": {
         "description": "Without type the member admits any value outside its bounds' kind.",
         "allOf": [{ "minimum": 1, "maximum": 3 }]
-      }
+      },
+      "ListedAndBounded": {
+        "description": "allOf members are the same value: the values one lists are those the others' bounds admit.",
+        "allOf": [{ "enum": [200, 404] }, { "minimum": 400 }]
+      },
+      "ListedAndLength": {
+        "description": "And their lengths.",
+        "allOf": [{ "enum": ["ab", "c"] }, { "maxLength": 1 }]
+      },
+      "ListedBesideMember": {
+        "description": "And the values the schema itself lists, through members of members; true asks nothing.",
+        "enum": [1, 5, 9],
+        "allOf": [true, { "minimum": 3 }, { "allOf": [{ "maximum": 6 }] }]
+      },
+      "ListedBesideRef": {
+        "description": "And through references, to the schemas they reach and their members; one to true asks nothing.",
+        "enum": [1, 5, 9],
+        "allOf": [{ "$ref": "#/components/schemas/AtLeastThree" }, { "$ref": "#/components/schemas/Anything" }]
+      },
+      "Anything": true,
+      "AtLeastThree": {
+        "type": "integer",
+        "minimum": 3,
+        "allOf": [{ "$ref": "#/components/schemas/AtMostSix" }]
+      },
+      "AtMostSix": { "maximum": 6 }
     }
   }
 }

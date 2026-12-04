@@ -484,8 +484,10 @@ function serverUrls(owner: JsonObject, ownerAt: string): Ty[] | undefined {
 }
 
 function serverUrl(url: string, variables: Value | undefined): Ty {
-	// A URL with a scheme is absolute; otherwise what is left past ./ and ../ ends it.
-	const absolute = /^[a-z][a-z0-9+.-]*:/i.test(url);
+	// A URL with a scheme is absolute, a variable's or not (`{scheme}://`): a relative
+	// reference has no colon before its first slash (RFC 3986, 4.2). Otherwise what is
+	// left past ./ and ../ ends it.
+	const absolute = /^[^/?#]*:/.test(url);
 	const end = absolute
 		? url
 		: url.replace(/^(\.{1,2}\/)+/, "").replace(/^\//, "");
@@ -674,7 +676,7 @@ function content(
 		const mAt = child(base, mt);
 		// Bytes are bytes in a body a wildcard names, which is sent as it is, and in
 		// a multipart body's parts; elsewhere they are text in JSON or a form.
-		const pos = mt.startsWith("multipart/")
+		const pos = essence(mt).startsWith("multipart/")
 			? "parts"
 			: mt.includes("*")
 				? "body"

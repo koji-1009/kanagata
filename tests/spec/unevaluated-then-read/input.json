@@ -40,6 +40,14 @@
         "then": { "required": ["x"] },
         "unevaluatedProperties": false
       },
+      "IfInPatterns": {
+        "description": "Nor is one where if evaluates only what the schema's patterns evaluate anyway.",
+        "type": "object",
+        "patternProperties": { "^x-": { "type": "string" } },
+        "if": { "properties": { "x-kind": { "const": "a" } } },
+        "then": { "required": ["x-id"] },
+        "unevaluatedProperties": false
+      },
       "NotRead": {
         "description": "Without unevaluatedProperties, then is not read.",
         "type": "object",

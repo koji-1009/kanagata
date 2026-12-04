@@ -21,6 +21,21 @@
         },
         "responses": { "201": { "description": "uploaded" } }
       }
+    },
+    "/scans": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "Multipart/Form-Data": {
+              "schema": {
+                "type": "object",
+                "properties": { "scan": { "type": "string", "format": "binary" } }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "A media type's type and subtype are compared in any case: its parts are bytes too." } }
+      }
     }
   }
 }

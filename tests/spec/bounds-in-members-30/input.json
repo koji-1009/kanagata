@@ -1,0 +1,14 @@
+{
+  "openapi": "3.0.3",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Code": { "type": "object", "properties": { "n": { "type": "integer" } } },
+      "Listed": {
+        "description": "In 3.0 the keywords next to a member's $ref are ignored, so they leave out none of the values listed.",
+        "enum": [200, 404],
+        "allOf": [{ "$ref": "#/components/schemas/Code/properties/n", "minimum": 400, "allOf": [{ "maximum": 300 }] }]
+      }
+    }
+  }
+}

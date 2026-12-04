@@ -218,7 +218,7 @@ export function passingTarget(
  * it names one JSON Schema does not have; undefined without `type`, or next to a 3.0
  * `$ref`, which ignores it.
  */
-function typeKinds(cx: Ctx, v: JsonObject): string[] | undefined {
+export function typeKinds(cx: Ctx, v: JsonObject): string[] | undefined {
 	if (!cx.readsSiblings(v)) return undefined;
 	const t = v.get("type");
 	const kinds =

@@ -269,6 +269,17 @@ function evaluates(
 		);
 		// if and then evaluate where if admits the value; else where it does not.
 		const both = member(cond, child(at, "if"));
+		// Where if evaluates what the schema does not evaluate anyway, then holds there.
+		const ifAdds =
+			(!ev.all &&
+				(both.all ||
+					both.patterns.length > 0 ||
+					[...both.names].some(
+						(n) => !ev.names.has(n) && !ev.patterns.some((p) => matches(p, n)),
+					))) ||
+			(!ev.rest &&
+				(both.rest || both.length > ev.length || both.contained.length > 0)) ||
+			both.branches.length > 0;
 		const thenEv = member(then, child(at, "then"));
 		evaluateBoth(both, thenEv);
 		branch(() => inter([tys()[0], tys()[1]]), both);
@@ -278,8 +289,8 @@ function evaluates(
 				() => inter([not ?? UNKNOWN, tys()[2]]),
 				member(otherwise, child(at, "else")),
 			);
-		// Without else, then is read where it evaluates, though no type says where if fails.
-		else if (evaluatesAny(thenEv)) cx.thenRead(child(at, "if"));
+		// Without else, then is read where if and then evaluate, though no type says where if fails.
+		else if (ifAdds || evaluatesAny(thenEv)) cx.thenRead(child(at, "if"));
 	}
 	const ds = s.get("dependentSchemas");
 	for (const [k, d] of ds instanceof JsonObject ? ds.entries : [])

@@ -239,7 +239,9 @@ function loadText(cx: Ctx, url: string, text: string): Value {
 		for (const w of warnings) cx.warn(`${file}${w.at}`, w.msg);
 		return doc;
 	} catch (e) {
-		// The parsers throw only syntax errors, located by line and column.
+		// A problem at a node is located by its pointer in that file; a syntax error, by line and column.
+		if (e instanceof DiagError)
+			throw new DiagError(`${file}${e.diag.at}`, e.diag.msg);
 		const err = e as GenerateError;
 		throw new GenerateError(err.kind, `${file}:${err.message}`);
 	}

@@ -9,6 +9,7 @@ export interface schemas {
   InMember: InMember;
   InDependent: InDependent;
   ThenEvaluatesNothing: ThenEvaluatesNothing;
+  IfInPatterns: IfInPatterns;
   NotRead: NotRead;
   ThenPatterns: ThenPatterns;
   ThenMembers: ThenMembers;
@@ -56,6 +57,12 @@ export type InDependent = {
 export type ThenEvaluatesNothing = {
   kind?: string;
   x?: string;
+};
+
+/** Nor is one where if evaluates only what the schema's patterns evaluate anyway. */
+export type IfInPatterns = {
+  [key: `x-${string}`]: string;
+  [key: string]: unknown;
 };
 
 /** Without unevaluatedProperties, then is not read. */

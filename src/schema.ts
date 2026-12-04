@@ -11,7 +11,13 @@
 // (keys and object types), not.ts (`not` and `if`), oneof.ts, unevaluated.ts, number.ts.
 
 import { isBinaryMedia } from "./client.ts";
-import { escapeToken, JsonObject, unescapeToken, type Value } from "./json.ts";
+import {
+	escapeToken,
+	get,
+	JsonObject,
+	unescapeToken,
+	type Value,
+} from "./json.ts";
 import {
 	closedAmong,
 	closedKeys,
@@ -35,6 +41,7 @@ import {
 	passing,
 	passingTarget,
 	text,
+	typeKinds,
 	valueKinds,
 	widen,
 } from "./kinds.ts";
@@ -60,7 +67,13 @@ import {
 	readsKeys,
 } from "./object.ts";
 import { booleansListed, exclusive, shared } from "./oneof.ts";
-import { type Ctx, child, DiagError, type RawPosition } from "./pointer.ts";
+import {
+	type Ctx,
+	child,
+	DiagError,
+	type Hoisted,
+	type RawPosition,
+} from "./pointer.ts";
 import { wideForSize } from "./template.ts";
 import {
 	absent,
@@ -68,6 +81,7 @@ import {
 	BLOB,
 	BOOLEAN,
 	COMBINATIONS_LEFT_OUT,
+	equalValues,
 	INTEGER,
 	inter,
 	KIND_TY,
@@ -660,25 +674,35 @@ function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 		return t;
 	const not = excluded(cx, v) ?? NOTHING_EXCLUDED;
 	const out = not === NOTHING_EXCLUDED ? NO_TYS : not.map((x) => x.ty);
-	const members = booleansListed(t.kind === "union" ? t.items : [t], out);
-	const listed = (m: Ty) =>
-		out.some(
-			(x) =>
-				x.kind === m.kind &&
-				(m.kind !== "lit" ||
-					x === m ||
-					(x as { text: string }).text === m.text),
-		);
-	// The keywords are read where there are literals to drop.
-	const admits = members.some((m) => m.kind === "lit")
-		? admitting(cx, v)
+	// The literals are the members of the type, or of a union it is the intersection of
+	// (with a reference to an allOf member).
+	const parts = t.kind === "inter" ? t.items : [t];
+	const membersOf = (p: Ty) => (p.kind === "union" ? p.items : [p]);
+	// The keywords are read where there are literals to drop: the schema's, and those of
+	// its allOf members and the schemas they reach, which are the same value.
+	const admits = parts.some((p) => membersOf(p).some((m) => m.kind === "lit"))
+		? allAdmitting(withAllOf(cx, v).map((s) => admitting(cx, s)))
 		: () => true;
+	const admitted = (p: Ty) =>
+		membersOf(p).every(admits) ? p : union(membersOf(p).filter(admits));
+	if (t.kind === "inter" && !t.items.every((p) => admitted(p) === p))
+		t = inter(t.items.map(admitted));
+	const members = booleansListed(membersOf(t), out);
+	// A member is left out where it is one of those values: an object type admits other
+	// objects than the one `not` lists, and `1.0` is `1`.
+	const listed = (m: Ty) => out.some((x) => equalValues(x, m));
 	const keep = (m: Ty) => admits(m) && !listed(m);
 	const kept = members.every(keep) ? t : union(members.filter(keep));
-	// A value `not` lists that a member may admit other than by listing it (`string` for
-	// "a", a reference) stays in that member: `not` is ignored where it leaves out nothing,
-	// and for those values where it leaves out others.
-	const stay = not.filter((x) => members.some((m) => mayAdmit(m, x.ty)));
+	// A value `not` lists that a member it does not leave out may admit other than by
+	// listing it (`string` for "a", a reference) stays in that member: `not` is ignored
+	// where it leaves out nothing, and for those values where it leaves out others.
+	const kindsOf = (key: string) => {
+		const s = componentSchema(cx, key);
+		return s instanceof JsonObject ? typeKinds(cx, s) : undefined;
+	};
+	const stay = not.filter((x) =>
+		members.some((m) => !listed(m) && mayAdmit(m, x.ty, kindsOf)),
+	);
 	if (stay.length > 0 && !members.some(listed))
 		cx.warn(child(at, "not"), "not cannot be expressed in TypeScript; ignored");
 	else
@@ -688,6 +712,41 @@ function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 				"not: leaving out this value cannot be expressed in TypeScript; ignored",
 			);
 	return kept;
+}
+
+/**
+ * A schema, its `allOf` members and the schemas its references reach, at any depth: the
+ * same value, which all their keywords ask of, each read once. Next to a 3.0 `$ref` the
+ * keywords are ignored, and the schema it reaches is read.
+ */
+function withAllOf(
+	cx: Ctx,
+	v: JsonObject,
+	seen = new Set<string>(),
+): JsonObject[] {
+	const out = cx.readsSiblings(v) ? [v] : [];
+	for (const reached of cx.eachTarget(v, seen, (t) =>
+		t.value instanceof JsonObject ? withAllOf(cx, t.value, seen) : [],
+	))
+		out.push(...reached);
+	const all = out[0] === v ? v.get("allOf") : undefined;
+	for (const m of Array.isArray(all) ? all : [])
+		if (m instanceof JsonObject) out.push(...withAllOf(cx, m, seen));
+	return out;
+}
+
+/** Whether every one of these admits a type. */
+const allAdmitting =
+	(admits: ((t: Ty) => boolean)[]) =>
+	(t: Ty): boolean =>
+		admits.every((a) => a(t));
+
+/** The schema a reference's key names: a component, or one hoisted from another file. */
+function componentSchema(cx: Ctx, key: string): Value | undefined {
+	if (!cx.schemas.has(key))
+		return (cx.hoisted.find((h) => h.key === key) as Hoisted).value;
+	const raw = get(get(get(cx.root, "components"), "schemas"), key) as Value;
+	return cx.schemaObject(raw);
 }
 
 /**

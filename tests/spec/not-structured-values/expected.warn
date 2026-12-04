@@ -1,0 +1,7 @@
+#/components/schemas/NotObject/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NotObjectOrString/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NotOpenObject/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NotEmptyOptional/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NotEmptyObject/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NotEmptyArray/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NotPair/not: not cannot be expressed in TypeScript; ignored
