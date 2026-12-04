@@ -90,6 +90,7 @@ export type Region = {
   country?: {
     code?: CountryCode;
   };
+  office?: Address | "y";
 };
 
 export type CountryCode = string;

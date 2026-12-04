@@ -1,1 +1,2 @@
 #/components/schemas/Negated/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NegatedAny/not: not cannot be expressed in TypeScript; ignored

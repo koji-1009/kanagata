@@ -1,0 +1,62 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Expression": {
+        "description": "Items that are the type itself are written each: `repeated<[Expression], 4>` would reach the type while TypeScript resolves it (TS2456).",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "$ref": "#/components/schemas/Expression" }, "minItems": 4 }
+        ]
+      },
+      "FilterGroup": {
+        "description": "The same after other items.",
+        "anyOf": [
+          { "type": "string" },
+          {
+            "type": "array",
+            "prefixItems": [{ "enum": ["and", "or"] }],
+            "items": { "$ref": "#/components/schemas/FilterGroup" },
+            "minItems": 4
+          }
+        ]
+      },
+      "OuterList": {
+        "description": "And through another component that reaches back.",
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/InnerValue" },
+        "minItems": 4
+      },
+      "InnerValue": {
+        "anyOf": [
+          { "type": "string" },
+          { "$ref": "#/components/schemas/OuterList" }
+        ]
+      },
+      "Matrix": {
+        "description": "Items that are arrays of the type itself are written each, and their rest is `lazy`: TypeScript would resolve `...Matrix[][]` while it resolves the type.",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "type": "array", "items": { "$ref": "#/components/schemas/Matrix" } }, "minItems": 4 }
+        ]
+      },
+      "Tree": {
+        "description": "Inside an object type, TypeScript resolves the items where they are used: they are repeated.",
+        "type": "object",
+        "properties": {
+          "children": { "type": "array", "items": { "$ref": "#/components/schemas/Tree" }, "minItems": 8 }
+        }
+      },
+      "LeafValue": {
+        "enum": ["a", "b"]
+      },
+      "LeafRow": {
+        "description": "A component that does not reach back is repeated.",
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/LeafValue" },
+        "minItems": 4
+      }
+    }
+  }
+}

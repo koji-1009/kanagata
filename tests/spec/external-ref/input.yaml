@@ -15,4 +15,9 @@ components:
           type: object
           properties:
             code: { $ref: "#/components/schemas/CountryCode" }
+        # The type of a schema from another file says a string is none of its values: not
+        # leaves out the one listed beside it, without a warning.
+        office:
+          anyOf: [{ $ref: schemas/Address.yaml }, { enum: [x, y] }]
+          not: { const: x }
     CountryCode: { type: string }

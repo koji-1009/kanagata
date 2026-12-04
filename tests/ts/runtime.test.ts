@@ -464,6 +464,12 @@ test("a relative baseUrl resolves against the page on every call, as fetch does"
 				'baseUrl "localhost:3000/api" has no origin: write its scheme (https://…)',
 		},
 	);
+	// fetch sends no URL with credentials, so neither does the client, rather than drop them.
+	for (const baseUrl of ["https://u:p@api.test", "https://u@api.test"])
+		await assert.rejects(loose({ baseUrl, fetch: rec.fetch }).get("/x"), {
+			name: "TypeError",
+			message: `baseUrl ${JSON.stringify(baseUrl)} has credentials, which fetch rejects: send them in a header`,
+		});
 	try {
 		page.location = { href: "https://app.test/a/b" };
 		await assert.rejects(
@@ -527,6 +533,18 @@ test("a wildcard contentType (*/*, application/*) is not a content-type: the bod
 		rec.request(2).headers.get("content-type"),
 		"text/plain;charset=UTF-8",
 	);
+	// Naming JSON, a string is a JSON value; JSON text already encoded goes as a Blob.
+	await client(rec).post("/a", {
+		body: '{"a":1}',
+		contentType: "application/json",
+	});
+	assert.equal(await rec.request(3).text(), '"{\\"a\\":1}"');
+	await client(rec).post("/a", {
+		body: new Blob(['{"a":1}']),
+		contentType: "application/json",
+	});
+	assert.equal(await rec.request(4).text(), '{"a":1}');
+	assert.equal(rec.request(4).headers.get("content-type"), "application/json");
 });
 
 test("contentType: an object body is URL-encoded", async () => {
@@ -700,12 +718,14 @@ test("contentType: an object body for another multipart type is sent as its name
 				new File(["b"], "b.txt", { type: "text/plain" }),
 			],
 		},
-		contentType: "multipart/related",
+		// Sent as written, parameters included (multipart/related requires `type`, RFC 2387), with the boundary.
+		contentType: 'Multipart/Related; type="application/json"',
 	});
 	const related = rec.request(1);
-	const relatedBoundary = /^multipart\/related; boundary=(.+)$/.exec(
-		related.headers.get("content-type") ?? "",
-	)?.[1];
+	const relatedBoundary =
+		/^Multipart\/Related; type="application\/json"; boundary=(.+)$/.exec(
+			related.headers.get("content-type") ?? "",
+		)?.[1];
 	assert.ok(relatedBoundary);
 	await assertFiles(
 		await new Response(await related.blob(), {

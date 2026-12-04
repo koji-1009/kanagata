@@ -17,6 +17,7 @@ import {
 	type Ty,
 	UNKNOWN,
 	union,
+	valueIdentity,
 } from "./ty.ts";
 import { asserted, isAnnotation, REFS, refsAndAnnotations } from "./vocab.ts";
 
@@ -31,9 +32,13 @@ import { asserted, isAnnotation, REFS, refsAndAnnotations } from "./vocab.ts";
  */
 export function shared(cx: Ctx, schemas: Value[], tys: Ty[]): Ty[] {
 	const listed = (t: Ty): Ty[] => (t.kind === "union" ? t.items : [t]);
-	// A literal or null by its text, so that each is counted once per member.
+	// A literal or null by its value (`1` is `1.0`), so that each is counted once per member.
 	const key = (m: Ty): string | undefined =>
-		m.kind === "null" ? "null" : m.kind === "lit" ? `lit:${m.text}` : undefined;
+		m.kind === "null"
+			? "null"
+			: m.kind === "lit"
+				? valueIdentity(m)
+				: undefined;
 	const values = tys
 		.flatMap(listed)
 		.filter((m) => m.kind === "lit" || m.kind === "null");

@@ -33,7 +33,7 @@ export interface Diag {
 const IF_IGNORED =
 	"if / then / else cannot be expressed in TypeScript; ignored";
 const THEN_READ =
-	"if / then cannot be expressed in TypeScript; then is read only for the properties and items it evaluates";
+	"if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate";
 const ELSE_READ =
 	"if / then / else: which values if does not admit cannot be expressed in TypeScript; else is read for every value";
 

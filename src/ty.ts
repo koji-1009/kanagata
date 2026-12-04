@@ -1488,17 +1488,45 @@ function numberKey(text: string): string {
 }
 
 /**
- * A key literal types have alike where `equalValues` reads them as one value: a literal's
- * value, another type's structure.
+ * The object types `literal` made: of one value each. Another object type of the same
+ * properties admits other keys too.
  */
-export const valueIdentity = (t: Ty): string =>
-	t.kind === "lit" ? `lit${valueKey(t)}` : structure(t);
+const literalObjects = new WeakSet<Ty>();
 
-/** Whether two types of JSON values are the same value: literals by value (`1` and `1.0`), others by structure. */
-export function equalValues(a: Ty, b: Ty): boolean {
-	return a.kind === "lit" && b.kind === "lit"
-		? valueKey(a) === valueKey(b)
-		: equal(a, b);
+/**
+ * The key of the one JSON value a type admits, as `literal` makes it: a literal by its value,
+ * an object by its keys in any order, an array by its items; undefined for another type.
+ */
+function jsonValueKey(t: Ty): string | undefined {
+	if (t.kind === "lit") return `lit${valueKey(t)}`;
+	if (t.kind === "null") return "null";
+	if (t.kind === "map")
+		return t.props.length === 0 && t.index === NEVER && t.keyed === undefined
+			? "{}"
+			: undefined;
+	if (t.kind === "tuple") {
+		if (t.rest !== undefined || t.min !== t.items.length) return undefined;
+		const items = t.items.map(jsonValueKey);
+		return items.includes(undefined) ? undefined : `[${items.join(",")}]`;
+	}
+	if (!literalObjects.has(t)) return undefined;
+	const entries: string[] = [];
+	for (const p of (t as Extract<Ty, { kind: "object" }>).props) {
+		const v = jsonValueKey(p.ty) as string;
+		entries.push(`${JSON.stringify(p.key)}:${v}`);
+	}
+	return `{${entries.sort().join(",")}}`;
+}
+
+/** The key of the JSON value of a type `literal` makes (`jsonValueKey`): equal for equal values. */
+export const valueIdentity = (t: Ty): string => jsonValueKey(t) as string;
+
+/**
+ * Whether a type is the JSON value of `v`, a type `literal` made: of that one value (`1`
+ * is `1.0`, `{ a, b }` is `{ b, a }`), not a type of more values that admits it.
+ */
+export function equalValues(v: Ty, t: Ty): boolean {
+	return jsonValueKey(v) === jsonValueKey(t);
 }
 
 /** The exact type of a JSON value: objects become object types with every key required, arrays become closed tuples. */
@@ -1508,10 +1536,12 @@ export function literal(v: Value): Ty {
 	if (v instanceof JsonObject) {
 		// `{}` would admit any non-nullish value; an empty const object admits no keys.
 		if (v.entries.length === 0) return { kind: "map", props: [], index: NEVER };
-		return {
+		const t: Ty = {
 			kind: "object",
 			props: v.entries.map(([k, x]) => prop(k, literal(x))),
 		};
+		literalObjects.add(t);
+		return t;
 	}
 	return lit(toJson(v as string | boolean | JsonNumber));
 }

@@ -7,6 +7,13 @@ export interface operations {}
 export interface schemas {
   Decimal: Decimal;
   Any: Any;
+  ListedAndBounded: ListedAndBounded;
+  ListedAndLength: ListedAndLength;
+  ListedBesideMember: ListedBesideMember;
+  ListedBesideRef: ListedBesideRef;
+  Anything: Anything;
+  AtLeastThree: AtLeastThree;
+  AtMostSix: AtMostSix;
 }
 
 /** Numbers between bounds are no union. */
@@ -14,3 +21,21 @@ export type Decimal = number;
 
 /** Without type the member admits any value outside its bounds' kind. */
 export type Any = unknown;
+
+/** allOf members are the same value: the values one lists are those the others' bounds admit. */
+export type ListedAndBounded = 404;
+
+/** And their lengths. */
+export type ListedAndLength = "c";
+
+/** And the values the schema itself lists, through members of members; true asks nothing. */
+export type ListedBesideMember = 5;
+
+/** And through references, to the schemas they reach and their members; one to true asks nothing. */
+export type ListedBesideRef = 5 & AtLeastThree & Anything;
+
+export type Anything = unknown;
+
+export type AtLeastThree = AtMostSix & number;
+
+export type AtMostSix = unknown;

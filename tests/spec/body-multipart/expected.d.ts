@@ -17,6 +17,20 @@ export interface paths {
       };
     };
   };
+  "/scans": {
+    post: {
+      requestBody?: {
+        content: {
+          "Multipart/Form-Data": {
+            scan?: Blob;
+          };
+        };
+      };
+      responses: {
+        201: {};
+      };
+    };
+  };
 }
 
 export interface operations {}

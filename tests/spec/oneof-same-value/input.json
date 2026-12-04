@@ -1,0 +1,16 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "SameNumber": {
+        "description": "oneOf compares numbers by value: 1 and 1.0 are one value two members admit, so neither does.",
+        "oneOf": [{ "const": 1 }, { "const": 1.0 }, { "const": "x" }]
+      },
+      "SameInEnums": {
+        "description": "So are 100 and 1e2.",
+        "oneOf": [{ "enum": [100, 2] }, { "enum": [1e2, 3] }]
+      }
+    }
+  }
+}
