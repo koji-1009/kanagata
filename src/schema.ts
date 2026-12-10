@@ -1258,17 +1258,17 @@ function typed(
 }
 
 /**
- * Raw bytes: `format: binary` (3.0), or a binary `contentMediaType` without a
- * `contentEncoding` (3.1; with base64 and the like it is text).
+ * Raw bytes: `format: binary` (3.0), or (3.1) a string not encoded as text (no
+ * `contentEncoding`, or MIME's identity `binary`; base64 and the like are text) whose
+ * content is binary: a binary `contentMediaType`, or none with `contentEncoding`, which
+ * OAS takes as `application/octet-stream`.
  */
 function isBinaryString(v: JsonObject): boolean {
 	if (v.str("format") === "binary") return true;
+	const encoding = v.get("contentEncoding");
+	if (encoding !== undefined && encoding !== "binary") return false;
 	const media = v.str("contentMediaType");
-	return (
-		media !== undefined &&
-		v.get("contentEncoding") === undefined &&
-		isBinaryMedia(media)
-	);
+	return media === undefined ? encoding === "binary" : isBinaryMedia(media);
 }
 
 /** The lesser of two bounds, either of which may be none. */

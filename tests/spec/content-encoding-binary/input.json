@@ -1,0 +1,39 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/files": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "description": "contentEncoding: binary is MIME's identity encoding: the part is raw octets, application/octet-stream unless contentMediaType says otherwise.",
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "contentEncoding": "binary" },
+                  "files": { "type": "array", "items": { "type": "string", "contentEncoding": "binary" } },
+                  "image": { "type": "string", "contentMediaType": "image/png", "contentEncoding": "binary" },
+                  "note": { "type": "string", "contentMediaType": "text/plain", "contentEncoding": "binary" },
+                  "thumbnail": { "type": "string", "contentEncoding": "base64" }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string", "contentEncoding": "binary" }
+                }
+              }
+            },
+            "*/*": {
+              "schema": { "type": "string", "contentEncoding": "binary" }
+            }
+          }
+        },
+        "responses": { "204": { "description": "stored" } }
+      }
+    }
+  }
+}
