@@ -1179,6 +1179,86 @@ test("a multipart field that is an object is a JSON part with content-type appli
 	);
 });
 
+test("a form field in the content type the call names: its part says it, a JSON type's value JSON, another's its text", async () => {
+	const rec = recorder();
+	await client(rec).post("/f", {
+		body: {
+			sdp: "v=0",
+			meta: { k: 1 },
+			id: "a",
+			rows: ["<r/>", null, "<s/>"],
+			skip: null,
+			image: new Blob(["i"], { type: "image/png" }),
+			plain: "p",
+		},
+		contentType: "multipart/form-data",
+		style: {
+			body: {
+				sdp: "application/sdp",
+				meta: "application/json; charset=utf-8",
+				id: "application/json",
+				rows: "application/xml",
+				skip: "application/xml",
+				image: "image/png",
+			},
+		},
+	});
+	const req = rec.request(0);
+	const boundary = /boundary=(.+)$/.exec(
+		req.headers.get("content-type") ?? "",
+	)?.[1];
+	const part = (name: string, type: string | undefined, content: string) =>
+		`--${boundary}\r\nContent-Disposition: form-data; name="${name}"${type === undefined ? "" : `\r\nContent-Type: ${type}`}\r\n\r\n${content}\r\n`;
+	assert.equal(
+		await req.text(),
+		[
+			part("sdp", "application/sdp", "v=0"),
+			part("meta", "application/json; charset=utf-8", '{"k":1}'),
+			// A string is JSON text under a JSON type.
+			part("id", "application/json", '"a"'),
+			part("rows", "application/xml", "<r/>"),
+			part("rows", "application/xml", "<s/>"),
+			// A Blob is a file with its own type.
+			`--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="blob"\r\nContent-Type: image/png\r\n\r\ni\r\n`,
+			part("plain", undefined, "p"),
+			`--${boundary}--\r\n`,
+		].join(""),
+	);
+
+	await client(rec).post("/f", {
+		body: { id: "a b", n: 1, rows: ["x", "y"], skip: undefined, doc: "<d/>" },
+		contentType: "application/x-www-form-urlencoded",
+		style: {
+			body: {
+				id: "application/json",
+				n: "application/json",
+				rows: "text/csv",
+				skip: "application/json",
+				doc: "application/xml",
+			},
+		},
+	});
+	assert.equal(
+		await rec.request(1).text(),
+		"id=%22a%20b%22&n=1&rows=x&rows=y&doc=%3Cd%2F%3E",
+	);
+	// The field repeats whatever arrayFormat says.
+	await client(rec, { arrayFormat: "comma" }).post("/f", {
+		body: { rows: ["x", "y"] },
+		contentType: "application/x-www-form-urlencoded",
+		style: { body: { rows: "text/csv" } },
+	});
+	assert.equal(await rec.request(2).text(), "rows=x&rows=y");
+	await assert.rejects(
+		client(rec).post("/f", {
+			body: { doc: [new Blob(["d"])] },
+			contentType: "application/x-www-form-urlencoded",
+			style: { body: { doc: "application/xml" } },
+		}),
+		{ message: "a Blob cannot be URL-encoded: doc" },
+	);
+});
+
 test("contentType: an object body for another multipart type is sent as its named parts", async () => {
 	const rec = recorder();
 	await client(rec).post("/f", {

@@ -1,0 +1,87 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Content types", "version": "1" },
+  "paths": {
+    "/calls": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sdp": { "type": "string" },
+                  "session": { "$ref": "#/components/schemas/Session" },
+                  "meta": { "type": "object" },
+                  "notes": { "type": "string" },
+                  "image": { "type": "string", "contentMediaType": "image/png" },
+                  "doc": { "type": "object" },
+                  "any": {},
+                  "rows": { "type": "array", "items": { "type": "object" } },
+                  "flags": { "type": "array", "items": { "type": "integer" } },
+                  "wild": { "type": "string" },
+                  "styled": { "type": "object" },
+                  "maybe": { "type": ["array", "null"], "items": { "type": "string" } },
+                  "objs": { "$ref": "#/components/schemas/Objs" },
+                  "ranged": { "type": "string" },
+                  "upper": { "type": "object" }
+                },
+                "required": ["sdp"]
+              },
+              "encoding": {
+                "sdp": { "contentType": "application/sdp" },
+                "session": { "contentType": "application/json" },
+                "meta": { "contentType": "application/json; charset=utf-8" },
+                "notes": { "contentType": "text/plain" },
+                "image": { "contentType": "image/png, image/jpeg" },
+                "doc": { "contentType": "application/xml, text/csv" },
+                "any": { "contentType": "text/*" },
+                "rows": { "contentType": "application/xml" },
+                "flags": { "contentType": "text/plain" },
+                "wild": { "contentType": "*/*" },
+                "styled": { "style": "deepObject", "contentType": "application/xml" },
+                "maybe": { "contentType": "application/json" },
+                "objs": { "contentType": "application/json" },
+                "ranged": { "contentType": "Text/*; charset=utf-8, */*" },
+                "upper": { "contentType": "Application/JSON" }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "note": { "type": "string" }
+                },
+                "additionalProperties": false
+              },
+              "encoding": {
+                "id": { "contentType": "application/json" },
+                "note": { "contentType": "text/plain" }
+              }
+            },
+            "multipart/mixed": {
+              "schema": { "type": "object", "properties": { "a": { "type": "object" } } },
+              "encoding": { "a": { "contentType": "application/xml" } }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Session": { "type": "object", "properties": { "model": { "type": "string" } } },
+      "Objs": { "type": "array", "items": { "$ref": "#/components/schemas/Session" } }
+    }
+  }
+}

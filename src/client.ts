@@ -110,28 +110,85 @@ type BodyOf<T> = unknown extends T
  * encoding; it may be left out for application/json, which is what is sent then, and
  * for a FormData or URLSearchParams, which carry their own.
  */
-type BodyVariant<K, T, S> =
+type BodyVariant<K, T, E> =
 	IsMedia<K, "application/json"> extends true
 		? { contentType?: K; body: BodyOf<T> }
 		: IsMedia<K, "multipart/form-data"> extends true
-			?
-					| ({ contentType: K; body: BodyOf<T> } & S)
-					| { contentType?: K; body: FormData }
+			? FormVariant<K, T, E> | { contentType?: K; body: FormData }
 			: IsMedia<K, "application/x-www-form-urlencoded"> extends true
-				?
-						| ({ contentType: K; body: BodyOf<T> } & S)
-						| { contentType?: K; body: URLSearchParams }
-				: RangeVariant<K, T>;
+				? FormVariant<K, T, E> | { contentType?: K; body: URLSearchParams }
+				: K extends `${string}/*` | `${string}/*;${string}`
+					? RangeVariant<K, T>
+					: Lowercase<K & string> extends `multipart/${string}`
+						? FormVariant<K, T, E>
+						: RangeVariant<K, T>;
 
 /**
- * The styles a form body of media type K declares for its fields, which a call that
- * encodes the body names: `{ style: { body } }`; nothing when it declares none.
+ * A form body the client encodes from a value: with the styles and content types its
+ * fields declare (E), which the call names (`{ style: { body: E } }`), and a field that
+ * declares a content type other than JSON passed as the text of that type.
  */
-type FormStyle<B, K> = B extends { style: infer S }
+type FormVariant<K, T, E> = [E] extends [never]
+	? { contentType: K; body: BodyOf<T> }
+	: { contentType: K; body: BodyOf<FormText<T, E>>; style: { body: E } };
+
+/**
+ * A form's fields, those E declares a content type for that is not JSON as the text of
+ * that type (`string`, `string[]` for an array, whose items it applies to each).
+ */
+type FormText<T, E> = E extends string
+	? T
+	: T extends object
+		? {
+				[F in keyof T]: F extends keyof E ? FieldOf<T[F], E[F]> : T[F];
+			}
+		: T;
+
+/**
+ * A field's value where it is sent as M: its own under a style or a JSON type, the text
+ * of any other content type; for a list, or a range that covers JSON types (`*\/*`,
+ * `application/*`), either, as the call picks.
+ */
+type FieldOf<V, M> = M extends `${string}/${string}`
+	? IsJsonType<M> extends true
+		? V
+		: [Extract<"application/json" | "application/x+json", M>] extends [never]
+			? TextOf<V>
+			: V | TextOf<V>
+	: V;
+
+/** Whether a declared content type is JSON: its essence, as the client reads it. */
+type IsJsonType<M> =
+	TypeEssence<Lowercase<M & string>> extends
+		| "application/json"
+		| `${string}+json`
+		? true
+		: false;
+
+/** A media type without its parameters and the spaces around it. */
+type TypeEssence<M> = M extends `${infer E};${string}` ? Trim<E> : Trim<M>;
+
+type Trim<S> = S extends ` ${infer R}` | `${infer R} ` ? Trim<R> : S;
+
+/**
+ * The text of a field's value: `string`, for an array each item's; undefined and null
+ * as they are, and anything (an untyped field) as it is.
+ */
+type TextOf<V> = unknown extends V
+	? V
+	: Extract<V, undefined | null> | TextItem<NonNullable<V>>;
+
+type TextItem<V> = V extends readonly unknown[] ? string[] : string;
+
+/**
+ * The styles and content types a form body of media type K declares for its fields,
+ * which a call that encodes the body names; never when it declares none.
+ */
+type FormEntry<B, K> = B extends { style: infer S }
 	? K extends keyof S
-		? { style: { body: S[K] } }
-		: Empty
-	: Empty;
+		? S[K]
+		: never
+	: never;
 
 /**
  * A media type range (`image/*`) is named as written, or as a media type it covers
@@ -151,7 +208,7 @@ type RangeVariant<K, T> = K extends `${infer R}/*` | `${infer R}/*;${string}`
 
 type BodyVariants<B> = B extends { content: infer C }
 	? {
-			[K in keyof C & string]: BodyVariant<K, C[K], FormStyle<B, K>>;
+			[K in keyof C & string]: BodyVariant<K, C[K], FormEntry<B, K>>;
 		}[keyof C & string]
 	: never;
 
@@ -728,11 +785,13 @@ async function encodeBody(
 	}
 	if (type?.startsWith("multipart/") && !raw) {
 		const parts: FormPart[] = [];
-		// Fields have styles in multipart/form-data only (OpenAPI 3.1 and later).
+		// Fields have styles in multipart/form-data only (OpenAPI 3.1 and later); content
+		// types in every multipart type.
 		formFields(
 			fields(type),
 			(...part) => parts.push(part),
-			type === "multipart/form-data" ? style : undefined,
+			style,
+			type === "multipart/form-data",
 		);
 		headers.delete("content-type");
 		if (
@@ -853,9 +912,30 @@ function isMap(value: unknown): value is object {
 /**
  * A style a call names for a parameter or form field, which its document declares: a
  * literal the generated types require (`deepObject`, `form-unexploded`, `label-exploded`,
- * `form+reserved`, …), for every one of a location or by name.
+ * `form+reserved`, …), for every one of a location or by name; for a form body's field,
+ * a content type it declares (`application/xml`), which has a `/`.
  */
 type StyleEntry = string | Record<string, string>;
+
+/** The content type a call names for a form field, if it names one. */
+function mediaOf(
+	entry: StyleEntry | undefined,
+	name: string,
+): string | undefined {
+	const named =
+		typeof entry === "object" && Object.hasOwn(entry, name)
+			? entry[name]
+			: undefined;
+	return named?.includes("/") ? named : undefined;
+}
+
+/**
+ * A form field's value in the content type the call names: JSON text under a JSON type,
+ * a string included; its text under any other.
+ */
+function mediaText(type: string, value: unknown): string {
+	return isJsonMedia(essence(type)) ? JSON.stringify(value) : scalar(value);
+}
 
 /** A style, whether it explodes, and whether it allows reserved characters (allowReserved). */
 interface Declared {
@@ -878,7 +958,8 @@ function styleOf(
 			: entry !== undefined && Object.hasOwn(entry, name)
 				? entry[name]
 				: undefined;
-	if (literal === undefined) return undefined;
+	// A content type is not a style (see `mediaOf`).
+	if (literal === undefined || literal.includes("/")) return undefined;
 	const reserved = literal.endsWith("+reserved");
 	const [style, explode] = (
 		reserved ? literal.slice(0, -"+reserved".length) : literal
@@ -1096,6 +1177,18 @@ function urlEncode(
 ): string {
 	const parts: string[] = [];
 	for (const [name, value] of Object.entries(fields)) {
+		const media = mediaOf(style, name);
+		if (media !== undefined) {
+			// Each value (an array's items each, the field repeated, whatever arrayFormat
+			// says) in the content type the call names.
+			const key = encodeURIComponent(name);
+			for (const item of Array.isArray(value) ? value : [value]) {
+				const text = textIn(media, item, key);
+				if (text !== undefined)
+					parts.push(`${key}=${encodeURIComponent(text)}`);
+			}
+			continue;
+		}
 		const d = styleOf(style, name);
 		if (d === undefined)
 			serialize(parts, encodeURIComponent(name), value, formats);
@@ -1104,6 +1197,16 @@ function urlEncode(
 				parts.push(encodePair(pair, d.reserved));
 	}
 	return parts.join("&");
+}
+
+/** A URL-encoded field's value as `mediaText`; undefined and null are left out, a Blob refused. */
+function textIn(type: string, value: unknown, key: string): string | undefined {
+	if (value == null) return undefined;
+	if (value instanceof Blob)
+		throw new TypeError(
+			`a Blob cannot be URL-encoded: ${decodeURIComponent(key)}`,
+		);
+	return mediaText(type, value);
 }
 
 const JOINERS: Partial<Record<ArrayFormat, string>> = {
@@ -1184,17 +1287,22 @@ function scalar(value: unknown): string {
 function formFields(
 	body: unknown,
 	add: (...part: FormPart) => void,
-	style?: StyleEntry,
+	style: StyleEntry | undefined,
+	styled: boolean,
 ): void {
-	const one = (name: string, value: unknown) => {
-		if (value == null) return;
-		if (value instanceof Blob) add(name, value);
-		// An object (or an array in an array) is JSON, which its part says.
-		else if (isList(value)) add(name, scalar(value), "application/json");
-		else add(name, scalar(value));
-	};
 	for (const [name, value] of Object.entries(body as Record<string, unknown>)) {
-		const d = value instanceof Blob ? undefined : styleOf(style, name);
+		const media = mediaOf(style, name);
+		const one = (name: string, value: unknown) => {
+			if (value == null) return;
+			if (value instanceof Blob) add(name, value);
+			// In the content type the call names, which its part says.
+			else if (media !== undefined) add(name, mediaText(media, value), media);
+			// An object (or an array in an array) is JSON, which its part says.
+			else if (isList(value)) add(name, scalar(value), "application/json");
+			else add(name, scalar(value));
+		};
+		const d =
+			value instanceof Blob || !styled ? undefined : styleOf(style, name);
 		if (d !== undefined)
 			for (const [n, parts, joiner] of stylePairs(name, value, d))
 				add(n, parts.join(joiner));

@@ -169,7 +169,7 @@ export function schema(cx: Ctx, written: Value, at: string): Ty {
  * Whether a schema has bytes where it is: a binary string as a body or a part, or a
  * part that is one for a multipart body; through `$ref` and composition too.
  */
-function binaryAt(
+export function binaryAt(
 	cx: Ctx,
 	v: Value,
 	pos: RawPosition,
