@@ -124,6 +124,8 @@ A 3.0 document is read as OpenAPI 3.0.4 says, whatever its patch version: patch 
 
 OpenAPI 3.0 says bytes with `format: binary`; 3.1 and 3.2 with `contentMediaType` and `contentEncoding`, and say `format` has no effect on how content is encoded, so there `{ type: string, format: binary }` is `string`. Many 3.1 documents still say bytes with `format: binary` (OpenAI's among them), and their APIs take a file there. `--binary-format` (`generate(src, source, { binaryFormat: true })`) reads them that way: in 3.1 and 3.2, `format: binary` is bytes, as in 3.0.
 
+A multipart part is a property of an object body (an array property's items each), or an item of an array body (its `prefixItems` and `items`, and a 3.2 `itemSchema`), each sent as a part by position; such an item that is an array is one part, JSON, whose items are not parts.
+
 ### `format`
 
 `format` is an annotation in JSON Schema and in OpenAPI 3.0.4, so wherever what a schema admits is read, it is one as `title` is: `{ type: [string, null], not: { type: "null", format: uuid } }` is `string`, an `if: { format: date }` admits every value, and a [`oneOf`](#oneof) member whose properties have only `format` only requires keys.

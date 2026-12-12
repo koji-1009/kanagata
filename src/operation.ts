@@ -1068,8 +1068,13 @@ function content(
 		const value = essence(mt) === "text/event-stream" ? EVENT : UNKNOWN;
 		const ty = mediaType(cx, raw, mAt, (m) => {
 			const item = cx.v32 ? m.get("itemSchema") : undefined;
+			// A multipart item is a part.
 			const itemTy =
-				item === undefined ? value : schema(cx, item, child(mAt, "itemSchema"));
+				item === undefined
+					? value
+					: cx.withRaw(pos === "parts" ? "item" : undefined, () =>
+							schema(cx, item, child(mAt, "itemSchema")),
+						);
 			if (item !== undefined) items.push(prop(mt, itemTy));
 			const s = m.get("schema");
 			// A sequential media type's values are an array, of items itemSchema types.

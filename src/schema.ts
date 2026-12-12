@@ -193,14 +193,20 @@ function bytesIn(
 		return true;
 	if (!cx.readsSiblings(v)) return false;
 	if (members(v).some((m) => binaryAt(cx, m, pos, seen))) return true;
+	const prefix = v.get("prefixItems");
+	// The items of a part by name, or of a multipart body that is an array, are parts.
+	const items = [v.get("items"), ...(Array.isArray(prefix) ? prefix : [])];
 	if (pos === "parts") {
 		const props = v.get("properties");
 		const pp = v.get("patternProperties");
-		return [
-			...(props instanceof JsonObject ? props.entries.map(([, s]) => s) : []),
-			...(pp instanceof JsonObject ? pp.entries.map(([, s]) => s) : []),
-			v.get("additionalProperties"),
-		].some((s) => s !== undefined && binaryAt(cx, s, "part", seen));
+		return (
+			[
+				...(props instanceof JsonObject ? props.entries.map(([, s]) => s) : []),
+				...(pp instanceof JsonObject ? pp.entries.map(([, s]) => s) : []),
+				v.get("additionalProperties"),
+			].some((s) => s !== undefined && binaryAt(cx, s, "part", seen)) ||
+			items.some((s) => s !== undefined && binaryAt(cx, s, "item", seen))
+		);
 	}
 	const t = v.get("type");
 	if (
@@ -209,10 +215,7 @@ function bytesIn(
 	)
 		return true;
 	if (pos !== "part") return false;
-	const prefix = v.get("prefixItems");
-	return [v.get("items"), ...(Array.isArray(prefix) ? prefix : [])].some(
-		(s) => s !== undefined && binaryAt(cx, s, "part", seen),
-	);
+	return items.some((s) => s !== undefined && binaryAt(cx, s, "part", seen));
 }
 
 /**
@@ -1398,7 +1401,8 @@ function typed(
 	switch (t) {
 		case "string":
 			// Bytes are a Blob as a body or a part; in JSON, a form or a parameter, text.
-			return isBinaryString(cx, v) && (cx.here === "body" || cx.here === "part")
+			return isBinaryString(cx, v) &&
+				(cx.here === "body" || cx.here === "part" || cx.here === "item")
 				? BLOB
 				: text(v);
 		case "integer":
@@ -1468,8 +1472,10 @@ function array(cx: Ctx, v: JsonObject, at: string): Ty {
 	const items =
 		key === "items" ? v.get("items") : unevaluated(v, "unevaluatedItems");
 	const prefix = v.get("prefixItems");
-	// The items of a part are parts: an array repeats the field.
-	const part = cx.here === "part" ? "part" : undefined;
+	// The items of a part by name are parts: an array repeats the field. Those of a
+	// multipart body that is an array are parts by position, each one part.
+	const part =
+		cx.here === "part" ? "part" : cx.here === "parts" ? "item" : undefined;
 	const head = Array.isArray(prefix)
 		? cx.withRaw(part, () => list(cx, prefix, child(at, "prefixItems")))
 		: [];
