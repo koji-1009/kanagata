@@ -1489,10 +1489,8 @@ function array(cx: Ctx, v: JsonObject, at: string): Ty {
 		),
 	);
 	const optional = written.slice(min);
-	return {
-		kind: "tuple",
-		items: written.slice(0, min),
-		min,
-		rest: union(rest === undefined ? optional : [...optional, rest]),
-	};
+	const others = union(rest === undefined ? optional : [...optional, rest]);
+	return min === 0
+		? arrayTy(others)
+		: { kind: "tuple", items: written.slice(0, min), min, rest: others };
 }

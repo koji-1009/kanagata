@@ -666,6 +666,12 @@ test("past 20000 items in the tuples of the lengths of distinct prefixItems, the
 					items: { type: "integer" },
 					minItems: 1,
 				},
+				// And of 0 to 201 items: 20,301, none required, so an array.
+				Any: {
+					type: "array",
+					prefixItems: values.map((v) => ({ const: v })),
+					items: false,
+				},
 			},
 		},
 	});
@@ -680,11 +686,14 @@ test("past 20000 items in the tuples of the lengths of distinct prefixItems, the
 export interface schemas {
   Steps: Steps;
   Open: Open;
+  Any: Any;
 }
 
 export type Steps = ["v0", ...(${rest})[]];
 
 export type Open = ["v0", ...(${rest} | number)[]];
+
+export type Any = ("v0" | ${rest})[];
 `,
 	);
 	const msg =
@@ -692,6 +701,7 @@ export type Open = ["v0", ...(${rest} | number)[]];
 	assert.deepEqual(generated.infos, [
 		{ at: "#/components/schemas/Steps/prefixItems", msg },
 		{ at: "#/components/schemas/Open/prefixItems", msg },
+		{ at: "#/components/schemas/Any/prefixItems", msg },
 	]);
 });
 
