@@ -7,6 +7,8 @@ export interface operations {}
 export interface schemas {
   SameNumber: SameNumber;
   SameInEnums: SameInEnums;
+  Undecided: Undecided;
+  SameObject: SameObject;
 }
 
 /** oneOf compares numbers by value: 1 and 1.0 are one value two members admit, so neither does. */
@@ -14,3 +16,11 @@ export type SameNumber = "x";
 
 /** So are 100 and 1e2. */
 export type SameInEnums = 2 | 3;
+
+/** true two members list, one whose keywords do not say it admits it (an if), is not left out: boolean stays. */
+export type Undecided = boolean;
+
+/** Only literals and null are left out: an object two members list stays, as null does not. */
+export type SameObject = {
+  a: 1;
+} | "x" | "y";

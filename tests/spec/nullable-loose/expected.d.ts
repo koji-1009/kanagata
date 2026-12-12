@@ -16,6 +16,7 @@ export interface schemas {
   Owner: Owner;
   TypedOwner: TypedOwner;
   Value: Value;
+  OneNullable: OneNullable;
 }
 
 /** With looseNullable, nullable adds null even next to an enum without it. */
@@ -46,3 +47,6 @@ export type TypedOwner = User & Record<string, unknown> | null;
 
 /** Read loosely, members with nullable admit null whatever else they say, so it is in neither. */
 export type Value = "a" | number;
+
+/** Only the first member admits null, so it stays. */
+export type OneNullable = "a" | null | number;

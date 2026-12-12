@@ -52,6 +52,52 @@
         },
         "additionalProperties": false,
         "maxProperties": 6
+      },
+      "ManyLeastSets": {
+        "description": "So for minProperties (1716 sets of 7), noted there.",
+        "type": "object",
+        "properties": {
+          "a": { "type": "string" }, "b": { "type": "string" }, "c": { "type": "string" }, "d": { "type": "string" }, "e": { "type": "string" }, "f": { "type": "string" }, "g": { "type": "string" },
+          "h": { "type": "string" }, "i": { "type": "string" }, "j": { "type": "string" }, "k": { "type": "string" }, "l": { "type": "string" }, "m": { "type": "string" }
+        },
+        "additionalProperties": false,
+        "minProperties": 7
+      },
+      "ManySetsPastHalf": {
+        "description": "Sets are counted to the end: 4960 sets of 3 of the 32 optional properties, 43 properties each, are past 20000, though 465 sets of 2 are not.",
+        "type": "object",
+        "properties": {
+          "p1": { "type": "string" }, "p2": { "type": "string" }, "p3": { "type": "string" }, "p4": { "type": "string" }, "p5": { "type": "string" }, "p6": { "type": "string" }, "p7": { "type": "string" }, "p8": { "type": "string" },
+          "p9": { "type": "string" }, "p10": { "type": "string" }, "p11": { "type": "string" }, "p12": { "type": "string" }, "p13": { "type": "string" }, "p14": { "type": "string" }, "p15": { "type": "string" }, "p16": { "type": "string" },
+          "p17": { "type": "string" }, "p18": { "type": "string" }, "p19": { "type": "string" }, "p20": { "type": "string" }, "p21": { "type": "string" }, "p22": { "type": "string" }, "p23": { "type": "string" }, "p24": { "type": "string" },
+          "p25": { "type": "string" }, "p26": { "type": "string" }, "p27": { "type": "string" }, "p28": { "type": "string" }, "p29": { "type": "string" }, "p30": { "type": "string" }, "p31": { "type": "string" }, "p32": { "type": "string" },
+          "p33": { "type": "string" }, "p34": { "type": "string" }, "p35": { "type": "string" }, "p36": { "type": "string" }, "p37": { "type": "string" }, "p38": { "type": "string" }, "p39": { "type": "string" }, "p40": { "type": "string" },
+          "p41": { "type": "string" }, "p42": { "type": "string" }, "p43": { "type": "string" }
+        },
+        "required": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11"],
+        "additionalProperties": false,
+        "maxProperties": 14
+      },
+      "AllAtLeast": {
+        "description": "minProperties as many as the properties requires them all: one set.",
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 6,
+        "properties": { "a": { "type": "string" }, "b": { "type": "string" }, "c": { "type": "string" }, "d": { "type": "string" }, "e": { "type": "string" }, "f": { "type": "string" } }
+      },
+      "RoomyMax": {
+        "description": "A maxProperties past the properties asks nothing.",
+        "type": "object",
+        "additionalProperties": false,
+        "maxProperties": 3,
+        "properties": { "a": { "type": "string" }, "b": { "type": "string" } }
+      },
+      "RequiredNotDeclared": {
+        "description": "A key additionalProperties: false leaves out, since only a member declares it, cannot be required.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "allOf": [{ "properties": { "id": {} } }]
       }
     }
   }

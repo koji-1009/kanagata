@@ -84,7 +84,7 @@
         "then": { "required": ["x"] }
       },
       "Unread": {
-        "description": "A keyword a property's schema has that values are not read for.",
+        "description": "Object keywords read the objects a property lists: if admits o's one value, and an object without o, so then holds for every value.",
         "type": "object",
         "properties": { "o": { "enum": [{ "a": 1 }] } },
         "if": { "properties": { "o": { "minProperties": 1 } } },

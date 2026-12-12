@@ -15,6 +15,7 @@ export interface schemas {
   NoneMatchUnsaid: NoneMatchUnsaid;
   NoneBesideItems: NoneBesideItems;
   NoneBesideContains: NoneBesideContains;
+  NoneUnsaidBesideItems: NoneUnsaidBesideItems;
   NoneMatchedPrefix: NoneMatchedPrefix;
   NoneMaybe: NoneMaybe;
   Undecided: Undecided;
@@ -59,6 +60,9 @@ export type NoneBesideContains = [string] | [string, {
 }, ...{
   x?: never;
 }[]] | [];
+
+/** Where a member evaluates every item and no type says the values contains does not admit, the items past the prefix item can match it: which, the type cannot say. */
+export type NoneUnsaidBesideItems = [] | [string, ...unknown[]];
 
 /** The second prefix item matches contains, which no type leaves out. */
 export type NoneMatchedPrefix = [] | [number] | [number, "abc"];

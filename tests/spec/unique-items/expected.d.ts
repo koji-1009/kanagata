@@ -8,6 +8,8 @@ export interface schemas {
   Cadence: Cadence;
   Bounded: Bounded;
   Flags: Flags;
+  MaybeFlags: MaybeFlags;
+  Nulls: Nulls;
   Repeated: Repeated;
   TooMany: TooMany;
   Prefixed: Prefixed;
@@ -23,6 +25,12 @@ export type Bounded = ("a" | "b" | "c" | "d")[] & { length: 0 | 1 | 2 };
 
 /** A boolean is two values. */
 export type Flags = boolean[] & { length: 0 | 1 | 2 };
+
+/** A type of boolean and null, three. */
+export type MaybeFlags = (boolean | null)[] & { length: 0 | 1 | 2 | 3 };
+
+/** A type of null, one. */
+export type Nulls = [] | [null];
 
 /** A value listed twice is one. */
 export type Repeated = ("a" | "b")[] & { length: 0 | 1 | 2 };

@@ -1,0 +1,2 @@
+shape.yaml#/if: << merges mappings only in YAML 1.1; read as a key named <<
+shape.yaml#/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate

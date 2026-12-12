@@ -1,0 +1,20 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/items": {
+      "post": {
+        "description": "Before 3.2 a Media Type Object has no $ref field: it is not followed, and the media type has no schema.",
+        "requestBody": { "content": { "application/json": { "$ref": "#/x-media/Item" } } },
+        "responses": {
+          "201": {
+            "headers": { "X-Item": { "content": { "application/json": { "$ref": "#/x-media/Item" } } } },
+            "content": { "application/json": { "$ref": "#/x-media/Item" } }
+          }
+        }
+      }
+    }
+  },
+  "x-media": {
+    "Item": { "schema": { "type": "string" } }
+  }
+}

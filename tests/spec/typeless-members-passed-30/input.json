@@ -1,0 +1,22 @@
+{
+  "openapi": "3.0.3",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Keyed": { "required": ["a"] },
+      "ArrayBesideRef": {
+        "description": "In 3.0 the keywords next to $ref are ignored: Keyed has object keywords only, so the arrays and null pass it.",
+        "type": "array",
+        "nullable": true,
+        "allOf": [{ "$ref": "#/components/schemas/Keyed", "minItems": 1 }]
+      },
+      "Prefixed": { "pattern": "^a" },
+      "PrefixedAlias": { "$ref": "#/components/schemas/Prefixed", "required": ["a"] },
+      "ThroughAlias": {
+        "description": "A $ref target that is a $ref with keywords next to it has the kinds of the schema it refers to: required is ignored, so no object is meant.",
+        "minItems": 1,
+        "allOf": [{ "$ref": "#/components/schemas/PrefixedAlias" }]
+      }
+    }
+  }
+}

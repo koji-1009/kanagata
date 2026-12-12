@@ -53,6 +53,26 @@
         },
         "responses": { "204": { "description": "ok" } }
       }
+    },
+    "/mixed": {
+      "post": {
+        "description": "The parts of a multipart body's members are parts too, after its own properties. An array is no bytes as it is, nor is a schema without type string.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "name": { "type": "string" } },
+                "anyOf": [{ "properties": { "file": { "type": "string", "format": "binary" } } }, { "required": ["name"] }]
+              }
+            },
+            "application/*": { "schema": { "$ref": "#/components/schemas/Files" } },
+            "*/*": { "schema": { "$ref": "#/components/schemas/Untyped" } }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
     }
   },
   "components": {
@@ -65,7 +85,8 @@
       "Pair": { "description": "And in prefixItems.", "type": "array", "prefixItems": [{ "$ref": "#/components/schemas/Upload" }, true] },
       "Patterned": { "description": "Pattern properties are parts too.", "type": "object", "patternProperties": { "^f": { "$ref": "#/components/schemas/Upload" } }, "additionalProperties": false },
       "Extra": { "description": "And additional ones.", "type": "object", "properties": { "name": { "type": "string" } }, "additionalProperties": { "$ref": "#/components/schemas/Upload" } },
-      "Form": { "description": "A form with a file part, written out where it is the parts.", "type": "object", "properties": { "file": { "$ref": "#/components/schemas/Upload" }, "name": { "type": "string" } } }
+      "Form": { "description": "A form with a file part, written out where it is the parts.", "type": "object", "properties": { "file": { "$ref": "#/components/schemas/Upload" }, "name": { "type": "string" } } },
+      "Untyped": { "description": "format applies to strings: without type string, this is no bytes.", "format": "binary" }
     }
   }
 }

@@ -39,9 +39,7 @@ export function shared(cx: Ctx, schemas: Value[], tys: Ty[]): Ty[] {
 			: m.kind === "lit"
 				? valueIdentity(m)
 				: undefined;
-	const values = tys
-		.flatMap(listed)
-		.filter((m) => m.kind === "lit" || m.kind === "null");
+	const values = tys.flatMap(listed);
 	const members = tys.map((t) => booleansListed(listed(t), values));
 	// The members that list each value, and of those listed by two, the members whose
 	// schema admits it.
@@ -116,7 +114,7 @@ export function exclusive(
 		for (const m of missing) {
 			// It lacks one of them already where it lacks a key alone.
 			if (m.some((k) => others.get(k) === NEVER)) continue;
-			for (const k of m) if (!others.has(k)) others.set(k, UNKNOWN);
+			for (const k of m) others.set(k, UNKNOWN);
 			either.push(union(m.map(absent)));
 		}
 		if (others.size === 0) return t;

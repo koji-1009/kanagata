@@ -9,6 +9,11 @@ export interface schemas {
   Prefixed: Prefixed;
   Longer: Longer;
   TooMany: TooMany;
+  JustPast: JustPast;
+  Located: Located;
+  TwoStrings: TwoStrings;
+  OneString: OneString;
+  SaidPair: SaidPair;
   Open: Open;
 }
 
@@ -23,6 +28,21 @@ export type Longer = [string, string | number] | [string | number, string] | [st
 
 /** Past 20000 items in those tuples (42,925 for 50 places), only how many is typed, with a note. */
 export type TooMany = [string | number, ...(string | number)[]] & { length: [unknown, ...repeated<[unknown?], 49>]["length"] };
+
+/** So past 20000 by one place (20,540 for 39 places). */
+export type JustPast = [string | number, ...(string | number)[]] & { length: [unknown, ...repeated<[unknown?], 38>]["length"] };
+
+/** What contains says is read where it is. */
+export type Located = [string] | [string, string | number] | [string | number, string];
+
+/** Nor from a minContains past 1: only how many is typed. */
+export type TwoStrings = [string | number, string | number] | [...repeated<[string | number], 3>];
+
+/** Nor up to a maxContains. */
+export type OneString = [string | number] | [string | number, string | number];
+
+/** unevaluatedItems: false beside it says which items match: every one. */
+export type SaidPair = [string] | [string, string];
 
 /** Nor in an open array, which no tuple says. */
 export type Open = [string | number, ...(string | number)[]];

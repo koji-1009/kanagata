@@ -28,6 +28,10 @@ export interface schemas {
   TooMany: TooMany;
   AtLimit: AtLimit;
   StepTooMany: StepTooMany;
+  EvenTooMany: EvenTooMany;
+  FromLeastSafe: FromLeastSafe;
+  ToGreatestSafe: ToGreatestSafe;
+  BelowSafe: BelowSafe;
   UnsafeTooMany: UnsafeTooMany;
   Listed: Listed;
   Empty: Empty;
@@ -96,6 +100,18 @@ export type AtLimit = integers<`${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `${1 | 2
 
 /** Values written one by one, more than 10000, are a number too. */
 export type StepTooMany = number;
+
+/** Multiples of 2 are not integers in a row: more than 10000 are a number. */
+export type EvenTooMany = number;
+
+/** Integers in a row from the least a JavaScript number holds exactly are spelled. */
+export type FromLeastSafe = integers<`-900719925473099${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `-900719925473${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `-9007199254740${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `-90071992547409${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `-900719925474099${0 | 1}`>;
+
+/** As are those up to the greatest. */
+export type ToGreatestSafe = integers<`900719925473099${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `900719925473${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `9007199254740${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `90071992547409${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `900719925474099${0 | 1}`>;
+
+/** Integers from below it are written one by one: more than 10000 are a number. */
+export type BelowSafe = number;
 
 /** So are integers past what a JavaScript number holds exactly, which are written one by one. */
 export type UnsafeTooMany = number;

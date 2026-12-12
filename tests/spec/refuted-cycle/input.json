@@ -1,0 +1,26 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Order": {
+        "description": "not reaches a component whose property refers to that component again.",
+        "type": "object",
+        "not": { "properties": { "next": { "$ref": "#/components/schemas/Link" } } }
+      },
+      "Step": {
+        "description": "if reaches a link of $defs that refers to itself.",
+        "type": "object",
+        "if": { "properties": { "next": { "$ref": "#/components/schemas/Step/$defs/link" } } },
+        "then": { "required": ["next"] },
+        "$defs": {
+          "link": { "type": "object", "properties": { "next": { "$ref": "#/components/schemas/Step/$defs/link" } } }
+        }
+      },
+      "Link": {
+        "type": "object",
+        "properties": { "next": { "$ref": "#/components/schemas/Link" } }
+      }
+    }
+  }
+}

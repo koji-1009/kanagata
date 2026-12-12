@@ -1,0 +1,24 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NotInAnyOf": {
+        "description": "The one string maxLength leaves passes the member's required but not its not.",
+        "type": ["object", "string"],
+        "maxLength": 0,
+        "anyOf": [{ "required": ["a"], "not": { "const": "" } }]
+      },
+      "NestedNot": {
+        "description": "The empty string the inner member's maxLength leaves fails its not, so it passes neither member.",
+        "type": ["object", "string"],
+        "anyOf": [{ "anyOf": [{ "required": ["a"], "maxLength": 0, "not": { "const": "" } }] }]
+      },
+      "OneOfInAnyOf": {
+        "description": "null passes both members of the member's oneOf, so it fails that oneOf.",
+        "type": ["object", "null"],
+        "anyOf": [{ "required": ["a"], "oneOf": [{ "required": ["b"] }, { "required": ["c"] }] }]
+      }
+    }
+  }
+}

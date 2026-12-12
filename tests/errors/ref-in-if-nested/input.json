@@ -1,0 +1,17 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "if": { "properties": { "items": { "allOf": [{ "items": { "$ref": "#/components/schemas/Item/$defs/gift" } }] } } },
+        "then": { "required": ["note"] }
+      },
+      "Item": {
+        "type": "string",
+        "$defs": { "gift": { "$ref": "#/components/schemas/Gift" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+#/components/schemas/Order/if: if / then / else cannot be expressed in TypeScript; ignored
+#/components/schemas/Linked/if: if / then / else cannot be expressed in TypeScript; ignored

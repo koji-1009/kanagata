@@ -1,0 +1,28 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/upload": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": { "description": "An array part with no prefix items: any array.", "type": "array", "prefixItems": [] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Upload": { "description": "A component's named type has text for bytes, whatever was converted before it.", "type": "string", "format": "binary" }
+    }
+  }
+}

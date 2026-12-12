@@ -1,0 +1,32 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/codes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "A code with three digits at each end: the references' 1000 strings each are more than 1000 combinations, so the first is left out, with a note where the path is.",
+            "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Leading" }, { "$ref": "#/components/schemas/Trailing" }] } } }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "code": {
+      "post": {
+        "requestBody": {
+          "description": "The same in a webhook, noted where it is.",
+          "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Leading" }, { "$ref": "#/components/schemas/Trailing" }] } } }
+        },
+        "responses": { "200": { "description": "Received" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Leading": { "type": "string", "pattern": "^[0-9]{3}" },
+      "Trailing": { "type": "string", "pattern": "[0-9]{3}$" }
+    }
+  }
+}

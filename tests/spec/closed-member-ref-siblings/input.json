@@ -15,6 +15,31 @@
           { "type": "object", "properties": { "iban": { "type": "string" } }, "required": ["iban"] }
         ]
       },
+      "ClosedWithMember": {
+        "type": "object",
+        "properties": { "number": { "type": "string" } },
+        "allOf": [{ "properties": { "cvc": { "type": "string" } } }],
+        "additionalProperties": false
+      },
+      "PaymentOwnKeys": {
+        "description": "The keys a closed member names but does not declare, which its type leaves out already, are not added again: only the other member's are.",
+        "oneOf": [
+          { "$ref": "#/components/schemas/ClosedWithMember" },
+          { "type": "object", "properties": { "iban": { "type": "string" } }, "required": ["iban"] }
+        ]
+      },
+      "PaymentNamedBoth": {
+        "description": "A key both members name that the closed one leaves out is in its type once.",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": { "number": { "type": "string" } },
+            "allOf": [{ "properties": { "cvc": { "type": "string" } } }],
+            "additionalProperties": false
+          },
+          { "type": "object", "properties": { "iban": { "type": "string" }, "cvc": { "type": "string" } } }
+        ]
+      },
       "ClosedCard": { "type": "object", "properties": { "number": { "type": "string" } }, "additionalProperties": false },
       "CardOnly": { "$ref": "#/components/schemas/ClosedCard" },
       "PaymentByName": {

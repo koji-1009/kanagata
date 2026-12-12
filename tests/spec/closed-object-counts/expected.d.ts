@@ -11,6 +11,11 @@ export interface schemas {
   AtLeastOne: AtLeastOne;
   Contradictory: Contradictory;
   ManySets: ManySets;
+  ManyLeastSets: ManyLeastSets;
+  ManySetsPastHalf: ManySetsPastHalf;
+  AllAtLeast: AllAtLeast;
+  RoomyMax: RoomyMax;
+  RequiredNotDeclared: RequiredNotDeclared;
 }
 
 /** minProperties 2 with three properties: any two of them. */
@@ -78,3 +83,86 @@ export type ManySets = {
   l?: string;
   m?: string;
 };
+
+/** So for minProperties (1716 sets of 7), noted there. */
+export type ManyLeastSets = {
+  a?: string;
+  b?: string;
+  c?: string;
+  d?: string;
+  e?: string;
+  f?: string;
+  g?: string;
+  h?: string;
+  i?: string;
+  j?: string;
+  k?: string;
+  l?: string;
+  m?: string;
+};
+
+/** Sets are counted to the end: 4960 sets of 3 of the 32 optional properties, 43 properties each, are past 20000, though 465 sets of 2 are not. */
+export type ManySetsPastHalf = {
+  p1: string;
+  p2: string;
+  p3: string;
+  p4: string;
+  p5: string;
+  p6: string;
+  p7: string;
+  p8: string;
+  p9: string;
+  p10: string;
+  p11: string;
+  p12?: string;
+  p13?: string;
+  p14?: string;
+  p15?: string;
+  p16?: string;
+  p17?: string;
+  p18?: string;
+  p19?: string;
+  p20?: string;
+  p21?: string;
+  p22?: string;
+  p23?: string;
+  p24?: string;
+  p25?: string;
+  p26?: string;
+  p27?: string;
+  p28?: string;
+  p29?: string;
+  p30?: string;
+  p31?: string;
+  p32?: string;
+  p33?: string;
+  p34?: string;
+  p35?: string;
+  p36?: string;
+  p37?: string;
+  p38?: string;
+  p39?: string;
+  p40?: string;
+  p41?: string;
+  p42?: string;
+  p43?: string;
+};
+
+/** minProperties as many as the properties requires them all: one set. */
+export type AllAtLeast = {
+  a: string;
+  b: string;
+  c: string;
+  d: string;
+  e: string;
+  f: string;
+};
+
+/** A maxProperties past the properties asks nothing. */
+export type RoomyMax = {
+  a?: string;
+  b?: string;
+};
+
+/** A key additionalProperties: false leaves out, since only a member declares it, cannot be required. */
+export type RequiredNotDeclared = never;

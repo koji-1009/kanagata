@@ -16,11 +16,12 @@ export interface schemas {
   "order-status": OrderStatus;
   Order3: Order3;
   Amount: Amount;
+  "Tag.jsonc": TagJsonc;
 }
 
 export type Order = string;
 
-/** A schema in another file that no component names is named after its file or the last token of the pointer into it; a taken name gets a number. The same file is one type however often it is used. */
+/** A schema in another file that no component names is named after its file or the last token of the pointer into it; a taken name gets a number. The same file is one type however often it is used. Only a .json, .yaml or .yml extension is left out of the name. */
 export type Box = {
   a?: Order2;
   b?: Order2;
@@ -30,6 +31,7 @@ export type Box = {
   f?: Tally;
   g?: Amount;
   h?: Price;
+  i?: TagJsonc;
 };
 
 /** Not only a $ref, so it does not name order-status.yml. */
@@ -51,3 +53,5 @@ export type OrderStatus = "open" | "closed";
 export type Order3 = boolean;
 
 export type Amount = number;
+
+export type TagJsonc = number;

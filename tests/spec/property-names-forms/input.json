@@ -175,6 +175,63 @@
         "description": "Lengths without a list of keys are ignored, with a warning.",
         "type": "object",
         "propertyNames": { "maxLength": 3 }
+      },
+      "LookaheadUnread": {
+        "description": "So is a pattern no template says.",
+        "type": "object",
+        "propertyNames": { "pattern": "^(?!x-)" }
+      },
+      "NotStringsBut": {
+        "description": "A type that does not name string beside not admits no key either.",
+        "type": "object",
+        "properties": { "a": { "type": "string" } },
+        "propertyNames": { "type": "number", "not": { "const": "a" } }
+      },
+      "ClosedBut": {
+        "description": "A key a closed object's propertyNames leaves out of any string is not one of its properties.",
+        "type": "object",
+        "properties": { "a": { "type": "string" }, "b": { "type": "string" } },
+        "additionalProperties": false,
+        "propertyNames": { "not": { "const": "a" } }
+      },
+      "FalseOrString": {
+        "description": "false admits no key, and the strings pass it.",
+        "type": ["object", "string"],
+        "propertyNames": false
+      },
+      "NoKeyForMember": {
+        "description": "A property a member declares is not there where propertyNames admits no key.",
+        "type": "object",
+        "propertyNames": { "enum": [1] },
+        "anyOf": [{ "properties": { "b": { "type": "string" } } }, {}]
+      },
+      "PatternOfEither": {
+        "description": "Keys of either pattern of propertyNames, one within the other, are the pattern's keys.",
+        "type": "object",
+        "propertyNames": { "anyOf": [{ "pattern": "^x-" }, { "pattern": "^x-a" }] },
+        "patternProperties": { "^x-": { "type": "string" } },
+        "additionalProperties": false
+      },
+      "PatternWithinPattern": {
+        "description": "Keys propertyNames admits within a pattern's are typed by the pattern.",
+        "type": "object",
+        "propertyNames": { "pattern": "^x-a" },
+        "patternProperties": { "^(x-|y-)": { "type": "string" } },
+        "additionalProperties": false
+      },
+      "ClosedUnwrittenPattern": {
+        "description": "A pattern no template says may match the keys propertyNames admits: they have its type, though additionalProperties is false.",
+        "type": "object",
+        "propertyNames": { "pattern": "^x-" },
+        "patternProperties": { "^(?!y)": { "type": "string" } },
+        "additionalProperties": false
+      },
+      "EveryKeyFalse": {
+        "description": "A pattern of every key that admits no value leaves no key propertyNames admits.",
+        "type": "object",
+        "properties": { "x-a": { "type": "string" } },
+        "propertyNames": { "pattern": "^x-" },
+        "patternProperties": { "": false }
       }
     }
   }

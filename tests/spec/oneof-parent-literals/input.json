@@ -1,0 +1,29 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Emptied": {
+        "description": "maxLength: 0 leaves the empty string, which both members admit.",
+        "required": ["a"],
+        "maxLength": 0,
+        "oneOf": [{ "required": ["b"] }, { "maxLength": 5 }]
+      },
+      "Listed": {
+        "description": "a passes both members; b only the first.",
+        "type": "string",
+        "enum": ["a", "b"],
+        "oneOf": [{ "maxLength": 1 }, { "pattern": "^a" }]
+      },
+      "NullBoth": {
+        "description": "null passes both members, which constrain objects only.",
+        "type": ["object", "null"],
+        "oneOf": [{ "required": ["a"] }, { "required": ["b"] }]
+      },
+      "NullOne": {
+        "type": ["string", "null"],
+        "oneOf": [{ "type": "string" }, { "type": "null" }]
+      }
+    }
+  }
+}

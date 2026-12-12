@@ -5,10 +5,25 @@ export interface paths {}
 export interface operations {}
 
 export interface schemas {
+  Flag: Flag;
+  Booleans: Booleans;
+  Members: Members;
+  Referenced: Referenced;
   Flags: Flags;
   Listed: Listed;
   ListedNull: ListedNull;
 }
+
+export type Flag = boolean;
+
+/** Without nullable, a boolean is two values. */
+export type Booleans = boolean[] & { length: 0 | 1 | 2 };
+
+/** nullable adds null to type only: without type, oneOf members that list values list no null. */
+export type Members = ("a" | "b")[] & { length: 0 | 1 | 2 };
+
+/** Next to $ref, which 3.0 reads alone, nullable adds no null. */
+export type Referenced = [] | [Flag] | [Flag, Flag];
 
 /** nullable adds null to the values of type: three. */
 export type Flags = (boolean | null)[] & { length: 0 | 1 | 2 | 3 };

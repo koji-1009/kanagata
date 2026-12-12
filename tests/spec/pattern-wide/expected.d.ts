@@ -16,6 +16,11 @@ export interface schemas {
   Email: Email;
   WideKeys: WideKeys;
   Lookahead: Lookahead;
+  Dot: Dot;
+  AfterDot: AfterDot;
+  AnyBounded: AnyBounded;
+  Han: Han;
+  Unreadable: Unreadable;
 }
 
 /** Next to the any text of an end without $, a repetition of none or more adds nothing: exactly x- and any text. */
@@ -53,3 +58,18 @@ export type WideKeys = {
 
 /** What no template says at all is any string. */
 export type Lookahead = string;
+
+/** A dot is any text, between the parts beside it. */
+export type Dot = `a${string}b`;
+
+/** A finite repetition after it is written out, with no any text after it. */
+export type AfterDot = `${string}${"a" | "b"}${"a" | "b"}`;
+
+/** Any character a finite number of times, none included, is any text. */
+export type AnyBounded = `x${string}`;
+
+/** A class of more characters than kanagata writes is any text, with a note, under + too. */
+export type Han = string;
+
+/** A pattern JavaScript cannot read is any string. */
+export type Unreadable = string;

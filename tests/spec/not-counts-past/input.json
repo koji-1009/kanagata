@@ -1,0 +1,23 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Shorter": {
+        "description": "not minItems 10000 leaves the arrays of at most 9999 items: a tuple kanagata writes.",
+        "type": "array",
+        "not": { "minItems": 10000 }
+      },
+      "Longer": {
+        "description": "not maxItems 9999 leaves the arrays of 10000 items or more, more than kanagata writes a tuple of: any array, with a note.",
+        "type": "array",
+        "not": { "maxItems": 9999 }
+      },
+      "LongerThanAny": {
+        "description": "However large the count.",
+        "type": "array",
+        "not": { "maxItems": 4294967295 }
+      }
+    }
+  }
+}

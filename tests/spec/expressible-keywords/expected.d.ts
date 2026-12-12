@@ -155,10 +155,8 @@ export type ContainsNoA = ("b" | "c")[];
 /** As contains's keywords read them. */
 export type ContainsNoShort = "bb"[];
 
-/** Not where they cannot tell. */
-export type ContainsNoObject = {
-  a: 1;
-}[];
+/** Object keywords read an object: contains admits the one items lists, so no item can be one. */
+export type ContainsNoObject = never[];
 
 /** Keywords of other kinds pass a value: contains admits every string, so no item can be one. */
 export type ContainsOtherKind = never[];

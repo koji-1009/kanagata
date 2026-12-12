@@ -371,6 +371,11 @@ export class Ctx {
 		if (!this.#warnings.has(key)) this.#warnings.set(key, { at, msg });
 	}
 
+	/** Takes back a warning `warn` gave: a schema around the one it was given for says it again, as its own type does. */
+	unwarn(at: string, msg: string): void {
+		this.#warnings.delete(`${at}\n${msg}`);
+	}
+
 	/**
 	 * Warns that the `if` / `then` / `else` whose `if` is at `at` is ignored: TypeScript has
 	 * no type for the values `if` does not admit. Where an `unevaluated*` reads its `then`

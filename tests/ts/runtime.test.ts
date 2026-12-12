@@ -465,7 +465,11 @@ test("a relative baseUrl resolves against the page on every call, as fetch does"
 		},
 	);
 	// fetch sends no URL with credentials, so neither does the client, rather than drop them.
-	for (const baseUrl of ["https://u:p@api.test", "https://u@api.test"])
+	for (const baseUrl of [
+		"https://u:p@api.test",
+		"https://u@api.test",
+		"https://:p@api.test",
+	])
 		await assert.rejects(loose({ baseUrl, fetch: rec.fetch }).get("/x"), {
 			name: "TypeError",
 			message: `baseUrl ${JSON.stringify(baseUrl)} has credentials, which fetch rejects: send them in a header`,
@@ -667,6 +671,11 @@ test("contentType: an object body becomes FormData for multipart", async () => {
 		(await rec.request(1).formData()).get("caption"),
 		"p",
 		"parameters and case do not matter",
+	);
+	assert.match(
+		rec.request(1).headers.get("content-type") ?? "",
+		/^multipart\/form-data; boundary=[^;]+$/,
+		"fetch writes the content-type of FormData: its own, with the boundary",
 	);
 	rec.requests.pop();
 

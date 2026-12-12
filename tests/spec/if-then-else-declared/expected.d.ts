@@ -11,8 +11,12 @@ export interface schemas {
   Inherited: Inherited;
   Size: Size;
   Version: Version;
+  NotInProperty: NotInProperty;
+  B: B;
   Undecided: Undecided;
   Narrowed: Narrowed;
+  AB: AB;
+  NarrowedByRef: NarrowedByRef;
   Mode: Mode;
   Beside: Beside;
   Level: Level;
@@ -68,7 +72,18 @@ export type Version = {
   notes?: string;
 };
 
-/** A keyword values are not read for decides nothing, though enum rejects some values first. */
+/** not: X rejects the values X admits: if admits kind a only (or no kind). */
+export type NotInProperty = {
+  kind?: "a";
+  x: string;
+} | {
+  kind: "b" | "c";
+  x?: string;
+};
+
+export type B = "b";
+
+/** A $ref in not is not read for the values listed: it decides nothing, though enum rejects some values first. */
 export type Undecided = {
   kind?: "a" | "b" | "c";
   x?: string;
@@ -84,6 +99,19 @@ export type Narrowed = {
   x?: string;
   y: string;
 };
+
+export type AB = {
+  kind?: "a" | "b";
+};
+
+/** Through a $ref too: else is for "b" alone, not "c", which the target does not list. */
+export type NarrowedByRef = AB & ({
+  kind?: "a";
+  x: {} | null;
+} | {
+  kind: "b";
+  y: {} | null;
+});
 
 export type Mode = string;
 

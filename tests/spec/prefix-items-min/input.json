@@ -7,7 +7,8 @@
       "PastPrefix": { "prefixItems": [{ "type": "string" }], "minItems": 5 },
       "Fraction": { "prefixItems": [{ "type": "string" }], "minItems": 1.5 },
       "Negative": { "prefixItems": [{ "type": "string" }], "minItems": -1 },
-      "NotNumber": { "prefixItems": [{ "type": "string" }], "minItems": "1" }
+      "NotNumber": { "prefixItems": [{ "type": "string" }], "minItems": "1" },
+      "RequiredFalse": { "prefixItems": [{ "type": "string" }, false], "minItems": 2 }
     }
   }
 }

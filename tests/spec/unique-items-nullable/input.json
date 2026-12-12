@@ -4,6 +4,10 @@
   "paths": {},
   "components": {
     "schemas": {
+      "Flag": { "type": "boolean" },
+      "Booleans": { "description": "Without nullable, a boolean is two values.", "type": "array", "uniqueItems": true, "items": { "type": "boolean" } },
+      "Members": { "description": "nullable adds null to type only: without type, oneOf members that list values list no null.", "type": "array", "uniqueItems": true, "items": { "nullable": true, "oneOf": [{ "enum": ["a"] }, { "enum": ["b"] }] } },
+      "Referenced": { "description": "Next to $ref, which 3.0 reads alone, nullable adds no null.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/components/schemas/Flag", "type": "boolean", "nullable": true } },
       "Flags": { "description": "nullable adds null to the values of type: three.", "type": "array", "uniqueItems": true, "items": { "type": "boolean", "nullable": true } },
       "Listed": { "description": "Past an enum without null it adds none.", "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["a", "b"], "nullable": true } },
       "ListedNull": { "description": "An enum with null lists it once.", "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["a", null], "nullable": true } }

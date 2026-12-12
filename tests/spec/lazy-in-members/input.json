@@ -1,0 +1,15 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Optional": {
+        "description": "Of the tuples for each length, only the one with the rest of arrays of the type itself is `lazy`, which is declared since one member uses it.",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "prefixItems": [{ "type": "string" }], "items": { "type": "array", "items": { "$ref": "#/components/schemas/Optional" } } }
+        ]
+      }
+    }
+  }
+}

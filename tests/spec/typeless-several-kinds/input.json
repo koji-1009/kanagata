@@ -54,6 +54,25 @@
         "minimum": 1,
         "maximum": 2
       },
+      "ItemsOrBelow": {
+        "description": "So does maximum alone.",
+        "minItems": 1,
+        "maximum": 2
+      },
+      "ItemsOrAbove": {
+        "description": "So does exclusiveMinimum alone.",
+        "minItems": 1,
+        "exclusiveMinimum": 1
+      },
+      "ItemsOrUnder": {
+        "description": "So does exclusiveMaximum alone.",
+        "minItems": 1,
+        "exclusiveMaximum": 2
+      },
+      "PrefixedItems": {
+        "description": "prefixItems apply to the items, not the value: their keywords say nothing of its kinds.",
+        "prefixItems": [{ "required": ["a"] }, { "minItems": 1 }]
+      },
       "RequiredOrMemberItems": {
         "description": "allOf members without type ask the same value, so their keywords count with the schema's own.",
         "required": ["a"],

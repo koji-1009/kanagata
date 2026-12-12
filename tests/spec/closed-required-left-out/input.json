@@ -1,0 +1,23 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/x": {
+      "post": {
+        "operationId": "post",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClosedLeft" } } } },
+        "responses": { "204": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClosedLeft": {
+        "description": "additionalProperties: false leaves out id, which only a member declares, readOnly: no object has the id it requires, in either view.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "allOf": [{ "properties": { "id": { "readOnly": true } } }]
+      }
+    }
+  }
+}

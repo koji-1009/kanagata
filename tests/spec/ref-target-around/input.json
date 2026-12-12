@@ -1,0 +1,9 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Picked": { "type": "object", "properties": { "kind": { "enum": ["a", "b"] } }, "$ref": "#/components/schemas/Picked/$defs/notA", "$defs": { "notA": { "not": { "properties": { "kind": { "const": "a" } } } } } }
+    }
+  }
+}

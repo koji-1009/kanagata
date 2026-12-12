@@ -406,6 +406,27 @@ export type B = string;
 		error2(files[source.url] as string, source).message,
 		"#/components/schemas/A: cannot read ../shared/none.json: no such file",
 	);
+
+	// A file a document elsewhere than in files refers to is named by its URL.
+	files["https://example.com/api/openapi.json"] =
+		'{"openapi":"3.1.0","components":{"schemas":{"A":{"$ref":"file:///shared/none.json"}}}}';
+	assert.equal(
+		error2(files["https://example.com/api/openapi.json"] as string, {
+			...source,
+			url: "https://example.com/api/openapi.json",
+		}).message,
+		"#/components/schemas/A: cannot read file:///shared/none.json: no such file",
+	);
+
+	// A 3.0 Schema Object has no $anchor, in another file too.
+	files["file:///api/openapi.json"] =
+		'{"openapi":"3.0.3","components":{"schemas":{"A":{"$ref":"defs/c.json#tag"}}}}';
+	files["file:///api/defs/c.json"] =
+		'{"definitions":{"t":{"$anchor":"tag","type":"string"}}}';
+	assert.equal(
+		error2(files[source.url] as string, source).message,
+		"#/components/schemas/A: $ref target not found: defs/c.json#tag",
+	);
 });
 
 /** Like `error`, with a source for external $refs. */
@@ -504,6 +525,7 @@ test("a tuple of more than 9999 items the document lists is an array of their ty
 					contains: { type: "string" },
 					unevaluatedItems: false,
 				},
+				Rows: { type: "array", items: { const: Array(n).fill(0) } },
 			},
 		},
 	});
@@ -516,6 +538,7 @@ export interface schemas {
   Either: Either;
   Prefix: Prefix;
   Contained: Contained;
+  Rows: Rows;
 }
 
 export type Zeros = 0[];
@@ -525,6 +548,8 @@ export type Either = "a"[] | "x";
 export type Prefix = string[];
 
 export type Contained = unknown[];
+
+export type Rows = 0[][];
 `,
 	);
 	const at = "#/components/schemas";
@@ -538,6 +563,51 @@ export type Contained = unknown[];
 		{
 			at: `${at}/Contained/prefixItems`,
 			msg: "more than 9999 items; typed as an array of their types",
+		},
+		{
+			at: `${at}/Rows/items/const`,
+			msg: "more than 9999 items; typed as an array",
+		},
+	]);
+});
+
+test("9999 items the document lists or counts are a tuple, without a note; more in a value inside an object are not", () => {
+	const n = 9999;
+	const src = JSON.stringify({
+		openapi: "3.1.0",
+		components: {
+			schemas: {
+				Zeros: { const: Array(n).fill(0) },
+				Prefix: {
+					type: "array",
+					prefixItems: Array(n).fill({ type: "string" }),
+					items: false,
+				},
+				Contained: { type: "array", contains: {}, minContains: n },
+				Nested: { const: { zeros: Array(n + 1).fill(0) } },
+			},
+		},
+	});
+	const generated = generate(src);
+	assert.ok(
+		generated.code.includes(
+			`
+export type Zeros = [...repeated<[0], 9999>];
+
+export type Prefix = string[] & { length: [...repeated<[unknown?], 9999>]["length"] };
+
+export type Contained = [...repeated<[unknown], 9999>, ...unknown[]];
+
+export type Nested = {
+  zeros: 0[];
+};
+`,
+		),
+	);
+	assert.deepEqual(generated.infos, [
+		{
+			at: "#/components/schemas/Nested/const",
+			msg: "more than 9999 items; typed as an array",
 		},
 	]);
 });
@@ -609,6 +679,64 @@ export type Open = ["v0", ...(${rest} | number)[]];
 		{ at: "#/components/schemas/Steps/prefixItems", msg },
 		{ at: "#/components/schemas/Open/prefixItems", msg },
 	]);
+});
+
+test("the sets maxProperties admits of a closed object, at 20000 written properties, are typed without a note", () => {
+	// 85 required and 20 optional properties, two of them at most: 190 sets of 105
+	// properties, 19,950 written; 20000 / 105 is 190.48.
+	const required = Array.from({ length: 85 }, (_, i) => `r${i}`);
+	const optional = Array.from({ length: 20 }, (_, i) => `o${i}`);
+	const src = JSON.stringify({
+		openapi: "3.1.0",
+		components: {
+			schemas: {
+				Two: {
+					type: "object",
+					properties: Object.fromEntries(
+						[...required, ...optional].map((k) => [k, { type: "string" }]),
+					),
+					required,
+					additionalProperties: false,
+					maxProperties: 87,
+				},
+			},
+		},
+	});
+	const generated = generate(src);
+	assert.deepEqual(generated.infos, []);
+	// Each set is an object type with the required properties.
+	assert.equal(generated.code.match(/^ {2}r0: string;$/gm)?.length, 190);
+});
+
+test("20000 items in the tuples of the lengths of distinct prefixItems are written, without a note", () => {
+	// The tuples of 98 to 222 items before the last, which ends the longest: 20,000 items.
+	const values = Array.from({ length: 223 }, (_, i) => `v${i}`);
+	const src = JSON.stringify({
+		openapi: "3.1.0",
+		components: {
+			schemas: {
+				Steps: {
+					type: "array",
+					prefixItems: values.map((v) => ({ const: v })),
+					items: false,
+					minItems: 98,
+				},
+			},
+		},
+	});
+	const generated = generate(src);
+	const required = values
+		.slice(0, 98)
+		.map((v) => `"${v}"`)
+		.join(", ");
+	// Each length its own tuple, the first of the 98 required items.
+	assert.ok(
+		generated.code.includes(
+			`export type Steps = [${required}] | [${required}, "v98"] | `,
+		),
+	);
+	assert.ok(!generated.code.includes("...("));
+	assert.deepEqual(generated.infos, []);
 });
 
 test("an intersection of the sets minProperties and maxProperties admit, past 1000 combinations, leaves the first out, with a note", () => {

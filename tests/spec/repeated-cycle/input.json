@@ -56,6 +56,45 @@
         "type": "array",
         "items": { "$ref": "#/components/schemas/LeafValue" },
         "minItems": 4
+      },
+      "Entries": {
+        "description": "A component whose tuple reaches back, by its items or its rest, is written each.",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "$ref": "#/components/schemas/Entry" }, "minItems": 4 }
+        ]
+      },
+      "Entry": { "type": "array", "prefixItems": [{ "$ref": "#/components/schemas/Entries" }] },
+      "Chain": {
+        "description": "So is one that reaches back through several components.",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "$ref": "#/components/schemas/ChainLink" }, "minItems": 4 }
+        ]
+      },
+      "ChainLink": { "type": "array", "items": { "$ref": "#/components/schemas/ChainEnd" } },
+      "ChainEnd": { "type": "array", "items": { "$ref": "#/components/schemas/Chain" } },
+      "Nested": {
+        "description": "A rest that is a tuple of the type itself is `lazy`.",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "type": "array", "prefixItems": [{ "$ref": "#/components/schemas/Nested" }], "items": false, "minItems": 1 }, "minItems": 4 }
+        ]
+      },
+      "Mixed": {
+        "description": "So is one that is a union with an array of it.",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "$ref": "#/components/schemas/Mixed" } }] }, "minItems": 4 }
+        ]
+      },
+      "Short": { "maxLength": 3 },
+      "Layered": {
+        "description": "Or an intersection with one: the items are written each too.",
+        "anyOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "allOf": [{ "type": "array", "items": { "$ref": "#/components/schemas/Layered" } }, { "$ref": "#/components/schemas/Short" }] }, "minItems": 4 }
+        ]
       }
     }
   }

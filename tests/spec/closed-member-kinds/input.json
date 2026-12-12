@@ -1,0 +1,83 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Named": {
+        "description": "required applies to objects: the member requiring b, a key the closed object forbids, admits no object but every string.",
+        "type": ["object", "string"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Counted": {
+        "description": "So are the arrays the keywords around it say the value can be.",
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "minItems": 1,
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Typed": {
+        "description": "A member whose type says it is an object admits nothing.",
+        "type": ["object", "string"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "anyOf": [{ "type": "object", "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Either": {
+        "description": "A member whose type says objects and arrays admits its arrays.",
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "minItems": 1,
+        "anyOf": [{ "type": ["object", "array"], "required": ["b"] }, { "type": "object", "required": ["a"] }]
+      },
+      "Strings": {
+        "description": "And one whose type says objects and strings, its strings.",
+        "type": ["object", "string"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "anyOf": [{ "type": ["object", "string"], "required": ["b"] }, { "type": "object", "required": ["a"] }]
+      },
+      "Prefixed": {
+        "description": "The keys the closed object forbids leave its strings as they are.",
+        "type": ["object", "string"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "pattern": "^a",
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Empty": {
+        "type": ["object", "string"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "maxLength": 0,
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Scalars": {
+        "type": ["object", "number", "boolean", "null"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Whole": {
+        "type": ["object", "integer"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Listed": {
+        "type": ["object", "array"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "Typeless": {
+        "description": "A type JSON Schema does not have admits every value: the objects without b, and the values of every other kind.",
+        "type": ["object", "file"],
+        "properties": { "a": {} },
+        "additionalProperties": false,
+        "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      }
+    }
+  }
+}

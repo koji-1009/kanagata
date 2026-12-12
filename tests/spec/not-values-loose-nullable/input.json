@@ -1,0 +1,21 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "t", "version": "1" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Short": {
+        "description": "Read loosely, nullable admits null only, and only where a schema has it: in not, minLength rejects both values, so none is left out.",
+        "type": "string",
+        "enum": ["a", "b"],
+        "not": { "enum": ["a", "b"], "minLength": 2 }
+      },
+      "ShortNullable": {
+        "description": "With nullable in not, too.",
+        "type": "string",
+        "enum": ["a", "b"],
+        "not": { "enum": ["a", "b"], "minLength": 2, "nullable": true }
+      }
+    }
+  }
+}

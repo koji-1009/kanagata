@@ -1,0 +1,46 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "InAllOf": {
+        "description": "The member's type keeps 1, an integer; the schema's lists 1 and 2, so it leaves out 1.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2,
+        "allOf": [{ "not": { "const": 1 } }]
+      },
+      "Nested": {
+        "type": "string",
+        "enum": ["a", "b", "c"],
+        "allOf": [{ "allOf": [{ "not": { "enum": ["a", "c"] } }] }]
+      },
+      "Wide": {
+        "description": "Any integer: the schema's type cannot leave out 1 either.",
+        "type": "integer",
+        "allOf": [{ "not": { "const": 1 } }]
+      },
+      "Partly": {
+        "description": "2 is left out of the integers listed; a stays in string.",
+        "type": ["string", "integer"],
+        "minimum": 1,
+        "maximum": 2,
+        "allOf": [{ "not": { "enum": ["a", 2] } }]
+      },
+      "InAnyOf": {
+        "description": "An anyOf member's not leaves its values out of that member only.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2,
+        "anyOf": [{ "not": { "const": 1 } }, { "minimum": 1 }]
+      },
+      "OwnSaid": {
+        "description": "A not TypeScript says does not keep the schema's own keywords from dropping a listed value.",
+        "type": ["string", "null"],
+        "enum": ["a", "bb"],
+        "maxLength": 1,
+        "not": { "type": "null" }
+      }
+    }
+  }
+}

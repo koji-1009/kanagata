@@ -1,0 +1,18 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Tree": {
+        "description": "A reference written out in an intersection whose type holds that intersection again.",
+        "anyOf": [
+          { "type": "string" },
+          {
+            "type": "array",
+            "items": { "allOf": [{ "$ref": "#/components/schemas/Tree" }, { "not": { "type": "null" } }] }
+          }
+        ]
+      }
+    }
+  }
+}

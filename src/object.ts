@@ -623,8 +623,10 @@ function keyedObject(d: Draft, keys: Ty): Ty {
 	const out = [...signatures];
 	for (const t of own) {
 		if (d.keyed.some((k) => k.all.some((o) => includes(o, t)))) continue;
+		// Where any other key is closed, so are its keys, unless a pattern no template
+		// says may match them.
+		if (d.additional?.kind === "never" && d.unwritten.length === 0) continue;
 		const all = types(d, t);
-		if (all.length === 0 && d.additional?.kind === "never") continue;
 		const ty =
 			all.length > 0 ? inter(all) : union([d.additional ?? UNKNOWN, ...others]);
 		signature(out, t.key, signatureType(d, ty, within(t)));

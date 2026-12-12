@@ -119,9 +119,10 @@ export type Integer = number | string;
 /** A keyword if has that TypeScript cannot negate. */
 export type Count = Record<string, unknown>;
 
-/** A keyword a property's schema has that values are not read for. */
+/** Object keywords read the objects a property lists: if admits o's one value, and an object without o, so then holds for every value. */
 export type Unread = {
   o?: {
     a: 1;
   };
+  x: {} | null;
 };

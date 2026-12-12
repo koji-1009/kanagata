@@ -16,6 +16,7 @@ import {
 } from "./json.ts";
 import { admitting, count } from "./number.ts";
 import type { Ctx } from "./pointer.ts";
+import { regex } from "./template.ts";
 import {
 	absent,
 	array as arrayTy,
@@ -39,7 +40,11 @@ import {
 	type ValueKind,
 	valueIdentity,
 } from "./ty.ts";
-import { asserted, assertions, isAnnotation, onlyOf, REFS } from "./vocab.ts";
+import { assertions, onlyOf, REFS, saysNothing } from "./vocab.ts";
+
+/** The keywords of a schema that say which values are valid (see `saysNothing`). */
+const saying = (s: JsonObject): string[] =>
+	s.entries.map(([k]) => k).filter((k) => !saysNothing(k));
 
 /**
  * The values a schema admits, where its keywords say them exactly: every value for one
@@ -51,7 +56,7 @@ function admitted(cx: Ctx, s: Value, parents: Value[]): Ty | undefined {
 	if (!(s instanceof JsonObject)) return UNKNOWN;
 	const parts: Ty[] = [];
 	for (const [k, x] of s.entries) {
-		if (isAnnotation(k)) continue;
+		if (saysNothing(k)) continue;
 		let t: Ty | undefined;
 		if (k === "type")
 			// A type JSON Schema does not have says nothing.
@@ -164,7 +169,7 @@ export function refuted(
 		];
 		if (cx.readsSiblings(cond))
 			for (const [k, x] of cond.entries)
-				if (!isAnnotation(k) && !REFS.has(k))
+				if (!saysNothing(k) && !REFS.has(k))
 					terms.push(leaves(cx, cond, k, x, parents, seen));
 		return terms.every((t) => t !== undefined) ? union(terms) : undefined;
 	});
@@ -202,7 +207,7 @@ function leaves(
 	if (k === "properties" && x instanceof JsonObject) {
 		const terms: Ty[] = [];
 		for (const [p, ps] of x.entries) {
-			const t = rejected(cx, ps, declared(cx, parents, p));
+			const t = rejected(cx, ps, declared(cx, parents, p), seen);
 			if (t === undefined) return undefined;
 			if (t.kind !== "never")
 				terms.push({ kind: "object", props: [present(p, t)] });
@@ -225,22 +230,25 @@ function leaves(
 	return undefined;
 }
 
-/** The values a property schema rejects among those it can be, where TypeScript can say them. */
+/**
+ * The values a property schema rejects among those it can be, where TypeScript can say
+ * them; `seen` are the references on the way to it, as for `refuted`.
+ */
 function rejected(
 	cx: Ctx,
 	s: Value,
 	values: Value[] | undefined,
+	seen: ReadonlySet<string>,
 ): Ty | undefined {
 	if (s === false) return UNKNOWN;
 	if (!(s instanceof JsonObject)) return NEVER;
-	const keys = asserted(s);
-	if (keys.length === 0) return NEVER;
+	if (saying(s).length === 0) return NEVER;
 	if (values !== undefined) {
 		const verdicts = values.map((x) => accepts(cx, s, x));
 		if (verdicts.every((a) => a !== undefined))
 			return union(values.filter((_, i) => !verdicts[i]).map(literal));
 	}
-	return refuted(cx, s, []);
+	return refuted(cx, s, [], seen);
 }
 
 /**
@@ -309,8 +317,8 @@ export function listed(
 
 /**
  * Whether 3.0's `nullable: true` admits `null` beside the values a schema lists: next to
- * `type` without `enum` or `const` (and not next to `$ref`, whose siblings 3.0 ignores),
- * or anywhere with `looseNullable` (see `parts`).
+ * `type` without `enum` (3.0 has no `const`), and not next to `$ref`, whose siblings 3.0
+ * ignores; or anywhere with `looseNullable` (see `parts`).
  */
 const nullAdded = (cx: Ctx, s: JsonObject): boolean =>
 	!cx.refSiblings &&
@@ -318,7 +326,6 @@ const nullAdded = (cx: Ctx, s: JsonObject): boolean =>
 	(cx.looseNullable ||
 		(s.get("type") !== undefined &&
 			s.get("enum") === undefined &&
-			s.get("const") === undefined &&
 			s.get("$ref") === undefined));
 
 /** The values a schema itself lists. */
@@ -345,35 +352,120 @@ const OBJECT_KEYWORDS = new Set(onlyOf("object"));
 const ARRAY_KEYWORDS = new Set(onlyOf("array"));
 
 /**
- * Whether a schema admits a value; undefined where it says what this cannot decide. In
- * 3.0, `nullable: true` adds `null` to `type`, or with `looseNullable` to the schema.
+ * Whether a schema admits a value: false where one of its keywords rejects it, and
+ * otherwise undefined where one says what this cannot decide. In 3.0, `nullable: true`
+ * adds `null` to `type`, or with `looseNullable` to the schema.
  */
 export function accepts(cx: Ctx, s: JsonObject, x: Value): boolean | undefined {
-	const t = literal(x);
 	const kind = jsonKind(x);
 	const nullable = !cx.refSiblings && s.get("nullable") === true;
 	if (x === null && nullable && cx.looseNullable) return true;
+	let decided = true;
 	for (const [k, y] of s.entries) {
-		if (isAnnotation(k) || VALUE_KEYWORDS.has(k)) continue;
+		if (saysNothing(k) || VALUE_KEYWORDS.has(k)) continue;
 		if (OBJECT_KEYWORDS.has(k) && kind !== "object") continue;
 		if (ARRAY_KEYWORDS.has(k) && kind !== "array") continue;
 		// An OpenAPI field, which 3.1 and 3.2 do not have: it asks nothing there.
 		if (k === "nullable") continue;
-		if (k === "type") {
-			const named = Array.isArray(y) ? y : [y];
-			const typed = named.some((n) => typeof n === "string" && isOfKind(x, n));
-			if (!typed && !(x === null && nullable)) return false;
-		} else if (k === "const") {
-			if (!sameValue(x, y)) return false;
-		} else if (k === "enum" && Array.isArray(y)) {
-			if (!listedValues(y).has(valueIdentity(t))) return false;
-		} else if (k === "not" && notOnly(y) instanceof JsonObject) {
-			// not: { not: X } admits what X admits.
-			const a = accepts(cx, notOnly(y) as JsonObject, x);
-			if (a !== true) return a;
-		} else return undefined;
+		const a =
+			x instanceof JsonObject && OBJECT_KEYWORDS.has(k)
+				? objectAccepts(cx, s, k, y, x)
+				: keywordAccepts(cx, k, y, x, nullable);
+		if (a === false) return false;
+		if (a === undefined) decided = false;
 	}
-	return admitting(cx, s)(t);
+	if (!admitting(cx, s)(literal(x))) return false;
+	return decided ? true : undefined;
+}
+
+/** Whether one keyword of a schema admits a value (see `accepts`). */
+function keywordAccepts(
+	cx: Ctx,
+	k: string,
+	y: Value,
+	x: Value,
+	nullable: boolean,
+): boolean | undefined {
+	if (k === "type") {
+		const named = Array.isArray(y) ? y : [y];
+		return (
+			named.some((n) => typeof n === "string" && isOfKind(x, n)) ||
+			(x === null && nullable)
+		);
+	}
+	if (k === "const") return sameValue(x, y);
+	if (k === "enum" && Array.isArray(y))
+		return listedValues(y).has(valueIdentity(literal(x)));
+	// not: X admits what X rejects (so not: { not: X } what X admits).
+	if (k !== "not" || !(y instanceof JsonObject)) return undefined;
+	const a = accepts(cx, y, x);
+	return a === undefined ? undefined : !a;
+}
+
+/**
+ * Whether one object keyword of a schema admits an object: `required`, the property
+ * counts, and the values `properties`, `patternProperties` and `additionalProperties`
+ * admit, where a pattern is one JavaScript reads; undefined for any other.
+ */
+function objectAccepts(
+	cx: Ctx,
+	s: JsonObject,
+	k: string,
+	y: Value,
+	x: JsonObject,
+): boolean | undefined {
+	if (k === "required")
+		return stringsIn(y).every((key) => x.get(key) !== undefined);
+	if (k === "minProperties" || k === "maxProperties") {
+		const n = count(s, k);
+		if (n === undefined) return true;
+		return k === "minProperties"
+			? x.entries.length >= n
+			: x.entries.length <= n;
+	}
+	// The values of the keys a schema applies to, each read as `accepts` reads it.
+	const all = (pairs: [Value, Value][]): boolean | undefined => {
+		let out: boolean | undefined = true;
+		for (const [ps, v] of pairs) {
+			const a = ps instanceof JsonObject ? accepts(cx, ps, v) : ps !== false;
+			if (a === false) return false;
+			if (a === undefined) out = undefined;
+		}
+		return out;
+	};
+	const properties = get(s, "properties");
+	const patterns = get(s, "patternProperties");
+	const res =
+		patterns instanceof JsonObject
+			? patterns.entries.map(([p, ps]) => [regex(p), ps] as const)
+			: [];
+	if (k === "properties" && properties instanceof JsonObject)
+		return all(
+			properties.entries.flatMap(([key, ps]): [Value, Value][] => {
+				const v = x.get(key);
+				return v === undefined ? [] : [[ps, v]];
+			}),
+		);
+	if (k === "patternProperties" || k === "additionalProperties") {
+		if (res.some(([re]) => re === null)) return undefined;
+		const matched = (key: string) =>
+			res.filter(([re]) => (re as RegExp).test(key));
+		if (k === "patternProperties")
+			return all(
+				x.entries.flatMap(([key, v]) =>
+					matched(key).map(([, ps]): [Value, Value] => [ps, v]),
+				),
+			);
+		return all(
+			x.entries
+				.filter(
+					([key]) =>
+						get(properties, key) === undefined && matched(key).length === 0,
+				)
+				.map(([, v]): [Value, Value] => [y, v]),
+		);
+	}
+	return undefined;
 }
 
 /**
@@ -470,7 +562,7 @@ export function excluded(
 /** X for a schema that has no keyword but `not: X`; undefined for any other. */
 function notOnly(s: Value | undefined): Value | undefined {
 	if (!(s instanceof JsonObject)) return undefined;
-	const keys = asserted(s);
+	const keys = saying(s);
 	return keys.length === 1 && keys[0] === "not" ? s.get("not") : undefined;
 }
 

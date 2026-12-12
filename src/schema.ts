@@ -15,6 +15,7 @@ import {
 	escapeToken,
 	get,
 	JsonObject,
+	parse,
 	unescapeToken,
 	type Value,
 } from "./json.ts";
@@ -46,6 +47,7 @@ import {
 	widen,
 } from "./kinds.ts";
 import {
+	accepts,
 	excluded,
 	listed,
 	mayAdmit,
@@ -143,9 +145,8 @@ const OAS_DIALECTS = [
 
 /** Converts a schema. */
 export function schema(cx: Ctx, written: Value, at: string): Ty {
-	if (written === true) return UNKNOWN;
 	if (written === false) return NEVER;
-	if (!(written instanceof JsonObject)) return UNKNOWN; // not a schema
+	if (!(written instanceof JsonObject)) return UNKNOWN; // true, or not a schema
 	const v = cx.schemaObject(written) as JsonObject;
 	const dialect = v.get("$schema");
 	if (dialect !== undefined) readDialect(child(at, "$schema"), dialect);
@@ -405,15 +406,26 @@ function ownParts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 	const admitted = admittedBy(cx, closed);
 	const group = read.left();
 	// A closed object admits no key its $ref target or members have but it does not;
-	// one without properties already says so (`{ [key: string]: never }`).
+	// one without properties already says so (`{ [key: string]: never }`). The values of
+	// other kinds have no keys.
 	const self =
 		closed === undefined || closed.size === 0
 			? () => own(cx, v, at, read)
-			: () => forbid(own(cx, v, at, read), outsideKeys(cx, v, closed));
+			: () => {
+					const t = own(cx, v, at, read);
+					const keys = outsideKeys(cx, v, closed);
+					const each = (m: Ty) =>
+						keyless(m)
+							? m
+							: m.kind === "unknown" // a `type` JSON Schema does not have
+								? union([forbid(m, keys), NOT_OBJECT])
+								: forbid(m, keys);
+					return t.kind === "union" ? union(t.items.map(each)) : each(t);
+				};
 	const typedNull = nullable && !loose && v.get("type") !== undefined;
 	const out = [
 		...referenceParts(cx, v, at, admitted),
-		...valueParts(v),
+		...valueParts(cx, v),
 		...allOfParts(cx, v, at, group, admitted),
 		typedNull ? union([self(), NULL]) : self(),
 		...choiceParts(cx, v, at, group, admitted),
@@ -461,25 +473,46 @@ function noteSizes(cx: Ctx, v: JsonObject, at: string): void {
 	if (Array.isArray(e) && e.some(long)) cx.info(child(at, "enum"), array);
 }
 
+/** Whether a type is of values other than objects, which have no keys. */
+const keyless = (t: Ty): boolean => KEYLESS.has(t.kind);
+
+const KEYLESS = new Set([
+	"string",
+	"template",
+	"number",
+	"integer",
+	"boolean",
+	"lit",
+	"null",
+	"array",
+	"tuple",
+]);
+
+/** The values that are not objects. */
+const NOT_OBJECT = union(
+	(["string", "number", "boolean", "null", "array"] as const).map(
+		(k) => KIND_TY[k],
+	),
+);
+
 /** How members of a schema are met by its closed object (`closed`; see `parts`). */
 type Admitted = (members: Value[], tys: Ty[]) => Ty[];
 
 /**
- * A member that requires a key the closed object (`closed`) forbids admits no object: no
- * value, or its arrays where its `type` or its keywords say it can be one. (A member that
- * requires a key is an object.)
+ * A member that requires a key the closed object (`closed`) forbids admits no object: its
+ * values of the other kinds its `type` or its keywords say it can be. (The values of the
+ * other kinds a member without `type` passes are added after: `passing`.)
  */
 function admittedBy(cx: Ctx, closed: Set<string> | undefined): Admitted {
 	return (members, tys) =>
 		closed === undefined
 			? tys
-			: tys.map((t, i) =>
-					requiredKeys(cx, members[i] as Value).some((k) => !closed.has(k))
-						? kindsOfMember(cx, members[i] as JsonObject).includes("array")
-							? inter([t, KIND_TY.array])
-							: NEVER
-						: t,
-				);
+			: tys.map((t, i) => {
+					const m = members[i] as JsonObject;
+					if (requiredKeys(cx, m).every((k) => closed.has(k))) return t;
+					const others = kindsOfMember(cx, m).filter((k) => k !== "object");
+					return inter([t, union(others.map((k) => KIND_TY[k as ValueKind]))]);
+				});
 }
 
 /**
@@ -512,14 +545,33 @@ function referenceParts(
 	return out;
 }
 
-/** The values `const` and `enum` list. */
-function valueParts(v: JsonObject): Ty[] {
+/** The values `const` and `enum` list, but the objects the schema rejects (`objectsAdmitted`). */
+function valueParts(cx: Ctx, v: JsonObject): Ty[] {
 	const out: Ty[] = [];
+	const admits = objectsAdmitted(cx, v);
 	const c = v.get("const");
-	if (c !== undefined) out.push(literal(c));
+	if (c !== undefined) out.push(admits(c) ? literal(c) : NEVER);
 	const e = v.get("enum");
-	if (Array.isArray(e)) out.push(union(e.map(literal)));
+	if (Array.isArray(e)) out.push(union(e.filter(admits).map(literal)));
 	return out;
+}
+
+/**
+ * Whether no keyword rejects an object a schema lists (`accepts`): of the schema, the
+ * schemas around it, and their `allOf` members and the schemas they reach, which are the
+ * same value. An object type cannot leave out an object it does not admit (`{ kind: y }`
+ * without the key `required` asks for), as the literals of other kinds are left out of the
+ * type (`withoutRejected`).
+ */
+function objectsAdmitted(cx: Ctx, v: JsonObject): (x: Value) => boolean {
+	let schemas: JsonObject[] | undefined;
+	return (x) => {
+		if (!(x instanceof JsonObject)) return true;
+		schemas ??= [
+			...new Set([v, ...cx.around].flatMap((s) => withAllOf(cx, s))),
+		];
+		return schemas.every((s) => accepts(cx, s, x) !== false);
+	};
 }
 
 /** The `allOf` members, values of the other kinds passing a member of some kinds only (`passing`). */
@@ -663,26 +715,69 @@ function conditionalParts(
 	];
 }
 
+const NOT_IGNORED = "not cannot be expressed in TypeScript; ignored";
+const VALUE_KEPT =
+	"not: leaving out this value cannot be expressed in TypeScript; ignored";
+
+/** The values a `not: { enum }` or `not: { const }` leaves out (`excluded`), and where that `not` is. */
+type Exclusion = { at: string; values: { ty: Ty; at: string }[] };
+
+/**
+ * The values the `not: { enum }` and `not: { const }` of a schema and of the `allOf`
+ * members written in it, at any depth, leave out (`excluded`); not those of a `not` whose
+ * values left `refuted` says, which is a part of the type already (`notParts`). `parents`
+ * are the schemas around `v`.
+ */
+function exclusions(
+	cx: Ctx,
+	v: JsonObject,
+	at: string,
+	parents: readonly JsonObject[],
+): readonly Exclusion[] {
+	const n = v.get("not");
+	const all = v.get("allOf");
+	if (n === undefined && all === undefined) return NO_EXCLUSIONS;
+	const out: Exclusion[] = [];
+	if (n !== undefined && refuted(cx, n, [v, ...parents]) === undefined) {
+		const values = excluded(cx, v);
+		if (values !== undefined) out.push({ at: child(at, "not"), values });
+	}
+	for (const [i, m] of (Array.isArray(all) ? all : []).entries())
+		if (m instanceof JsonObject && cx.readsSiblings(m))
+			out.push(
+				...exclusions(cx, m, child(child(at, "allOf"), String(i)), [
+					v,
+					...parents,
+				]),
+			);
+	return out;
+}
+
 /**
  * `t`, the schema's parts met, without the literals (from const, enum, members) its own
- * keywords reject, and those `not: { enum }` lists.
+ * keywords reject, and those its `not: { enum }` and its `allOf` members' list: a member's
+ * own type keeps a value of a kind it admits other than by listing it, which the schema's
+ * type may list. The warnings for a member's `not` are those for the schema's type.
  */
 function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
-	// A not whose values left TypeScript says is one of the parts already (`notParts`).
-	const n = v.get("not");
-	if (n !== undefined && refuted(cx, n, [v, ...cx.around]) !== undefined)
-		return t;
-	const not = excluded(cx, v) ?? NOTHING_EXCLUDED;
-	const out = not === NOTHING_EXCLUDED ? NO_TYS : not.map((x) => x.ty);
+	const sources = exclusions(cx, v, at, cx.around);
+	const out =
+		sources.length === 0
+			? NO_TYS
+			: sources.flatMap((s) => s.values.map((x) => x.ty));
 	// The literals are the members of the type, or of a union it is the intersection of
 	// (with a reference to an allOf member).
 	const parts = t.kind === "inter" ? t.items : [t];
 	const membersOf = (p: Ty) => (p.kind === "union" ? p.items : [p]);
 	// The keywords are read where there are literals to drop: the schema's, and those of
 	// its allOf members and the schemas they reach, which are the same value.
-	const admits = parts.some((p) => membersOf(p).some((m) => m.kind === "lit"))
-		? allAdmitting(withAllOf(cx, v).map((s) => admitting(cx, s)))
-		: () => true;
+	const literals = parts.some((p) =>
+		membersOf(p).some((m) => m.kind === "lit" || m.kind === "null"),
+	);
+	const schemas = literals ? withAllOf(cx, v) : [];
+	const own = allAdmitting(schemas.map((s) => admitting(cx, s)));
+	const once = choicesAdmitting(cx, schemas);
+	const admits = (m: Ty) => own(m) && once(m);
 	const admitted = (p: Ty) =>
 		membersOf(p).every(admits) ? p : union(membersOf(p).filter(admits));
 	if (t.kind === "inter" && !t.items.every((p) => admitted(p) === p))
@@ -700,17 +795,22 @@ function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 		const s = componentSchema(cx, key);
 		return s instanceof JsonObject ? typeKinds(cx, s) : undefined;
 	};
-	const stay = not.filter((x) =>
-		members.some((m) => !listed(m) && mayAdmit(m, x.ty, kindsOf)),
-	);
-	if (stay.length > 0 && !members.some(listed))
-		cx.warn(child(at, "not"), "not cannot be expressed in TypeScript; ignored");
-	else
-		for (const x of stay)
-			cx.warn(
-				`${child(at, "not")}/${x.at}`,
-				"not: leaving out this value cannot be expressed in TypeScript; ignored",
-			);
+	for (const src of sources) {
+		const stay = src.values.filter((x) =>
+			members.some((m) => !listed(m) && mayAdmit(m, x.ty, kindsOf)),
+		);
+		const lists = (m: Ty) => src.values.some((x) => equalValues(x.ty, m));
+		const whole = stay.length > 0 && !members.some(lists);
+		// A member's type gave its own warnings: those this type does not give are taken back.
+		if (src.at !== child(at, "not")) {
+			if (!whole) cx.unwarn(src.at, NOT_IGNORED);
+			for (const x of src.values)
+				if (whole || !stay.includes(x))
+					cx.unwarn(`${src.at}/${x.at}`, VALUE_KEPT);
+		}
+		if (whole) cx.warn(src.at, NOT_IGNORED);
+		else for (const x of stay) cx.warn(`${src.at}/${x.at}`, VALUE_KEPT);
+	}
 	return kept;
 }
 
@@ -741,6 +841,33 @@ const allAdmitting =
 	(t: Ty): boolean =>
 		admits.every((a) => a(t));
 
+/**
+ * Whether the `oneOf` and `anyOf` of these schemas admit a literal or `null`, as their
+ * members' keywords decide it (`accepts`): oneOf admits a value only one member admits,
+ * and neither one no member admits. A value the schema's own keywords narrow its kind to
+ * (`maxLength: 0` for `""`, an `enum`) is one the members' types do not list, so `shared`
+ * and the members' types do not leave it out.
+ */
+function choicesAdmitting(cx: Ctx, schemas: JsonObject[]): (t: Ty) => boolean {
+	const groups = schemas.flatMap((s) =>
+		["oneOf", "anyOf"].flatMap((key) => {
+			const ms = s.get(key);
+			return Array.isArray(ms) ? [{ one: key === "oneOf", ms }] : [];
+		}),
+	);
+	return (t) => {
+		if (t.kind !== "lit" && t.kind !== "null") return true;
+		const x = t.kind === "lit" ? parse(t.text) : null;
+		return groups.every(({ one, ms }) => {
+			const verdicts = ms.map((m) =>
+				m instanceof JsonObject ? accepts(cx, m, x) : m !== false,
+			);
+			if (verdicts.every((a) => a === false)) return false;
+			return !one || verdicts.filter((a) => a === true).length < 2;
+		});
+	};
+}
+
 /** The schema a reference's key names: a component, or one hoisted from another file. */
 function componentSchema(cx: Ctx, key: string): Value | undefined {
 	if (!cx.schemas.has(key))
@@ -754,7 +881,7 @@ function componentSchema(cx: Ctx, key: string): Value | undefined {
  * anew for each can be of another kind of array than those `withoutRejected` was
  * compiled for, and the engine then compiles it again.
  */
-const NOTHING_EXCLUDED: readonly { ty: Ty; at: string }[] = [];
+const NO_EXCLUSIONS: readonly Exclusion[] = [];
 const NO_TYS: readonly Ty[] = [];
 
 /** The array types a component admits, and the types of the other values it admits. */
@@ -1022,8 +1149,7 @@ function notParts(cx: Ctx, v: JsonObject, at: string): Ty[] {
 		countsPast(cx, n, child(at, "not"));
 		return [t];
 	}
-	if (excluded(cx, v) === undefined)
-		cx.warn(child(at, "not"), "not cannot be expressed in TypeScript; ignored");
+	if (excluded(cx, v) === undefined) cx.warn(child(at, "not"), NOT_IGNORED);
 	return [];
 }
 

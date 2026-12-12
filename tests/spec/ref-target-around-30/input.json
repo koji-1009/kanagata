@@ -1,0 +1,20 @@
+{
+  "openapi": "3.0.3",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Kinds": {
+        "type": "object",
+        "properties": {
+          "notA": { "not": { "properties": { "kind": { "enum": ["a"] } } } }
+        }
+      },
+      "Picked": {
+        "description": "In 3.0 the keywords next to $ref are ignored: the kinds they declare are not read in the target, whose not TypeScript cannot say alone.",
+        "type": "object",
+        "properties": { "kind": { "enum": ["a", "b"] } },
+        "$ref": "#/components/schemas/Kinds/properties/notA"
+      }
+    }
+  }
+}

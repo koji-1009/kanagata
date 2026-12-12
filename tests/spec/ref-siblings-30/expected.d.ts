@@ -50,6 +50,7 @@ export interface schemas {
   MaybeKeyed: MaybeKeyed;
   ClosedKeyed: ClosedKeyed;
   NotBase: NotBase;
+  NotName: NotName;
 }
 
 export type Base = {
@@ -133,3 +134,6 @@ export type ClosedKeyed = null;
 export type NotBase = string | number | boolean | null | unknown[] | {
   id: number | boolean | null | unknown[] | Record<string, unknown>;
 };
+
+/** Nor is a count next to it noted: one past 9999 items would be. */
+export type NotName = number | boolean | null | unknown[] | Record<string, unknown>;

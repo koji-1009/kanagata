@@ -38,6 +38,15 @@ export interface schemas {
   TooManyWays: TooManyWays;
   NotUnread: NotUnread;
   Unread: Unread;
+  LookaheadUnread: LookaheadUnread;
+  NotStringsBut: NotStringsBut;
+  ClosedBut: ClosedBut;
+  FalseOrString: FalseOrString;
+  NoKeyForMember: NoKeyForMember;
+  PatternOfEither: PatternOfEither;
+  PatternWithinPattern: PatternWithinPattern;
+  ClosedUnwrittenPattern: ClosedUnwrittenPattern;
+  EveryKeyFalse: EveryKeyFalse;
 }
 
 /** propertyNames: {} asks nothing. */
@@ -192,3 +201,46 @@ export type NotUnread = Record<string, unknown>;
 
 /** Lengths without a list of keys are ignored, with a warning. */
 export type Unread = Record<string, unknown>;
+
+/** So is a pattern no template says. */
+export type LookaheadUnread = Record<string, unknown>;
+
+/** A type that does not name string beside not admits no key either. */
+export type NotStringsBut = {
+  [key: string]: never;
+};
+
+/** A key a closed object's propertyNames leaves out of any string is not one of its properties. */
+export type ClosedBut = {
+  b?: string;
+};
+
+/** false admits no key, and the strings pass it. */
+export type FalseOrString = {
+  [key: string]: never;
+} | string;
+
+/** A property a member declares is not there where propertyNames admits no key. */
+export type NoKeyForMember = {
+  [key: string]: never;
+};
+
+/** Keys of either pattern of propertyNames, one within the other, are the pattern's keys. */
+export type PatternOfEither = {
+  [key: `x-${string}`]: string;
+};
+
+/** Keys propertyNames admits within a pattern's are typed by the pattern. */
+export type PatternWithinPattern = {
+  [key: `x-a${string}`]: string;
+};
+
+/** A pattern no template says may match the keys propertyNames admits: they have its type, though additionalProperties is false. */
+export type ClosedUnwrittenPattern = {
+  [key: `x-${string}`]: string;
+};
+
+/** A pattern of every key that admits no value leaves no key propertyNames admits. */
+export type EveryKeyFalse = {
+  [key: string]: never;
+};

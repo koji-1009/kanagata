@@ -1,0 +1,28 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Order": {
+        "description": "An if TypeScript cannot say is ignored with its then, whose $refs are resolved still: once each, where one reaches itself again.",
+        "type": "object",
+        "if": { "minProperties": 1 },
+        "then": { "properties": { "next": { "$ref": "#/components/schemas/Chain/$defs/link" } } }
+      },
+      "Linked": {
+        "description": "Values of examples and default are data: a $ref in them is no reference.",
+        "type": "object",
+        "if": { "minProperties": 1 },
+        "then": {
+          "required": ["note"],
+          "examples": [{ "$ref": "#/nowhere" }],
+          "default": { "next": { "$ref": "#/nowhere" } }
+        }
+      },
+      "Chain": {
+        "type": "string",
+        "$defs": { "link": { "properties": { "next": { "$ref": "#/components/schemas/Chain/$defs/link" } } } }
+      }
+    }
+  }
+}
