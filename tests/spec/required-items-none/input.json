@@ -1,0 +1,43 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "PrefixFalseOptional": {
+        "description": "The item that admits no value is not required: it ends the arrays (see prefix-items-min RequiredFalse for one required).",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }, false],
+        "minItems": 1
+      },
+      "ItemsFalse": {
+        "description": "One item is required and items admits none: no array.",
+        "type": "array",
+        "items": false,
+        "minItems": 1
+      },
+      "ItemsNone": {
+        "description": "The second item is required and items, past prefixItems, admits no value: no array.",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }],
+        "items": { "not": {} },
+        "minItems": 2
+      },
+      "ClosedContains": {
+        "description": "So with contains beside it: there is no item to match it, and nothing to warn of.",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }, false],
+        "items": false,
+        "minItems": 2,
+        "contains": { "type": "string" }
+      },
+      "TwoContains": {
+        "description": "And where two items must match it.",
+        "type": "array",
+        "items": false,
+        "minItems": 1,
+        "contains": { "type": "string" },
+        "minContains": 2
+      }
+    }
+  }
+}

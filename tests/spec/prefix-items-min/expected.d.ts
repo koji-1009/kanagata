@@ -23,7 +23,7 @@ export type Negative = [] | [string, ...unknown[]];
 
 export type NotNumber = [] | [string, ...unknown[]];
 
-export type RequiredFalse = [string, never, ...unknown[]];
+export type RequiredFalse = never;
 
 /** `N` times the items of `T`, by the digits `D` of `N`: `repeated<[string?], 3>` is `[string?, string?, string?]`. */
 export type repeated<T extends unknown[], N extends number, D extends string = `${N}`, R extends unknown[] = []> = D extends `${infer F extends number}${infer E}`

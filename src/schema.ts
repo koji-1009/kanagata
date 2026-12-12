@@ -1083,6 +1083,8 @@ function containsParts(cx: Ctx, v: JsonObject, at: string): Ty[] {
 	const contains = v.get("contains");
 	if (contains !== undefined) {
 		resolveRefs(cx, contains, child(at, "contains"));
+		// Where the array keywords admit no array, no item matches it, and nothing is to say.
+		if (array(cx, v, at).kind === "never") return parts;
 		const { min, max } = containsBounds(v);
 		const none = max === 0 ? notContained(cx, v, contains) : undefined;
 		const items = (n: number): Ty[] => Array.from({ length: n }, () => UNKNOWN);
@@ -1475,6 +1477,8 @@ function array(cx: Ctx, v: JsonObject, at: string): Ty {
 		{ length: rest === undefined ? Math.min(length, head.length) : length },
 		(_, i) => head[i] ?? (rest as Ty),
 	);
+	// A required item that admits no value admits no array, as where arrays meet (`meetArrays`).
+	if (written.slice(0, min).some((x) => x.kind === "never")) return NEVER;
 	const t: TupleTy =
 		max !== undefined || rest === undefined
 			? { kind: "tuple", items: written, min }
