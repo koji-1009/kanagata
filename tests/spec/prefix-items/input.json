@@ -7,6 +7,7 @@
       "Open": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": ["number", "null"] }] },
       "Rest": { "type": "array", "prefixItems": [{ "type": "string" }], "items": { "type": "number" }, "minItems": 1 },
       "NoPrefix": { "type": "array", "prefixItems": [], "items": { "type": "number" } },
+      "NoItems": { "description": "No prefix items and no other item: the empty array.", "type": "array", "prefixItems": [], "items": false },
       "Ended": { "description": "An item that admits no value ends the arrays.", "type": "array", "prefixItems": [{ "type": "string" }, false] }
     }
   }

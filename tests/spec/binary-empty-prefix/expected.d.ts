@@ -7,7 +7,7 @@ export interface paths {
         content: {
           "multipart/form-data": {
             /** An array part with no prefix items: any array. */
-            files?: [...unknown[]];
+            files?: unknown[];
           };
         };
       };
