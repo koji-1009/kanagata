@@ -13,7 +13,12 @@ export interface paths {
         200: {
           content: {
             "application/json": unknown;
-            "text/event-stream": string;
+            "text/event-stream": {
+              data: string;
+              event?: string;
+              id?: string;
+              retry?: number;
+            }[];
           };
         };
       };

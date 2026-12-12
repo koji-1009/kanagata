@@ -145,9 +145,9 @@ const OAS_DIALECTS = [
 
 /** Converts a schema. */
 export function schema(cx: Ctx, written: Value, at: string): Ty {
-	if (written === false) return NEVER;
-	if (!(written instanceof JsonObject)) return UNKNOWN; // true, or not a schema
-	const v = cx.schemaObject(written) as JsonObject;
+	const v = cx.schemaObject(written, at);
+	if (v === false) return NEVER;
+	if (!(v instanceof JsonObject)) return UNKNOWN; // true, or not a schema
 	const dialect = v.get("$schema");
 	if (dialect !== undefined) readDialect(child(at, "$schema"), dialect);
 	// This schema is where `raw` says; the schemas in it are elsewhere unless they say.
@@ -205,7 +205,7 @@ function bytesIn(
 	const t = v.get("type");
 	if (
 		(t === "string" || (Array.isArray(t) && t.includes("string"))) &&
-		isBinaryString(v)
+		isBinaryString(cx, v)
 	)
 		return true;
 	if (pos !== "part") return false;
@@ -321,15 +321,12 @@ export function doc(
 }
 
 /**
- * A schema's JSDoc: in 3.0 the keywords next to `$ref` are ignored, `deprecated` among
- * them; `description` is read there too (docs/types.md).
+ * A schema's JSDoc: in 3.0 the keywords next to `$ref` are ignored, `description` and
+ * `deprecated` among them, as OpenAPI 3.0 says.
  */
 export function schemaDoc(cx: Ctx, v: Value): string | undefined {
-	if (!(v instanceof JsonObject)) return undefined;
-	return docText(
-		v.str("description"),
-		cx.readsSiblings(v) && v.get("deprecated") === true,
-	);
+	if (!(v instanceof JsonObject) || !cx.readsSiblings(v)) return undefined;
+	return doc(v);
 }
 
 /** JSDoc text from a description, and `@deprecated` where the object is deprecated. */
@@ -892,7 +889,7 @@ function componentSchema(cx: Ctx, key: string): Value | undefined {
 	if (!cx.schemas.has(key))
 		return (cx.hoisted.find((h) => h.key === key) as Hoisted).value;
 	const raw = get(get(get(cx.root, "components"), "schemas"), key) as Value;
-	return cx.schemaObject(raw);
+	return cx.schemaObject(raw, child(SCHEMA_PREFIX.slice(0, -1), key));
 }
 
 /**
@@ -1401,7 +1398,7 @@ function typed(
 	switch (t) {
 		case "string":
 			// Bytes are a Blob as a body or a part; in JSON, a form or a parameter, text.
-			return isBinaryString(v) && (cx.here === "body" || cx.here === "part")
+			return isBinaryString(cx, v) && (cx.here === "body" || cx.here === "part")
 				? BLOB
 				: text(v);
 		case "integer":
@@ -1422,13 +1419,13 @@ function typed(
 }
 
 /**
- * Raw bytes: `format: binary` (3.0), or (3.1) a string not encoded as text (no
- * `contentEncoding`, or MIME's identity `binary`; base64 and the like are text) whose
- * content is binary: a binary `contentMediaType`, or none with `contentEncoding`, which
- * OAS takes as `application/octet-stream`.
+ * Raw bytes: `format: binary` (3.0, or with `binaryFormat`), or (3.1, 3.2) a string not
+ * encoded as text (no `contentEncoding`, or MIME's identity `binary`; base64 and the like
+ * are text) whose content is binary: a binary `contentMediaType`, or none with
+ * `contentEncoding`, which OAS takes as `application/octet-stream`.
  */
-function isBinaryString(v: JsonObject): boolean {
-	if (v.str("format") === "binary") return true;
+function isBinaryString(cx: Ctx, v: JsonObject): boolean {
+	if (cx.binaryFormat && v.str("format") === "binary") return true;
 	const encoding = v.get("contentEncoding");
 	if (encoding !== undefined && encoding !== "binary") return false;
 	const media = v.str("contentMediaType");

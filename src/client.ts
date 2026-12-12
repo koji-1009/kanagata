@@ -166,8 +166,12 @@ export type ParseAs = "json" | "text" | "blob" | "arrayBuffer" | "stream";
  */
 export type ArrayFormat = "repeat" | "brackets" | "comma" | "space" | "pipe";
 
-/** Objects in queries and URL-encoded bodies: `a%5Bb%5D=1` (deepObject, default) or `a={"b":1}` (json). */
-export type ObjectFormat = "deepObject" | "json";
+/**
+ * Objects in queries and URL-encoded bodies: `b=1&c=2`, the object's own properties (form,
+ * a query's default, as OpenAPI's), `a%5Bb%5D=1` (deepObject) or `a=%7B%22b%22%3A1%7D`,
+ * its JSON (json, a URL-encoded body's default, as OpenAPI's).
+ */
+export type ObjectFormat = "form" | "deepObject" | "json";
 
 /**
  * fetch's own options (credentials, cache, mode, redirect, keepalive, signal, …), per
@@ -353,7 +357,7 @@ export interface ClientConfig extends FetchOptions {
 	headers?: HeadersInit | (() => MaybePromise<HeadersInit>);
 	/** Arrays in queries and URL-encoded bodies; `repeat` when left out. */
 	arrayFormat?: ArrayFormat;
-	/** Objects in queries and URL-encoded bodies; `deepObject` when left out. */
+	/** Objects in queries and URL-encoded bodies; left out, `form` in a query and `json` in a body. */
 	objectFormat?: ObjectFormat;
 	/**
 	 * Receives every parsed body; what it returns becomes `data`. The place for runtime
@@ -508,13 +512,15 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 	): Promise<AnyResult> {
 		// The base keeps its own query; paths go after its path, queries after its query.
 		const base = resolveBase(init.baseUrl ?? config.baseUrl);
-		const formats: Formats = {
-			array: init.arrayFormat ?? config.arrayFormat ?? "repeat",
-			object: init.objectFormat ?? config.objectFormat ?? "deepObject",
-		};
+		const array = init.arrayFormat ?? config.arrayFormat ?? "repeat";
+		const object = init.objectFormat ?? config.objectFormat;
+		// OpenAPI's defaults: a query parameter's object is its own properties (form,
+		// exploded); a URL-encoded body's property that is an object, its JSON.
+		const queryFormats: Formats = { array, object: object ?? "form" };
+		const formats: Formats = { array, object: object ?? "json" };
 		const query = [
 			base.search.slice(1),
-			urlEncode(init.query ?? {}, formats),
+			urlEncode(init.query ?? {}, queryFormats),
 			queryString(init.querystring, formats),
 		]
 			.filter((q) => q !== "")
@@ -612,9 +618,11 @@ async function encodeBody(
 	headers: Headers,
 	formats: Formats,
 ): Promise<BodyInit> {
-	// A wildcard (`*/*`, `application/*`) names no media type, so it sets no content-type:
-	// a raw body (a string too) carries its own, a value goes as application/json.
+	// A range (`*/*`, `application/*`, `text/*`) names no media type, so it sets no
+	// content-type: a raw body (a string too) carries its own, a value goes as
+	// application/json, each where the range covers it, and with none otherwise.
 	const wildcard = requested?.includes("*") === true;
+	const covered = (t: string) => !wildcard || covers(requested as string, t);
 	const contentType = wildcard ? undefined : requested;
 	const type = contentType === undefined ? undefined : essence(contentType);
 	const set = (t: string | undefined) => {
@@ -622,6 +630,11 @@ async function encodeBody(
 			headers.set("content-type", t);
 	};
 	if (value instanceof FormData) {
+		// Its content-type carries the boundary, so it cannot go without one.
+		if (!covered("multipart/form-data"))
+			throw new TypeError(
+				`a FormData body is multipart/form-data, which ${requested} does not cover`,
+			);
 		// fetch sets content-type with the boundary.
 		headers.delete("content-type");
 		return value;
@@ -629,12 +642,38 @@ async function encodeBody(
 	const raw = isRawBody(value);
 	// A form is made of the fields of an object.
 	const fields = (form: string) => {
-		if (typeof value !== "object" || value === null)
+		if (typeof value !== "object" || value === null || Array.isArray(value))
 			throw new TypeError(
 				`a ${form} body must be an object: ${JSON.stringify(value)}`,
 			);
 		return value as Record<string, unknown>;
 	};
+	if (
+		type !== undefined &&
+		!raw &&
+		isSequentialMedia(type) &&
+		!type.startsWith("multipart/")
+	) {
+		if (!Array.isArray(value))
+			throw new TypeError(
+				`a ${type} body must be an array: ${JSON.stringify(value)}`,
+			);
+		set(contentType);
+		return value.map((item) => sequenceItem(type, item)).join("");
+	}
+	if (
+		type?.startsWith("multipart/") &&
+		type !== "multipart/form-data" &&
+		Array.isArray(value)
+	) {
+		// OpenAPI 3.2: other multipart types have unnamed parts, an array's items in order.
+		const boundary = `kanagata-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+		headers.set("content-type", `${contentType}; boundary=${boundary}`);
+		return new Blob([
+			...value.flatMap((item) => [`--${boundary}\r\n`, ...part(item), "\r\n"]),
+			`--${boundary}--\r\n`,
+		]);
+	}
 	if (type?.startsWith("multipart/") && !raw) {
 		const form = new FormData();
 		formFields(fields(type), (name, field) => form.append(name, field));
@@ -658,14 +697,74 @@ async function encodeBody(
 	const json = type === undefined ? !wildcard : isJsonMedia(type);
 	if (raw && !(json && typeof value === "string")) {
 		set(contentType);
+		const own = ownType(value);
+		// Without the content-type it would carry, which the range does not cover.
+		if (own !== "" && !covered(own))
+			return new Blob([
+				value instanceof URLSearchParams
+					? String(value)
+					: (value as string | Blob),
+			]);
 		return value;
 	}
+	if (!covered("application/json")) return new Blob([JSON.stringify(value)]);
 	set(contentType ?? "application/json");
 	return JSON.stringify(value);
 }
 
 /**
- * The parts of a path, header or cookie parameter: arrays `1,2`, objects `x,1,y,2`.
+ * One value of a sequential media type: a JSON line, a JSON text sequence's record, or a
+ * server-sent event from its fields (`event`, `id`, `retry`, and `data`, a line each).
+ */
+function sequenceItem(type: string, item: unknown): string {
+	if (type !== "text/event-stream")
+		return `${isJsonSeq(type) ? "\x1e" : ""}${JSON.stringify(item)}\n`;
+	const event = item as Partial<Record<keyof ServerSentEvent, unknown>>;
+	const lines = (["event", "id", "retry"] as const)
+		.filter((k) => event[k] != null)
+		.map((k) => `${k}: ${String(event[k])}`);
+	for (const line of String(event.data ?? "").split(/\r\n|\r|\n/))
+		lines.push(`data: ${line}`);
+	return `${lines.join("\n")}\n\n`;
+}
+
+/** The content-type fetch sends a raw body with: none for bytes and streams. */
+function ownType(body: BodyInit): string {
+	if (typeof body === "string") return "text/plain";
+	if (body instanceof Blob) return body.type;
+	if (body instanceof URLSearchParams)
+		return "application/x-www-form-urlencoded";
+	return "";
+}
+
+/** Whether a media type range (`*\/*`, `image/*`) covers a media type. */
+function covers(range: string, mediaType: string): boolean {
+	const r = essence(range);
+	return r === "*/*" || essence(mediaType).startsWith(r.slice(0, -1));
+}
+
+/**
+ * One part of a multipart body by position: a Blob its bytes (its type, or
+ * application/octet-stream), a string, number or boolean its text (text/plain), a Date
+ * its ISO string, anything else JSON (application/json), as OpenAPI's defaults say.
+ */
+function part(item: unknown): (string | Blob)[] {
+	if (item === undefined)
+		throw new TypeError("a multipart part cannot be undefined");
+	const [type, content]: [string, string | Blob] =
+		item instanceof Blob
+			? [item.type || "application/octet-stream", item]
+			: typeof item === "string" ||
+					typeof item === "number" ||
+					typeof item === "boolean" ||
+					item instanceof Date
+				? ["text/plain", scalar(item)]
+				: ["application/json", JSON.stringify(item)];
+	return [`Content-Type: ${type}\r\n\r\n`, content];
+}
+
+/**
+ * The parts of a path or header parameter: arrays `1,2`, objects `x,1,y,2`.
  * undefined and null are left out, as in queries, so these may be none.
  */
 function simple(value: unknown): string[] {
@@ -778,16 +877,25 @@ function serialize(
 			return;
 		}
 		for (const [name, item] of Object.entries(value)) {
-			serialize(
-				parts,
-				`${key}%5B${encodeURIComponent(name)}%5D`,
-				item,
-				formats,
-			);
+			const itemKey = encodeURIComponent(name);
+			// form names each property by its own name, its value as text (an object or array JSON).
+			if (formats.object === "form")
+				serialize(parts, itemKey, isList(item) ? scalar(item) : item, formats);
+			else serialize(parts, `${key}%5B${itemKey}%5D`, item, formats);
 		}
 	} else {
 		parts.push(`${key}=${encodeURIComponent(scalar(value))}`);
 	}
+}
+
+/** Whether a value is an object or array, which a part of a form holds as JSON. */
+function isList(value: unknown): boolean {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		!(value instanceof Date) &&
+		!(value instanceof Blob)
+	);
 }
 
 /** One value as text: dates in ISO form, objects as JSON. */
@@ -815,16 +923,19 @@ function formFields(
 	}
 }
 
+/** A cookie parameter's style, OpenAPI's default: form, exploded. */
+const COOKIE_FORMATS: Formats = { array: "repeat", object: "form" };
+
 /**
- * `a=1; ids=1,2; p=x,1,y,2` (form style, the values of `simple`), each part encoded;
- * a cookie with no parts is left out.
+ * `a=1; ids=1&ids=2; x=1&y=2`: each parameter in the form style, exploded, as OpenAPI's
+ * default for cookies is, percent-encoded; one with no parts is left out.
  */
 function buildCookie(cookie: Record<string, unknown> = {}): string {
 	const cookies: string[] = [];
 	for (const [name, value] of Object.entries(cookie)) {
-		const parts = simple(value);
-		if (parts.length > 0)
-			cookies.push(`${name}=${parts.map(encodeURIComponent).join(",")}`);
+		const parts: string[] = [];
+		serialize(parts, encodeURIComponent(name), value, COOKIE_FORMATS);
+		if (parts.length > 0) cookies.push(parts.join("&"));
 	}
 	return cookies.join("; ");
 }
@@ -864,6 +975,7 @@ async function readData(
 	}
 	// HEAD and 204, 205, 304 responses have a null body under fetch, so they are empty here too.
 	const type = response.headers.get("content-type") ?? "";
+	if (isSequentialMedia(type)) return readSequence(response, type);
 	if (type !== "" && isBinaryMedia(type)) {
 		const blob = await response.blob();
 		return blob.size === 0 ? undefined : blob;
@@ -871,6 +983,115 @@ async function readData(
 	const text = await response.text();
 	if (text === "") return undefined;
 	return isJsonMedia(type) ? parseJson(response, text) : text;
+}
+
+/**
+ * The values of a sequential media type, in order, as OpenAPI 3.2 maps them: JSON Lines
+ * and NDJSON one JSON value a line, JSON text sequences one after each record separator,
+ * server-sent events their events, and other multipart types their parts. Empty is undefined.
+ */
+async function readSequence(
+	response: Response,
+	type: string,
+): Promise<unknown[] | undefined> {
+	const mt = essence(type);
+	if (mt.startsWith("multipart/")) return readParts(response, type);
+	const text = await response.text();
+	if (text === "") return undefined;
+	if (mt === "text/event-stream") return parseEvents(text);
+	const records = isJsonSeq(mt) ? text.split("\x1e") : text.split(/\r?\n/);
+	return records
+		.filter((r) => r.trim() !== "")
+		.map((r) => parseJson(response, r));
+}
+
+/**
+ * Server-sent events as the HTML standard parses them (comments and unknown fields
+ * ignored, `data` lines joined, `retry` a number where it is digits), each with the
+ * fields it gives, as OpenAPI 3.2's event schema has them. The last `id` holds for the
+ * events after it, as the last event ID does; an event without data is not dispatched,
+ * nor one the stream ends before.
+ */
+function parseEvents(text: string): ServerSentEvent[] {
+	const events: ServerSentEvent[] = [];
+	let event: Omit<ServerSentEvent, "data" | "id"> = {};
+	let id: string | undefined;
+	let data: string[] = [];
+	for (const line of text.replace(/^﻿/, "").split(/\r\n|\r|\n/)) {
+		if (line === "") {
+			if (data.length > 0)
+				events.push({
+					...event,
+					...(id === undefined ? {} : { id }),
+					data: data.join("\n"),
+				});
+			event = {};
+			data = [];
+			continue;
+		}
+		if (line.startsWith(":")) continue;
+		const colon = line.indexOf(":");
+		const field = colon < 0 ? line : line.slice(0, colon);
+		const value = colon < 0 ? "" : line.slice(colon + 1).replace(/^ /, "");
+		if (field === "data") data.push(value);
+		else if (field === "event") event.event = value;
+		else if (field === "id" && !value.includes("\0")) id = value;
+		else if (field === "retry" && /^\d+$/.test(value))
+			event.retry = Number(value);
+	}
+	return events;
+}
+
+/** A server-sent event's fields, as OpenAPI 3.2's schema for `text/event-stream` has them. */
+interface ServerSentEvent {
+	data: string;
+	event?: string;
+	id?: string;
+	retry?: number;
+}
+
+/**
+ * The parts of a multipart body by position (OpenAPI 3.2), each by its content-type
+ * (text/plain where it has none, as MIME says): JSON parsed, text a string, anything
+ * else a Blob of that type.
+ */
+async function readParts(
+	response: Response,
+	type: string,
+): Promise<unknown[] | undefined> {
+	const bytes = new Uint8Array(await response.arrayBuffer());
+	if (bytes.length === 0) return undefined;
+	const boundary = /;\s*boundary="?([^";]+)"?/i.exec(type)?.[1];
+	if (boundary === undefined)
+		throw new TypeError(`a ${essence(type)} response without a boundary`);
+	const text = new TextDecoder("latin1").decode(bytes);
+	const delimiter = `--${boundary}`;
+	const parts: unknown[] = [];
+	let start = text.indexOf(delimiter);
+	while (start >= 0 && !text.startsWith("--", start + delimiter.length)) {
+		// The delimiter line, then header lines up to a blank line, then the body.
+		const line = text.indexOf("\r\n", start);
+		const end = text.indexOf(`\r\n${delimiter}`, line);
+		if (end < 0)
+			throw new TypeError(
+				`a ${essence(type)} response without its closing boundary`,
+			);
+		const split = text.indexOf("\r\n\r\n", line);
+		const headers = text.slice(line + 2, split);
+		const body = bytes.slice(split + 4, end);
+		const partType =
+			/^content-type:\s*(.+)$/im.exec(headers)?.[1]?.trim() ?? "text/plain";
+		const decoded = () => new TextDecoder().decode(body);
+		parts.push(
+			isJsonMedia(partType)
+				? parseJson(response, decoded())
+				: isBinaryMedia(partType)
+					? new Blob([body], { type: partType })
+					: decoded(),
+		);
+		start = end + 2;
+	}
+	return parts;
 }
 
 /** A body that is not valid JSON where its content-type (or parseAs) says JSON, such as an HTML error page. */
@@ -921,8 +1142,20 @@ export function isBinaryMedia(mediaType: string): boolean {
 		mt === "application/*" ||
 		jsonEssence(mt) ||
 		textEssence(mt) ||
-		formEssence(mt)
+		formEssence(mt) ||
+		sequentialEssence(mt)
 	);
+}
+
+/**
+ * Whether a body of this media type is a sequence of values, which OpenAPI 3.2 maps to an
+ * array in order: JSON Lines, NDJSON, JSON text sequences, server-sent events, and
+ * multipart types other than multipart/form-data, whose parts are by position. The client
+ * reads such content as that array, and sends an array so, and the generator types it as
+ * that array (by its schema in 3.2).
+ */
+export function isSequentialMedia(mediaType: string): boolean {
+	return sequentialEssence(essence(mediaType));
 }
 
 /**
@@ -951,4 +1184,16 @@ const formEssence = (mt: string): boolean =>
 	mt.startsWith("multipart/") || mt === "application/x-www-form-urlencoded";
 
 const textEssence = (mt: string): boolean =>
-	mt.startsWith("text/") || mt === "application/xml" || mt.endsWith("+xml");
+	(mt.startsWith("text/") && mt !== "text/event-stream") ||
+	mt === "application/xml" ||
+	mt.endsWith("+xml");
+
+const isJsonSeq = (mt: string): boolean =>
+	mt === "application/json-seq" || mt.endsWith("+json-seq");
+
+const sequentialEssence = (mt: string): boolean =>
+	mt === "application/jsonl" ||
+	mt === "application/x-ndjson" ||
+	isJsonSeq(mt) ||
+	mt === "text/event-stream" ||
+	(mt.startsWith("multipart/") && mt !== "multipart/form-data");

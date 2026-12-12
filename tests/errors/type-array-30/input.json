@@ -1,0 +1,9 @@
+{
+  "openapi": "3.0.3",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Item": { "type": "object", "properties": { "name": { "type": ["string", "null"] } } }
+    }
+  }
+}

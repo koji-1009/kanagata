@@ -38,5 +38,4 @@ export type NotNullable = string;
 /** The strings pass a $ref to an array member; the keywords next to it, object ones among them, are ignored. */
 export type SizedMember = string;
 
-/** type next to a $ref is ignored too. */
 export type SizedBeside = Sized;

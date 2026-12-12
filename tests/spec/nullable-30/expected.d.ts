@@ -47,7 +47,6 @@ export type Fixed = string | null;
 
 export type NotNull = string;
 
-/** 3.0 ignores the keywords next to $ref, nullable among them. */
 export type MaybeNotNull = NotNull;
 
 /** null must also pass allOf. */

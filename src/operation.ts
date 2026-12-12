@@ -1,12 +1,20 @@
 // Paths, webhooks and operations → `Ty`.
 
-import { isBinaryMedia, isFormMedia, isTextMedia, METHODS } from "./client.ts";
+import {
+	isBinaryMedia,
+	isFormMedia,
+	isSequentialMedia,
+	isTextMedia,
+	METHODS,
+} from "./client.ts";
 import { get, JsonObject, str, stringsIn, type Value } from "./json.ts";
 import { type Ctx, child, DiagError } from "./pointer.ts";
 import { doc, docText, schema } from "./schema.ts";
 import { render } from "./template.ts";
 import {
+	array,
 	BLOB,
+	NUMBER,
 	object,
 	opRef,
 	type Prop,
@@ -31,19 +39,6 @@ interface Paths {
 	operations: Prop[];
 	/** Where each of `operations` is. */
 	operationsAt: string[];
-	/** Operations with an operationId reached again, whose types `generate` compares. */
-	again: Again[];
-}
-
-/**
- * An operation with an operationId reached again through a Path Item that paths or
- * webhooks share: `ty` is its type there, `first` the one `operations[id]` declares.
- */
-interface Again {
-	id: string;
-	ty: Ty;
-	at: string;
-	first: { ty: Ty; at: string };
 }
 
 /** A property with optional documentation. */
@@ -58,14 +53,8 @@ function documented(
 		: { key, ty, optional, doc: d };
 }
 
-/**
- * `operations` by operationId: the Operation Object, its declaration, where it is, and
- * its types where it is reached again.
- */
-type Operations = Map<
-	string,
-	{ op: JsonObject; prop: Prop; at: string; again: { ty: Ty; at: string }[] }
->;
+/** `operations` by operationId: its declaration and where it is. */
+type Operations = Map<string, { prop: Prop; at: string }>;
 
 /** `paths` and `webhooks`: both map names to Path Items, and share `operations`. */
 export function paths(cx: Ctx, root: JsonObject): Paths {
@@ -74,7 +63,6 @@ export function paths(cx: Ctx, root: JsonObject): Paths {
 		paths: pathItems(cx, root, "paths", operations),
 		operations: [],
 		operationsAt: [],
-		again: [],
 	};
 	// `webhooks` is an OpenAPI 3.1 field, no field of a 3.0 document (whose schemas ignore
 	// the keywords next to `$ref`).
@@ -82,36 +70,28 @@ export function paths(cx: Ctx, root: JsonObject): Paths {
 		out.webhooks = pathItems(cx, root, "webhooks", operations);
 	out.operations = [...operations.values()].map((o) => o.prop);
 	out.operationsAt = [...operations.values()].map((o) => o.at);
-	out.again = [...operations].flatMap(([id, o]) =>
-		o.again.map((a) => ({ id, ...a, first: { ty: o.prop.ty, at: o.at } })),
-	);
 	return out;
 }
 
 /**
- * Adds an operation with an operationId. A Path Item shared by `$ref` (or a YAML alias)
- * gives the same Operation Object again, which is declared once; another Operation
- * Object with the same operationId, which OpenAPI requires to be unique, is an error.
- * The same operation reached again can have another type (as a path's and a webhook's,
- * since the API sends a webhook's request; under paths with other path-level parameters)
- * but one `operations[id]`, so its type there is kept for `generate` to compare once the
- * components' second types are known.
+ * Adds an operation with an operationId, which OpenAPI requires to be unique among all
+ * operations the API describes: another with the same one is an error, as is the same
+ * Operation Object reached again through a Path Item that paths, webhooks or callbacks
+ * share (by `$ref` or a YAML alias), which describes another operation.
  */
 function addOperation(
 	operations: Operations,
 	id: string,
-	op: JsonObject,
 	prop: Prop,
 	at: string,
 ): void {
 	const known = operations.get(id);
-	if (known === undefined) operations.set(id, { op, prop, at, again: [] });
-	else if (known.op !== op)
+	if (known !== undefined)
 		throw new DiagError(
 			at,
 			`operationId ${JSON.stringify(id)} is also ${known.at}'s; OpenAPI requires it to be unique`,
 		);
-	else known.again.push({ ty: prop.ty, at });
+	operations.set(id, { prop, at });
 }
 
 function pathItems(
@@ -160,9 +140,11 @@ function pathItemsIn(
 		for (const [method, op, opAt, base] of ops) {
 			// A webhook is called by the API: it sends the request and reads the response.
 			const sent: View = byApi ? "read" : "write";
-			// fetch cannot send a body with GET or HEAD (OpenAPI 3.0 has consumers ignore
-			// one); a webhook's request is sent by the API, so it keeps its body.
-			const body = byApi || (method !== "get" && method !== "head");
+			// fetch cannot send a body with GET or HEAD, and OpenAPI 3.0 has consumers
+			// ignore one; a request the API sends (a webhook's, a 3.1 or 3.2 callback's)
+			// keeps its body there.
+			const body =
+				(byApi && cx.refSiblings) || (method !== "get" && method !== "head");
 			const ty = cx.withBase(base, () =>
 				operation(cx, operations, {
 					layers,
@@ -181,14 +163,8 @@ function pathItemsIn(
 					child(opAt, "operationId"),
 					"operationId must be a string",
 				);
-			if (id !== undefined && id !== "") {
-				addOperation(
-					operations,
-					id,
-					op,
-					documented(id, ty, false, opDoc),
-					opAt,
-				);
+			if (id !== undefined) {
+				addOperation(operations, id, documented(id, ty, false, opDoc), opAt);
 				methods.push(prop(method, opRef(id)));
 			} else {
 				methods.push(documented(method, ty, false, opDoc));
@@ -392,9 +368,9 @@ function operation(
 				),
 			);
 		});
-	} else if (rawBody !== undefined) {
+	} else if (rawBody !== undefined && path !== undefined) {
 		// fetch sends no body with GET or HEAD, so the call cannot be the request a
-		// required body asks for.
+		// required body asks for. A 3.0 callback's is ignored, as OpenAPI 3.0 says.
 		const r = str(rawBody, "$ref");
 		const body = r === undefined ? rawBody : cx.tryLocate(r)?.value;
 		if (get(body, "required") === true)
@@ -652,13 +628,22 @@ function headers(cx: Ctx, response: JsonObject, at: string): Ty | undefined {
 	return props.length === 0 ? undefined : object(props);
 }
 
+/** A server-sent event as the client reads it: OpenAPI 3.2's schema for `text/event-stream`. */
+const EVENT = object([
+	prop("data", STRING),
+	documented("event", STRING, true, undefined),
+	documented("id", STRING, true, undefined),
+	documented("retry", NUMBER, true, undefined),
+]);
+
 /**
  * `{ "<media type>": T }` for a non-empty `content`, keeping every media type.
  * A binary media type is `Blob` and a text one `string` whatever its schema says, as is
  * a form the client reads (`clientReads`, a path's response): that is what the client
- * reads and sends. The schema is still converted so its errors are reported. The client
- * reads a sequential media type (`application/jsonl`, `text/event-stream`) whole, as these
- * rules say; its `itemSchema` (3.2) types each item, `{ "<media type>": Item }` in `items`.
+ * reads and sends. The schema is still converted so its errors are reported. A sequential
+ * media type (`application/jsonl`, `text/event-stream`, `multipart/mixed`) is the array of
+ * its values, as the client reads and sends it: in 3.2 its schema, which applies to that
+ * array, and its `itemSchema` types each item, `{ "<media type>": Item }` in `items`.
  */
 function content(
 	cx: Ctx,
@@ -681,17 +666,33 @@ function content(
 			: mt.includes("*")
 				? "body"
 				: undefined;
+		const sequential = isSequentialMedia(mt);
+		// The values the client reads of a sequential media type: server-sent events as
+		// their fields, others as they are.
+		const value = essence(mt) === "text/event-stream" ? EVENT : UNKNOWN;
 		const ty = mediaType(cx, raw, mAt, (m) => {
 			const item = cx.v32 ? m.get("itemSchema") : undefined;
-			if (item !== undefined)
-				items.push(prop(mt, schema(cx, item, child(mAt, "itemSchema"))));
+			const itemTy =
+				item === undefined ? value : schema(cx, item, child(mAt, "itemSchema"));
+			if (item !== undefined) items.push(prop(mt, itemTy));
 			const s = m.get("schema");
-			return s === undefined
-				? UNKNOWN
-				: cx.withRaw(pos, () => schema(cx, s, child(mAt, "schema")));
+			// A sequential media type's values are an array, of items itemSchema types.
+			if (s === undefined) return sequential ? array(itemTy) : UNKNOWN;
+			return cx.withRaw(pos, () => schema(cx, s, child(mAt, "schema")));
 		});
-		const text = isTextMedia(mt) || (clientReads && isFormMedia(mt));
-		return prop(mt, isBinaryMedia(mt) ? BLOB : text ? STRING : ty);
+		// OpenAPI 3.2 applies the schema to a sequential media type's values as an array.
+		// Before 3.2 it says nothing of them, so the content is the array the client reads
+		// and sends; a multipart request body there is sent from an object, by name.
+		const untyped =
+			sequential &&
+			!cx.v32 &&
+			(clientReads || !essence(mt).startsWith("multipart/"));
+		const text =
+			isTextMedia(mt) || (clientReads && isFormMedia(mt) && !sequential);
+		return prop(
+			mt,
+			untyped ? array(value) : isBinaryMedia(mt) ? BLOB : text ? STRING : ty,
+		);
 	});
 	return items.length === 0
 		? { content: object(props) }

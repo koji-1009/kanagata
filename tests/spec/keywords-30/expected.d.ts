@@ -32,7 +32,6 @@ export type Holder = {
   kind?: string;
 };
 
-/** A $ref into it reaches the schema in it as 3.0 reads it. */
 export type Kind = string;
 
 /** Nor in members. */
@@ -62,7 +61,6 @@ export type Ided = {
   code?: Code;
 };
 
-/** Nor for a $ref a pointer into it reaches. */
 export type IdedCode = Code;
 
 /** Nor in not: without $id, not lists the value it leaves out. */
@@ -77,7 +75,6 @@ export type NotDynamic = "b";
 /** Nor contentSchema. */
 export type NotContentSchema = "b";
 
-/** Nor in another file. */
 export type Thing = {
   id?: string;
   code?: Code;

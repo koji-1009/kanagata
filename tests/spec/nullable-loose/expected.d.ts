@@ -40,7 +40,6 @@ export type MaybeUser = User | null;
 
 export type Either = User | string | null;
 
-/** nullable next to $ref adds null, though 3.0 ignores the keywords there. */
 export type Owner = User | null;
 
 export type TypedOwner = User & Record<string, unknown> | null;

@@ -5,7 +5,7 @@
       "get": {
         "responses": {
           "200": {
-            "description": "The client reads each content whole; itemSchema types each item.",
+            "description": "A sequential media type is an array of its values (OpenAPI 3.2); itemSchema types each, and so the array without schema.",
             "content": {
               "application/jsonl": { "itemSchema": { "$ref": "#/components/schemas/Event" } },
               "text/event-stream": {

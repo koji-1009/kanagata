@@ -1,0 +1,24 @@
+{
+  "openapi": "3.1.1",
+  "paths": {
+    "/upload": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": { "type": "string", "format": "binary", "description": "In 3.1, format has no effect on a string's content: a text part (pass --binary-format to read it as bytes)." },
+                  "file": { "type": "string", "contentMediaType": "application/octet-stream", "description": "contentMediaType says bytes." }
+                }
+              }
+            },
+            "*/*": { "schema": { "type": "string", "format": "binary" } }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    }
+  }
+}

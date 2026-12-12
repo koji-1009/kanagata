@@ -1,0 +1,26 @@
+{
+  "openapi": "3.0.3",
+  "paths": {
+    "/subscriptions": {
+      "post": {
+        "responses": { "201": { "description": "ok" } },
+        "callbacks": {
+          "event": {
+            "{$request.body#/url}": {
+              "get": {
+                "description": "OpenAPI 3.0 has consumers ignore a request body on GET or HEAD, a callback's too: left out, without a warning.",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "string" } } } },
+                "responses": { "200": { "description": "ok" } }
+              },
+              "delete": {
+                "description": "DELETE keeps its body, as on a path.",
+                "requestBody": { "content": { "application/json": { "schema": { "type": "string" } } } },
+                "responses": { "200": { "description": "ok" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

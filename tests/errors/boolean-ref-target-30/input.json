@@ -1,0 +1,10 @@
+{
+  "openapi": "3.0.3",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Item": { "type": "object", "properties": { "never": { "$ref": "#/x-defs/never" } } }
+    }
+  },
+  "x-defs": { "never": false }
+}

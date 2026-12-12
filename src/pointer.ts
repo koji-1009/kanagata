@@ -71,6 +71,23 @@ function notUriReference(s: string, base: string): string | undefined {
 	return decodes(s) ? undefined : "has a malformed percent-encoding";
 }
 
+/** Whether a document is OpenAPI 3.2, whose fields (`$self`, `query`, …) are read. */
+function isV32(doc: Value): boolean {
+	return str(doc, "openapi")?.startsWith("3.2.") === true;
+}
+
+/**
+ * A 3.2 document's base URI: its `$self`, resolved against the URL it is read from, or
+ * that URL; undefined where `$self` is no URI reference.
+ */
+function selfBase(doc: Value, url: string): string | undefined {
+	const self = get(doc, "$self");
+	if (self === undefined) return url;
+	if (typeof self !== "string" || notUriReference(self, url) !== undefined)
+		return undefined;
+	return withoutFragment(new URL(self, url));
+}
+
 /** Whether a URI's percent-encoding decodes, as UTF-8. */
 export function decodes(uri: string): boolean {
 	try {
@@ -245,6 +262,11 @@ export class Ctx {
 	readonly requiredOneSided: boolean;
 	/** Whether 3.0 `nullable: true` means "this schema or null" instead of adding `null` to `type`. */
 	readonly looseNullable: boolean;
+	/**
+	 * Whether `format: binary` says bytes: in 3.0, as OpenAPI 3.0 says; in 3.1 and 3.2, where
+	 * `format` has no effect on a string's content, only with `--binary-format`.
+	 */
+	readonly binaryFormat: boolean;
 	/** Schemas from other files that got a key, in the order they were first referred to. */
 	readonly hoisted: Hoisted[] = [];
 	/**
@@ -289,35 +311,30 @@ export class Ctx {
 		refSiblings: boolean,
 		location: Location | undefined,
 		looseNullable: boolean,
+		binaryFormat: boolean,
 	) {
 		this.root = root;
 		this.schemas = schemas;
 		this.refSiblings = refSiblings;
 		this.requiredOneSided = !refSiblings;
 		this.looseNullable = looseNullable;
+		this.binaryFormat = !refSiblings || binaryFormat;
 		this.documentUrl =
 			location === undefined
 				? DOCUMENT
 				: withoutFragment(new URL(location.url));
 		this.#load = location?.load;
-		this.v32 = str(root, "openapi")?.startsWith("3.2.") === true;
-		const self = this.v32 ? get(root, "$self") : undefined;
-		if (
-			self !== undefined &&
-			(typeof self !== "string" ||
-				notUriReference(self, this.documentUrl) !== undefined)
-		)
+		this.v32 = isV32(root);
+		const base = this.v32 ? selfBase(root, this.documentUrl) : this.documentUrl;
+		if (base === undefined)
 			throw new DiagError("#/$self", "$self must be a URI reference");
-		this.documentBase =
-			self === undefined
-				? this.documentUrl
-				: withoutFragment(new URL(self, this.documentUrl));
+		this.documentBase = base;
 		this.base = this.documentBase;
 	}
 
 	/**
 	 * Whether a schema's keywords apply: everywhere in 3.1 and 3.2, and in 3.0 where it has
-	 * no `$ref`, next to which they are ignored (but `description`; see `schemaDoc`). Every
+	 * no `$ref`, next to which they are ignored (`description` too; see `schemaDoc`). Every
 	 * reader of a schema's keywords asks this, and then reads its `$ref` target alone.
 	 */
 	readsSiblings(s: Value): boolean {
@@ -335,14 +352,29 @@ export class Ctx {
 	 * (`componentKey`). Every schema is read through this: the document's (`schema`), the
 	 * components (`componentKey`), and every `$ref` target.
 	 */
-	schemaObject(v: Value): Value {
-		if (this.refSiblings || !(v instanceof JsonObject)) return v;
+	schemaObject(v: Value, at: string): Value {
+		if (this.refSiblings) return v;
+		// A 3.0 Schema Object is an object (JSON Schema Wright draft 00); only
+		// `additionalProperties` takes a boolean, as a value, not as a schema.
+		if (!(v instanceof JsonObject)) {
+			if (typeof v === "boolean")
+				throw new DiagError(at, "a schema must be an object in OpenAPI 3.0");
+			return v;
+		}
 		const known = this.#read30.get(v);
 		if (known !== undefined) return known;
+		const type = v.get("type");
+		if (type !== undefined && typeof type !== "string")
+			throw new DiagError(
+				child(at, "type"),
+				"type must be a string in OpenAPI 3.0",
+			);
 		let changed = false;
 		const entries: [string, Value][] = [];
 		for (const [k, x] of v.entries) {
-			const read = NOT_IN_30.has(k) ? undefined : this.#held(k, x);
+			const read = NOT_IN_30.has(k)
+				? undefined
+				: this.#held(k, x, child(at, k));
 			if (read !== x) changed = true;
 			if (read !== undefined) entries.push([k, read]);
 		}
@@ -353,17 +385,20 @@ export class Ctx {
 	}
 
 	/** The value of a 3.0 schema's keyword `k`, the schemas it holds read by `schemaObject`. */
-	#held(k: string, x: Value): Value {
+	#held(k: string, x: Value, at: string): Value {
 		const holds = SUBSCHEMAS_30.get(k);
-		if (holds === "schema") return this.schemaObject(x);
+		if (holds === "schema")
+			return k === "additionalProperties" && typeof x === "boolean"
+				? x
+				: this.schemaObject(x, at);
 		if (holds === "list" && Array.isArray(x)) {
-			const out = x.map((s) => this.schemaObject(s));
+			const out = x.map((s, i) => this.schemaObject(s, child(at, String(i))));
 			return out.every((s, i) => s === x[i]) ? x : out;
 		}
 		if (holds === "map" && x instanceof JsonObject) {
 			const out = x.entries.map(([name, s]): [string, Value] => [
 				name,
-				this.schemaObject(s),
+				this.schemaObject(s, child(at, name)),
 			]);
 			return out.every(([, s], i) => s === (x.entries[i] as [string, Value])[1])
 				? x
@@ -922,9 +957,16 @@ export class Ctx {
 		if (why !== undefined) return new DiagError(at, `$ref ${why}: ${r}`);
 		const url = new URL(r, this.base);
 		const fragment = url.hash.slice(1);
-		// A reference by the URL the document was read from still means the document.
+		// A reference by the URL the document was read from still means the document, and
+		// one inside another file by that file's $self (3.2) the file.
 		const named = withoutFragment(url);
-		const resource = named === this.documentUrl ? this.documentBase : named;
+		const file = this.#fileOf.get(this.base);
+		const resource =
+			named === this.documentUrl
+				? this.documentBase
+				: file !== undefined && named === this.#fileBases.get(file)
+					? file
+					: named;
 		const index = this.#ids();
 		// The file the $ref is in declares the resource, or the document does, or it is a file.
 		const doc =
@@ -935,23 +977,32 @@ export class Ctx {
 					this.#files.get(resource) ??
 					this.#read(resource, r, at));
 		if (doc instanceof GenerateError) return doc;
+		// Inside another file, $refs resolve against its base: its $self (3.2), or its URL.
+		const fileBase = this.#fileBases.get(resource) ?? resource;
 		// A plain name is an $anchor in the resource the document is: a file whose root has an
 		// $id is that resource (3.1, 3.2), so its $refs resolve against the $id.
 		const anchored = fragment !== "" && !fragment.startsWith("/");
-		const scope = anchored ? (this.ownResource(doc) ?? resource) : resource;
+		const scope = anchored ? (this.ownResource(doc) ?? fileBase) : fileBase;
 		const value = anchored
 			? index.anchors.get(`${scope}#${fragment}`)
 			: pointer(doc, `#${fragment}`);
 		if (value === undefined)
 			return new DiagError(at, `$ref target not found: ${r}`);
-		return {
+		const where = this.where(resource, fragment);
+		let read: Value;
+		try {
 			// A schema as its version defines it; no other object has the keywords it leaves out.
-			value: this.schemaObject(value),
+			read = this.schemaObject(value, where);
+		} catch (e) {
+			return e as DiagError;
+		}
+		return {
+			value: read,
 			base: fragment.startsWith("/")
-				? this.#within(doc, fragment, resource)
+				? this.#within(doc, fragment, fileBase)
 				: scope,
-			uri: `${scope}#${fragment}`,
-			where: this.where(resource, fragment),
+			uri: `${anchored ? scope : resource}#${fragment}`,
+			where,
 		};
 	}
 
@@ -981,8 +1032,9 @@ export class Ctx {
 
 	/**
 	 * Loads another document, once, and indexes its `$id`s and `$anchor`s. It is known by
-	 * the URL it is read from: kanagata reads files, so another document's `$self` is not
-	 * read, and its `$id`s are known inside it alone, whatever files were read before.
+	 * the URL it is read from: kanagata reads files, so another document is not found by
+	 * its `$self`, which is its base URI (3.2) inside it, and its `$id`s are known inside it
+	 * alone, whatever files were read before.
 	 * The error where it cannot be read or parsed.
 	 */
 	#read(resource: string, r: string, at: string): Value | GenerateError {
@@ -1001,16 +1053,32 @@ export class Ctx {
 				`cannot read ${this.where(resource)}: ${(e as Error).message}`,
 			);
 		}
+		// A 3.2 document's $self is its base URI, as OpenAPI 3.2 says.
+		const base = isV32(doc) ? selfBase(doc, resource) : resource;
+		if (base === undefined)
+			return new DiagError(
+				`${this.where(resource)}#/$self`,
+				"$self must be a URI reference",
+			);
 		const ids = new Map<string, Value>();
-		if (this.refSiblings) indexIds(this.#ids(), ids, doc, resource);
-		for (const uri of [resource, ...ids.keys()])
+		if (this.refSiblings) indexIds(this.#ids(), ids, doc, base);
+		for (const uri of [resource, base, ...ids.keys()]) {
 			if (!this.#idsIn.has(uri)) this.#idsIn.set(uri, ids);
+			if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, resource);
+		}
 		this.#files.set(resource, doc);
+		this.#fileBases.set(resource, base);
 		return doc;
 	}
 
+	/** The file each base URI in another file is in, by the URL it is read from. */
+	readonly #fileOf = new Map<string, string>();
+
 	/** Other files, by the URL each is read from. */
 	readonly #files = new Map<string, Value>();
+
+	/** The base URI of each other file, by the URL it is read from: its `$self` (3.2), or the URL. */
+	readonly #fileBases = new Map<string, string>();
 
 	/** The schema resources (`$id`) of the file each base URI in another file is in: its URL, or a resource it declares. */
 	readonly #idsIn = new Map<string, Map<string, Value>>();
@@ -1058,7 +1126,7 @@ export class Ctx {
 			const entries = schemas instanceof JsonObject ? schemas.entries : [];
 			this.#own = new Map();
 			for (const [key, raw] of entries) {
-				const s = this.schemaObject(raw);
+				const s = this.schemaObject(raw, child("#/components/schemas", key));
 				if (!this.#own.has(s)) this.#own.set(s, key);
 			}
 		}
