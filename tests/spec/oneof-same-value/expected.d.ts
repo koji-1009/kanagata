@@ -9,6 +9,15 @@ export interface schemas {
   SameInEnums: SameInEnums;
   Undecided: Undecided;
   SameObject: SameObject;
+  SameObjectKeyOrder: SameObjectKeyOrder;
+  SameArray: SameArray;
+  SameEmptyObject: SameEmptyObject;
+  ObjectByKind: ObjectByKind;
+  ObjectUndecided: ObjectUndecided;
+  ObjectBesideKeywords: ObjectBesideKeywords;
+  ObjectPropertyDoc: ObjectPropertyDoc;
+  OneValueByKeywords: OneValueByKeywords;
+  ArrayBesideKeywords: ArrayBesideKeywords;
 }
 
 /** oneOf compares numbers by value: 1 and 1.0 are one value two members admit, so neither does. */
@@ -20,7 +29,37 @@ export type SameInEnums = 2 | 3;
 /** true two members list, one whose keywords do not say it admits it (an if), is not left out: boolean stays. */
 export type Undecided = boolean;
 
-/** Only literals and null are left out: an object two members list stays, as null does not. */
-export type SameObject = {
+/** An object two members list is left out, as null is. */
+export type SameObject = "x" | "y";
+
+/** Objects are compared by value: their keys in any order, numbers by value. */
+export type SameObjectKeyOrder = "x";
+
+/** So is an array two members list. */
+export type SameArray = "x" | "y";
+
+/** And the empty object. */
+export type SameEmptyObject = "x";
+
+/** A member that admits the object by its kind keeps it: TypeScript has no type for the objects but one. */
+export type ObjectByKind = "x" | Record<string, unknown>;
+
+/** An object a member lists beside a keyword kanagata does not decide for it (an if) counts as not admitted there: it stays. */
+export type ObjectUndecided = {
   a: 1;
-} | "x" | "y";
+} | "x";
+
+/** Object keywords beside the enum that admit the object leave it the one value: it is left out. */
+export type ObjectBesideKeywords = "x" | "y";
+
+/** The one value keeps the descriptions of the properties beside it. */
+export type ObjectPropertyDoc = {
+  /** The a. */
+  a: 1;
+};
+
+/** So is the one object two members' keywords admit, listed by neither: {} for additionalProperties: false and maxProperties: 0. */
+export type OneValueByKeywords = "x";
+
+/** Array keywords decide nothing here: an array beside minItems stays. */
+export type ArrayBesideKeywords = [1] | "x" | "y";
