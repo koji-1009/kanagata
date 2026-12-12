@@ -20,7 +20,7 @@ import {
 	UNKNOWN,
 	union,
 } from "./ty.ts";
-import { asserted, isAnnotation, REFS, refsAndAnnotations } from "./vocab.ts";
+import { isAnnotation, lone, REFS, refsAndAnnotations } from "./vocab.ts";
 
 /**
  * oneOf admits a value only one member admits, so a value (a literal, `null`, an object
@@ -153,6 +153,7 @@ function keysOnly(
 			REFS.has(k) ||
 			k === "required" ||
 			isAnnotation(k) ||
+			lone(s, k) ||
 			(k === "type" && x === "object") ||
 			(k === "properties" &&
 				x instanceof JsonObject &&
@@ -176,13 +177,15 @@ function keysOnly(
  * Whether a property schema of a `oneOf` member asks nothing its declaration beside the
  * `oneOf` (`declared`) does not: it has the same keywords with equal values, annotations
  * aside. Both are in the same schema resource, so equal references reach the same schema.
- * Fewer keywords may ask more, as `additionalProperties: false` without `properties`.
+ * Fewer keywords may ask more, as `additionalProperties: false` without `properties`; a
+ * `lone` `if` counts, which evaluates beside `unevaluatedProperties`.
  */
 function restates(s: Value, declared: Value | undefined): boolean {
 	if (!(s instanceof JsonObject && declared instanceof JsonObject))
 		return false;
 	const within = (a: JsonObject, b: JsonObject) =>
-		asserted(a).every((k) => {
+		a.entries.every(([k]) => {
+			if (isAnnotation(k)) return true;
 			const x = b.get(k);
 			return x !== undefined && sameValue(a.get(k) as Value, x);
 		});

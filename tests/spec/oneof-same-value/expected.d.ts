@@ -26,8 +26,8 @@ export type SameNumber = "x";
 /** So are 100 and 1e2. */
 export type SameInEnums = 2 | 3;
 
-/** true two members list, one whose keywords do not say it admits it (an if), is not left out: boolean stays. */
-export type Undecided = boolean;
+/** An if without then or else asserts nothing: true two members admit is left out. */
+export type Undecided = false;
 
 /** An object two members list is left out, as null is. */
 export type SameObject = "x" | "y";
@@ -44,7 +44,7 @@ export type SameEmptyObject = "x";
 /** A member that admits the object by its kind keeps it: TypeScript has no type for the objects but one. */
 export type ObjectByKind = "x" | Record<string, unknown>;
 
-/** An object a member lists beside a keyword kanagata does not decide for it (an if) counts as not admitted there: it stays. */
+/** An object a member lists beside a keyword kanagata does not decide for it (propertyNames) counts as not admitted there: it stays. */
 export type ObjectUndecided = {
   a: 1;
 } | "x";

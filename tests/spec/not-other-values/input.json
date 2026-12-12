@@ -17,7 +17,7 @@
         "not": { "prefixItems": [{ "type": "string" }] }
       },
       "NotIf": {
-        "description": "An if in not, with no then or else, is a keyword not decides no value for: not is ignored, with a warning.",
+        "description": "An if in not, with no then or else, asserts nothing: not leaves out what its enum lists, every value here.",
         "enum": ["a", "b"],
         "not": { "enum": ["a", "b"], "if": { "not": { "const": "a" } } }
       },
