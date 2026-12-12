@@ -110,18 +110,28 @@ type BodyOf<T> = unknown extends T
  * encoding; it may be left out for application/json, which is what is sent then, and
  * for a FormData or URLSearchParams, which carry their own.
  */
-type BodyVariant<K, T> =
+type BodyVariant<K, T, S> =
 	IsMedia<K, "application/json"> extends true
 		? { contentType?: K; body: BodyOf<T> }
 		: IsMedia<K, "multipart/form-data"> extends true
 			?
-					| { contentType: K; body: BodyOf<T> }
+					| ({ contentType: K; body: BodyOf<T> } & S)
 					| { contentType?: K; body: FormData }
 			: IsMedia<K, "application/x-www-form-urlencoded"> extends true
 				?
-						| { contentType: K; body: BodyOf<T> }
+						| ({ contentType: K; body: BodyOf<T> } & S)
 						| { contentType?: K; body: URLSearchParams }
 				: RangeVariant<K, T>;
+
+/**
+ * The styles a form body of media type K declares for its fields, which a call that
+ * encodes the body names: `{ style: { body } }`; nothing when it declares none.
+ */
+type FormStyle<B, K> = B extends { style: infer S }
+	? K extends keyof S
+		? { style: { body: S[K] } }
+		: Empty
+	: Empty;
 
 /**
  * A media type range (`image/*`) is named as written, or as a media type it covers
@@ -140,7 +150,9 @@ type RangeVariant<K, T> = K extends `${infer R}/*` | `${infer R}/*;${string}`
 	: { contentType: K; body: BodyOf<T> };
 
 type BodyVariants<B> = B extends { content: infer C }
-	? { [K in keyof C & string]: BodyVariant<K, C[K]> }[keyof C & string]
+	? {
+			[K in keyof C & string]: BodyVariant<K, C[K], FormStyle<B, K>>;
+		}[keyof C & string]
 	: never;
 
 /** An object type with no required keys; `Empty extends T` asks whether everything in T is optional. */
@@ -198,12 +210,41 @@ type Server<O> = O extends { servers: infer S extends readonly unknown[] }
 	? { baseUrl: S[number] | (string & {}) }
 	: { baseUrl?: never };
 
-/** What a call's options must hold for operation O: its parameters, body and server. */
-type Needs<O> = Params<O> & Body<O> & Server<O>;
+/**
+ * The styles operation O declares for its parameters, which the client cannot know at
+ * run time, so a call names them: `{ style: { query: "deepObject" } }`. The generator
+ * writes them only where they differ from OpenAPI's defaults, which the client follows.
+ */
+type ParamStyles<O> = O extends { style: infer S } ? { style: S } : Empty;
+
+/** What a call's options must hold for operation O: its parameters, styles, body and server. */
+type Needs<O> = Params<O> & ParamStyles<O> & Body<O> & Server<O>;
+
+type Intersection<U> = (U extends unknown ? (x: U) => void : never) extends (
+	x: infer I,
+) => void
+	? I
+	: never;
+
+/** The styles each of a union of operations declares, its parameters' and its body's. */
+type StylesOf<O> = O extends unknown
+	? [Get<O, "style">, Get<NonNullable<Get<O, "requestBody">>, "style">]
+	: never;
+
+/**
+ * Whether every one of a union of operations declares the same styles: a call names one
+ * set, which is sent whichever is called, so operations that differ cannot share a call.
+ */
+type SameStyles<U, I = Intersection<U>> = [
+	U extends unknown ? ([U] extends [I] ? never : U) : never,
+] extends [never]
+	? true
+	: false;
 
 /**
  * For a union of operations (a union of paths), what every one of them needs: one init
- * serves whichever is called. For one operation, its own needs.
+ * serves whichever is called, and so none when they declare different styles. For one
+ * operation, its own needs.
  */
 type NeedsAll<O> = Get<
 	(O extends unknown ? (n: { needs: Needs<O> }) => void : never) extends (
@@ -212,7 +253,8 @@ type NeedsAll<O> = Get<
 		? I
 		: never,
 	"needs"
->;
+> &
+	(SameStyles<StylesOf<O>> extends true ? Empty : { style: never });
 
 type Init<N, A> = N & RequestOptions & { parseAs?: A };
 
@@ -417,6 +459,9 @@ interface AnyInit extends RequestOptions {
 	body?: unknown;
 	contentType?: string;
 	parseAs?: ParseAs;
+	style?: Partial<
+		Record<"path" | "query" | "header" | "cookie" | "body", StyleEntry>
+	>;
 }
 
 interface AnyResult {
@@ -442,6 +487,7 @@ const OWN_KEYS = new Set([
 	"body",
 	"contentType",
 	"parseAs",
+	"style",
 	"method",
 ]);
 
@@ -515,17 +561,19 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 		const array = init.arrayFormat ?? config.arrayFormat ?? "repeat";
 		const object = init.objectFormat ?? config.objectFormat;
 		// OpenAPI's defaults: a query parameter's object is its own properties (form,
-		// exploded); a URL-encoded body's property that is an object, its JSON.
+		// exploded); a URL-encoded body's property that is an object, its JSON. A style
+		// the call names for a parameter or field (one its document declares) wins.
 		const queryFormats: Formats = { array, object: object ?? "form" };
 		const formats: Formats = { array, object: object ?? "json" };
+		const styles = init.style ?? {};
 		const query = [
 			base.search.slice(1),
-			urlEncode(init.query ?? {}, queryFormats),
+			urlEncode(init.query ?? {}, queryFormats, styles.query),
 			queryString(init.querystring, formats),
 		]
 			.filter((q) => q !== "")
 			.join("&");
-		const url = `${base.origin}${base.pathname.replace(/\/+$/, "")}${fillPath(path, init.path)}${query === "" ? "" : `?${query}`}`;
+		const url = `${base.origin}${base.pathname.replace(/\/+$/, "")}${fillPath(path, init.path, styles.path)}${query === "" ? "" : `?${query}`}`;
 
 		const headers = new Headers();
 		const shared =
@@ -536,11 +584,13 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 		// The body decides content-type, or the call's headers; never the client's.
 		headers.delete("content-type");
 		for (const [name, value] of Object.entries(init.header ?? {})) {
-			const parts = simple(value);
+			// Header values are not percent-encoded.
+			const exploded = styleOf(styles.header, name)?.explode === true;
+			const parts = simple(value, exploded);
 			if (parts.length > 0) headers.set(name, parts.join(","));
 		}
 		// Browsers do not let fetch set this header; their cookies come from the cookie jar.
-		const cookie = buildCookie(init.cookie);
+		const cookie = buildCookie(init.cookie, styles.cookie);
 		if (cookie !== "") headers.set("cookie", cookie);
 		copyHeaders(headers, init.headers);
 
@@ -559,6 +609,7 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 				init.contentType,
 				headers,
 				formats,
+				styles.body,
 			);
 		}
 		if (requestInit.body instanceof ReadableStream) requestInit.duplex = "half";
@@ -617,6 +668,7 @@ async function encodeBody(
 	requested: string | undefined,
 	headers: Headers,
 	formats: Formats,
+	style: StyleEntry | undefined,
 ): Promise<BodyInit> {
 	// A range (`*/*`, `application/*`, `text/*`) names no media type, so it sets no
 	// content-type: a raw body (a string too) carries its own, a value goes as
@@ -676,7 +728,12 @@ async function encodeBody(
 	}
 	if (type?.startsWith("multipart/") && !raw) {
 		const form = new FormData();
-		formFields(fields(type), (name, field) => form.append(name, field));
+		// Fields have styles in multipart/form-data only (OpenAPI 3.1 and later).
+		formFields(
+			fields(type),
+			(name, field) => form.append(name, field),
+			type === "multipart/form-data" ? style : undefined,
+		);
 		headers.delete("content-type");
 		// fetch sets content-type with the boundary.
 		if (type === "multipart/form-data") return form;
@@ -691,7 +748,7 @@ async function encodeBody(
 	}
 	if (type === "application/x-www-form-urlencoded" && !raw) {
 		set(contentType);
-		return urlEncode(fields(type), formats);
+		return urlEncode(fields(type), formats, style);
 	}
 	// A JSON body is the JSON text of the value, a string included; other bodies are sent as they are.
 	const json = type === undefined ? !wildcard : isJsonMedia(type);
@@ -764,21 +821,213 @@ function part(item: unknown): (string | Blob)[] {
 }
 
 /**
- * The parts of a path or header parameter: arrays `1,2`, objects `x,1,y,2`.
- * undefined and null are left out, as in queries, so these may be none.
+ * The parts of a header parameter in the simple style: arrays `1,2`, objects `x,1,y,2`, or
+ * `x=1,y=2` exploded. undefined and null are left out, as in queries, so these may be none.
  */
-function simple(value: unknown): string[] {
-	const parts =
-		value == null
-			? []
-			: Array.isArray(value)
-				? value.filter((v) => v != null)
-				: typeof value === "object" && !(value instanceof Date)
-					? Object.entries(value)
-							.filter(([, v]) => v != null)
-							.flat()
-					: [value];
-	return parts.map(scalar);
+function simple(value: unknown, exploded: boolean): string[] {
+	if (value == null) return [];
+	if (Array.isArray(value)) return value.filter((v) => v != null).map(scalar);
+	if (!isMap(value)) return [scalar(value)];
+	const entries = Object.entries(value).filter(([, v]) => v != null);
+	return exploded
+		? entries.map(([k, v]) => `${k}=${scalar(v)}`)
+		: entries.flatMap(([k, v]) => [k, scalar(v)]);
+}
+
+/** Whether a value is an object whose properties a style writes: not an array or a Date. */
+function isMap(value: unknown): value is object {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		!Array.isArray(value) &&
+		!(value instanceof Date)
+	);
+}
+
+/**
+ * A style a call names for a parameter or form field, which its document declares: a
+ * literal the generated types require (`deepObject`, `form-unexploded`, `label-exploded`,
+ * `form+reserved`, …), for every one of a location or by name.
+ */
+type StyleEntry = string | Record<string, string>;
+
+/** A style, whether it explodes, and whether it allows reserved characters (allowReserved). */
+interface Declared {
+	style: string;
+	explode: boolean;
+	reserved: boolean;
+}
+
+/**
+ * The style a call names for one parameter or field: the location's, or its own (a name
+ * among the entry's own keys, so `constructor` is none); undefined for none.
+ */
+function styleOf(
+	entry: StyleEntry | undefined,
+	name: string,
+): Declared | undefined {
+	const literal =
+		typeof entry === "string"
+			? entry
+			: entry !== undefined && Object.hasOwn(entry, name)
+				? entry[name]
+				: undefined;
+	if (literal === undefined) return undefined;
+	const reserved = literal.endsWith("+reserved");
+	const [style, explode] = (
+		reserved ? literal.slice(0, -"+reserved".length) : literal
+	).split("-") as [string, string?];
+	return {
+		style,
+		// Exploded by default in form and cookie, as OpenAPI says; deepObject has no explode.
+		explode:
+			explode === undefined
+				? style === "form" || style === "cookie"
+				: explode === "exploded",
+		reserved,
+	};
+}
+
+/** Reserved characters kept by reserved expansion in a query or form value: not `# [ ] & = +`, which their syntax needs. */
+const QUERY_RESERVED = ":/?@!$'()*,;";
+
+/** Reserved characters kept by reserved expansion in a path segment: not `/ ? # [ ]`, which would change the path. */
+const PATH_RESERVED = ":@!$&'()*+,;=";
+
+/**
+ * Percent-encoding for allowReserved (RFC 6570 reserved expansion): the reserved
+ * characters in `keep`, and percent-encoded triples, pass through; others are encoded,
+ * `%` outside a triple too.
+ */
+function keepReserved(keep: string): (s: string) => string {
+	return (s) =>
+		s
+			.split(/(%[0-9A-Fa-f]{2})/)
+			.map((piece, i) =>
+				i % 2 === 1
+					? piece
+					: encodeURIComponent(piece).replace(/%[0-9A-F]{2}/g, (m) => {
+							const c = String.fromCharCode(Number.parseInt(m.slice(1), 16));
+							return keep.includes(c) ? c : m;
+						}),
+			)
+			.join("");
+}
+
+/**
+ * A name and the parts of its value, joined by `joiner`: what a style makes of a query
+ * parameter, a cookie or a form field, before any encoding.
+ */
+type Pair = [name: string, parts: string[], joiner: "," | " " | "|"];
+
+/**
+ * The pairs a query style (form, spaceDelimited, pipeDelimited, deepObject) or the cookie
+ * style makes of a value, as OpenAPI's style table writes them: exploded, an array's items
+ * each under the name and an object's properties each under its own; otherwise the items,
+ * or the properties' names and values, joined. Under deepObject an object's properties
+ * are `name[key]`, and, as OpenAPI leaves them undefined, nested objects `name[a][b]` and
+ * arrays `name[0]`, as Stripe reads them. undefined and null are left out; a value inside
+ * an array or object is text (an object JSON).
+ */
+function stylePairs(name: string, value: unknown, d: Declared): Pair[] {
+	if (d.style === "deepObject") {
+		const pairs: Pair[] = [];
+		deepPairs(name, value, pairs);
+		return pairs;
+	}
+	if (value == null) return [];
+	const joiner =
+		d.style === "spaceDelimited"
+			? " "
+			: d.style === "pipeDelimited"
+				? "|"
+				: ",";
+	const text = (v: unknown) => {
+		if (v instanceof Blob)
+			throw new TypeError(`a Blob cannot be serialized in a style: ${name}`);
+		return scalar(v);
+	};
+	if (value instanceof Blob) text(value);
+	if (Array.isArray(value) || isMap(value)) {
+		const entries: [string, string][] = Array.isArray(value)
+			? value.filter((v) => v != null).map((v) => [name, text(v)])
+			: Object.entries(value)
+					.filter(([, v]) => v != null)
+					.map(([k, v]) => [k, text(v)]);
+		if (entries.length === 0) return [];
+		if (d.explode) return entries.map(([k, v]) => [k, [v], joiner]);
+		const parts = Array.isArray(value)
+			? entries.map(([, v]) => v)
+			: entries.flat();
+		return [[name, parts, joiner]];
+	}
+	return [[name, [text(value)], joiner]];
+}
+
+function deepPairs(name: string, value: unknown, out: Pair[]): void {
+	if (value == null) return;
+	if (value instanceof Blob)
+		throw new TypeError(`a Blob cannot be serialized in a style: ${name}`);
+	if (Array.isArray(value))
+		value.forEach((v, i) => {
+			deepPairs(`${name}[${i}]`, v, out);
+		});
+	else if (isMap(value))
+		for (const [k, v] of Object.entries(value))
+			deepPairs(`${name}[${k}]`, v, out);
+	else out.push([name, [scalar(value)], ","]);
+}
+
+/** The percent-encoded joiners of a query or URL-encoded form. */
+const URL_JOINERS = { ",": ",", " ": "%20", "|": "%7C" };
+
+/** A pair in a query or URL-encoded form: `[`, `]` and `|` percent-encoded, as OpenAPI requires. */
+function encodePair([name, parts, joiner]: Pair, reserved: boolean): string {
+	const value = reserved ? keepReserved(QUERY_RESERVED) : encodeURIComponent;
+	return `${encodeURIComponent(name)}=${parts.map(value).join(URL_JOINERS[joiner])}`;
+}
+
+/**
+ * A path parameter in its style, each part encoded: simple (`a,b`, `x,1,y,2`, exploded
+ * `x=1,y=2`), the default; label (`.a,b`, exploded `.a.b`, `.x=1.y=2`); matrix (`;n=a,b`,
+ * exploded `;n=a;n=b`, `;x=1;y=2`, and `;n` for an empty string), as OpenAPI's style
+ * table writes them. undefined and null are left out.
+ */
+function pathValue(
+	name: string,
+	value: unknown,
+	d: Declared | undefined,
+): string {
+	const enc =
+		d?.reserved === true ? keepReserved(PATH_RESERVED) : encodeURIComponent;
+	const style = d?.style ?? "simple";
+	const explode = d?.explode === true;
+	const prefix = style === "label" ? "." : style === "matrix" ? ";" : "";
+	const matrix = style === "matrix";
+	const pair = (k: string, v: string) => (matrix && v === "" ? k : `${k}=${v}`);
+	const n = encodeURIComponent(name);
+	if (Array.isArray(value)) {
+		const items = value.filter((v) => v != null).map((v) => enc(scalar(v)));
+		if (items.length === 0) return "";
+		if (!explode)
+			return prefix + (matrix ? pair(n, items.join(",")) : items.join(","));
+		const sep = style === "simple" ? "," : prefix;
+		return prefix + items.map((v) => (matrix ? pair(n, v) : v)).join(sep);
+	}
+	if (isMap(value)) {
+		const entries = Object.entries(value)
+			.filter(([, v]) => v != null)
+			.map(([k, v]) => [encodeURIComponent(k), enc(scalar(v))] as const);
+		if (entries.length === 0) return "";
+		if (!explode) {
+			const flat = entries.flat().join(",");
+			return prefix + (matrix ? pair(n, flat) : flat);
+		}
+		const sep = style === "simple" ? "," : prefix;
+		return prefix + entries.map(([k, v]) => pair(k, v)).join(sep);
+	}
+	const v = enc(scalar(value));
+	return prefix + (matrix ? pair(n, v) : v);
 }
 
 /**
@@ -798,8 +1047,12 @@ export class PathParameterError extends TypeError {
 	}
 }
 
-/** Path parameters in the simple style, each part encoded. */
-function fillPath(path: string, params: Record<string, unknown> = {}): string {
+/** Path parameters in their styles (`pathValue`), simple by default. */
+function fillPath(
+	path: string,
+	params: Record<string, unknown> = {},
+	style: StyleEntry | undefined,
+): string {
 	return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
 		const value = params[name];
 		if (value == null)
@@ -808,7 +1061,7 @@ function fillPath(path: string, params: Record<string, unknown> = {}): string {
 				name,
 				value,
 			);
-		const segment = simple(value).map(encodeURIComponent).join(",");
+		const segment = pathValue(name, value, styleOf(style, name));
 		// URLs resolve `.` and `..` segments, so these would reach another endpoint.
 		if (segment === "" || segment === "." || segment === "..")
 			throw new PathParameterError(
@@ -827,12 +1080,23 @@ interface Formats {
 
 /**
  * `a=1&b%5Bc%5D=2`: a query string, or a URL-encoded body. The delimiters `[`, `]`
- * and `|` are percent-encoded, as OpenAPI requires. undefined and null are left out.
+ * and `|` are percent-encoded, as OpenAPI requires. undefined and null are left out. A
+ * field with a style the call names is written in it; the others by `formats`.
  */
-function urlEncode(fields: Record<string, unknown>, formats: Formats): string {
+function urlEncode(
+	fields: Record<string, unknown>,
+	formats: Formats,
+	style?: StyleEntry,
+): string {
 	const parts: string[] = [];
-	for (const [name, value] of Object.entries(fields))
-		serialize(parts, encodeURIComponent(name), value, formats);
+	for (const [name, value] of Object.entries(fields)) {
+		const d = styleOf(style, name);
+		if (d === undefined)
+			serialize(parts, encodeURIComponent(name), value, formats);
+		else
+			for (const pair of stylePairs(name, value, d))
+				parts.push(encodePair(pair, d.reserved));
+	}
 	return parts.join("&");
 }
 
@@ -907,18 +1171,25 @@ function scalar(value: unknown): string {
 /**
  * The fields of an object body for multipart/form-data: arrays repeat the field, Blobs
  * are files, dates are ISO strings, other objects are JSON (the OpenAPI default for
- * multipart), and undefined and null are left out.
+ * multipart), and undefined and null are left out. A field with a style the call names
+ * (multipart/form-data, OpenAPI 3.1 and later) is its pairs, each a field, not
+ * percent-encoded; a Blob is a file whatever the style.
  */
 function formFields(
 	body: unknown,
 	add: (name: string, value: string | Blob) => void,
+	style?: StyleEntry,
 ): void {
 	const one = (name: string, value: unknown) => {
 		if (value == null) return;
 		add(name, value instanceof Blob ? value : scalar(value));
 	};
 	for (const [name, value] of Object.entries(body as Record<string, unknown>)) {
-		if (Array.isArray(value)) for (const item of value) one(name, item);
+		const d = value instanceof Blob ? undefined : styleOf(style, name);
+		if (d !== undefined)
+			for (const [n, parts, joiner] of stylePairs(name, value, d))
+				add(n, parts.join(joiner));
+		else if (Array.isArray(value)) for (const item of value) one(name, item);
 		else one(name, value);
 	}
 }
@@ -928,14 +1199,28 @@ const COOKIE_FORMATS: Formats = { array: "repeat", object: "form" };
 
 /**
  * `a=1; ids=1&ids=2; x=1&y=2`: each parameter in the form style, exploded, as OpenAPI's
- * default for cookies is, percent-encoded; one with no parts is left out.
+ * default for cookies is, percent-encoded, or in the style the call names: the cookie
+ * style (OpenAPI 3.2) joins its pairs with `; ` and encodes nothing. One with no parts is
+ * left out.
  */
-function buildCookie(cookie: Record<string, unknown> = {}): string {
+function buildCookie(
+	cookie: Record<string, unknown> = {},
+	style: StyleEntry | undefined,
+): string {
 	const cookies: string[] = [];
 	for (const [name, value] of Object.entries(cookie)) {
-		const parts: string[] = [];
-		serialize(parts, encodeURIComponent(name), value, COOKIE_FORMATS);
-		if (parts.length > 0) cookies.push(parts.join("&"));
+		const d = styleOf(style, name);
+		let parts: string[] = [];
+		if (d === undefined)
+			serialize(parts, encodeURIComponent(name), value, COOKIE_FORMATS);
+		else if (d.style === "cookie")
+			parts = stylePairs(name, value, d).map(
+				([n, values]) => `${n}=${values.join(",")}`,
+			);
+		else
+			parts = stylePairs(name, value, d).map((p) => encodePair(p, d.reserved));
+		if (parts.length > 0)
+			cookies.push(parts.join(d?.style === "cookie" ? "; " : "&"));
 	}
 	return cookies.join("; ");
 }

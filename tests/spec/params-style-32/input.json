@@ -1,0 +1,114 @@
+{
+  "openapi": "3.2.0",
+  "info": { "title": "Styles", "version": "1" },
+  "paths": {
+    "/files/{path}": {
+      "get": {
+        "parameters": [
+          { "name": "path", "in": "path", "required": true, "allowReserved": true, "schema": { "type": "string" } },
+          {
+            "name": "filter",
+            "in": "query",
+            "style": "deepObject",
+            "explode": false,
+            "schema": { "type": "object", "properties": { "kind": { "type": "string" } } }
+          },
+          { "name": "kind", "in": "query", "style": "deepObject", "schema": { "const": "x" } },
+          { "name": "q", "in": "query", "style": "deepObject", "schema": { "type": ["string", "null"] } },
+          { "name": "X-Trace", "in": "header", "allowReserved": true, "schema": { "type": "string" } },
+          { "name": "session", "in": "cookie", "style": "cookie", "schema": { "type": "string" } },
+          {
+            "name": "prefs",
+            "in": "cookie",
+            "style": "cookie",
+            "explode": false,
+            "schema": { "type": "object", "properties": { "x": { "type": "number" } } }
+          },
+          { "name": "theme", "in": "cookie", "allowReserved": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      }
+    },
+    "/customers": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": { "$ref": "#/components/schemas/CustomerForm" },
+              "encoding": {
+                "metadata": { "style": "deepObject" },
+                "items": { "explode": true },
+                "note": { "allowReserved": true },
+                "phone": { "contentType": "text/plain" }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tags": { "type": "array", "items": { "type": "string" } },
+                  "title": { "type": "string" },
+                  "file": { "type": "string", "contentMediaType": "image/png" }
+                }
+              },
+              "encoding": {
+                "tags": { "style": "form", "explode": false },
+                "title": { "allowReserved": true }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metadata": { "type": "object" }
+                }
+              },
+              "encoding": {
+                "metadata": { "style": "deepObject" }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      },
+      "patch": {
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": { "allOf": [{ "$ref": "#/components/schemas/CustomerForm" }] },
+              "encoding": {
+                "metadata": { "style": "deepObject" },
+                "name": { "style": "simple" },
+                "items": { "style": "spaceDelimited", "explode": true }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CustomerForm": {
+        "type": "object",
+        "properties": {
+          "metadata": { "type": "object", "additionalProperties": { "type": "string" } },
+          "name": { "type": "string" },
+          "items": { "type": "array", "items": { "type": "string" } },
+          "note": { "type": "string" },
+          "phone": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}
