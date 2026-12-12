@@ -1,0 +1,27 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "List": {
+        "description": "The contains is read in the resource it is in, the prefix item outside it: there the $dynamicRef reaches its own target, a string, which no number matches, so a number follows it.",
+        "type": "array",
+        "prefixItems": [{ "$dynamicRef": "https://example.com/text#T" }],
+        "allOf": [{ "$ref": "https://example.com/numbers" }],
+        "unevaluatedItems": false,
+        "$defs": {
+          "text": {
+            "$id": "https://example.com/text",
+            "$dynamicAnchor": "T",
+            "type": "string"
+          },
+          "numbers": {
+            "$id": "https://example.com/numbers",
+            "$defs": { "t": { "$dynamicAnchor": "T", "type": "number" } },
+            "contains": { "type": "number" }
+          }
+        }
+      }
+    }
+  }
+}
