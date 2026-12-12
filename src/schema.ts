@@ -1468,8 +1468,8 @@ function array(cx: Ctx, v: JsonObject, at: string): Ty {
 	// The bound uniqueItems gives where maxItems gives none, or a greater one.
 	const maxKey = maxItems === count(v, "maxItems") ? "maxItems" : "uniqueItems";
 	const max = many(maxKey, maxItems) ? undefined : maxItems;
-	if (!Array.isArray(prefix) && min === 0 && max === undefined)
-		return arrayTy(rest as Ty);
+	if (head.length === 0 && rest !== undefined && min === 0 && max === undefined)
+		return arrayTy(rest);
 	const length = max ?? Math.max(head.length, min);
 	const written = Array.from(
 		{ length: rest === undefined ? Math.min(length, head.length) : length },

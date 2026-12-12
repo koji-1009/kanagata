@@ -9,6 +9,7 @@ export interface schemas {
   Open: Open;
   Rest: Rest;
   NoPrefix: NoPrefix;
+  NoItems: NoItems;
   Ended: Ended;
 }
 
@@ -18,7 +19,10 @@ export type Open = [] | [string] | [string, number | null, ...unknown[]];
 
 export type Rest = [string, ...number[]];
 
-export type NoPrefix = [...number[]];
+export type NoPrefix = number[];
+
+/** No prefix items and no other item: the empty array. */
+export type NoItems = [];
 
 /** An item that admits no value ends the arrays. */
 export type Ended = [] | [string];
