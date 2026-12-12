@@ -130,7 +130,18 @@ type BodyVariant<K, T, E> =
  */
 type FormVariant<K, T, E> = [E] extends [never]
 	? { contentType: K; body: BodyOf<T> }
-	: { contentType: K; body: BodyOf<FormText<T, E>>; style: { body: E } };
+	: {
+			contentType: K;
+			body: BodyOf<FormText<T, E>>;
+			style: { body: ReadonlyParts<E> };
+		};
+
+/** E, its `prefixEncoding` taken readonly too (`as const`). */
+type ReadonlyParts<E> = E extends {
+	prefixEncoding: infer P extends readonly unknown[];
+}
+	? Omit<E, "prefixEncoding"> & { prefixEncoding: Readonly<P> }
+	: E;
 
 /**
  * A form's fields, those E declares a content type for that is not JSON as the text of
@@ -138,23 +149,42 @@ type FormVariant<K, T, E> = [E] extends [never]
  */
 type FormText<T, E> = E extends string
 	? T
-	: T extends object
-		? {
-				[F in keyof T]: F extends keyof E ? FieldOf<T[F], E[F]> : T[F];
-			}
-		: T;
+	: T extends readonly unknown[]
+		? { [I in keyof T]: FieldOf<T[I], PartMedia<E, I>, true> }
+		: T extends object
+			? {
+					[F in keyof T]: F extends keyof E ? FieldOf<T[F], E[F]> : T[F];
+				}
+			: T;
+
+/**
+ * The content type a multipart array body's part at I is sent as (OpenAPI 3.2): its
+ * `prefixEncoding` entry, `itemEncoding` past them; for the rest of an array, whose
+ * positions the type does not say, any of them.
+ */
+type PartMedia<E, I> = E extends {
+	prefixEncoding: infer P extends readonly unknown[];
+}
+	? number extends I
+		? P[number] | ItemMedia<E>
+		: I extends Exclude<keyof P, keyof unknown[]>
+			? P[I]
+			: ItemMedia<E>
+	: ItemMedia<E>;
+
+type ItemMedia<E> = E extends { itemEncoding: infer M } ? M : null;
 
 /**
  * A field's value where it is sent as M: its own under a style or a JSON type, the text
  * of any other content type; for a list, or a range that covers JSON types (`*\/*`,
  * `application/*`), either, as the call picks.
  */
-type FieldOf<V, M> = M extends `${string}/${string}`
+type FieldOf<V, M, One = false> = M extends `${string}/${string}`
 	? IsJsonType<M> extends true
 		? V
 		: [Extract<"application/json" | "application/x+json", M>] extends [never]
-			? TextOf<V>
-			: V | TextOf<V>
+			? TextOf<V, One>
+			: V | TextOf<V, One>
 	: V;
 
 /** Whether a declared content type is JSON: its essence, as the client reads it. */
@@ -174,11 +204,16 @@ type Trim<S> = S extends ` ${infer R}` | `${infer R} ` ? Trim<R> : S;
  * The text of a field's value: `string`, for an array each item's; undefined and null
  * as they are, and anything (an untyped field) as it is.
  */
-type TextOf<V> = unknown extends V
+type TextOf<V, One = false> = unknown extends V
 	? V
-	: Extract<V, undefined | null> | TextItem<NonNullable<V>>;
+	: Extract<V, undefined | null> | TextItem<NonNullable<V>, One>;
 
-type TextItem<V> = V extends readonly unknown[] ? string[] : string;
+/** A value's text: an array's items each (a form field by name), or, `One` (a part by position), one string. */
+type TextItem<V, One> = One extends true
+	? string
+	: V extends readonly unknown[]
+		? string[]
+		: string;
 
 /**
  * The styles and content types a form body of media type K declares for its fields,
@@ -779,7 +814,11 @@ async function encodeBody(
 		const boundary = newBoundary();
 		headers.set("content-type", `${contentType}; boundary=${boundary}`);
 		return new Blob([
-			...value.flatMap((item) => [`--${boundary}\r\n`, ...part(item), "\r\n"]),
+			...value.flatMap((item, i) => [
+				`--${boundary}\r\n`,
+				...part(item, partMedia(style, i)),
+				"\r\n",
+			]),
 			`--${boundary}--\r\n`,
 		]);
 	}
@@ -867,21 +906,24 @@ function covers(range: string, mediaType: string): boolean {
 
 /**
  * One part of a multipart body by position: a Blob its bytes (its type, or
- * application/octet-stream), a string, number or boolean its text (text/plain), a Date
- * its ISO string, anything else JSON (application/json), as OpenAPI's defaults say.
+ * application/octet-stream); in the content type the call names (`media`), as
+ * `mediaText` writes it; otherwise a string, number or boolean its text (text/plain), a
+ * Date its ISO string, anything else JSON (application/json), as OpenAPI's defaults say.
  */
-function part(item: unknown): (string | Blob)[] {
+function part(item: unknown, media: string | undefined): (string | Blob)[] {
 	if (item === undefined)
 		throw new TypeError("a multipart part cannot be undefined");
 	const [type, content]: [string, string | Blob] =
 		item instanceof Blob
 			? [item.type || "application/octet-stream", item]
-			: typeof item === "string" ||
-					typeof item === "number" ||
-					typeof item === "boolean" ||
-					item instanceof Date
-				? ["text/plain", scalar(item)]
-				: ["application/json", JSON.stringify(item)];
+			: media !== undefined
+				? [media, mediaText(media, item)]
+				: typeof item === "string" ||
+						typeof item === "number" ||
+						typeof item === "boolean" ||
+						item instanceof Date
+					? ["text/plain", scalar(item)]
+					: ["application/json", JSON.stringify(item)];
 	return [`Content-Type: ${type}\r\n\r\n`, content];
 }
 
@@ -915,18 +957,44 @@ function isMap(value: unknown): value is object {
  * `form+reserved`, …), for every one of a location or by name; for a form body's field,
  * a content type it declares (`application/xml`), which has a `/`.
  */
-type StyleEntry = string | Record<string, string>;
+type StyleEntry = string | Record<string, unknown>;
+
+/** The style or content type a call names for a form field, if it names one. */
+function namedIn(
+	entry: StyleEntry | undefined,
+	name: string,
+): string | undefined {
+	if (typeof entry === "string") return entry;
+	const named =
+		entry !== undefined && Object.hasOwn(entry, name) ? entry[name] : undefined;
+	return typeof named === "string" ? named : undefined;
+}
 
 /** The content type a call names for a form field, if it names one. */
 function mediaOf(
 	entry: StyleEntry | undefined,
 	name: string,
 ): string | undefined {
-	const named =
-		typeof entry === "object" && Object.hasOwn(entry, name)
-			? entry[name]
-			: undefined;
+	const named = typeof entry === "object" ? namedIn(entry, name) : undefined;
 	return named?.includes("/") ? named : undefined;
+}
+
+/**
+ * The content type a call names for the part at `index` of a multipart body that is an
+ * array (OpenAPI 3.2): its `prefixEncoding` entry where it has one, `null` naming none,
+ * and `itemEncoding` past them.
+ */
+function partMedia(
+	entry: StyleEntry | undefined,
+	index: number,
+): string | undefined {
+	if (typeof entry !== "object") return undefined;
+	const { prefixEncoding: prefix, itemEncoding } = entry;
+	const named =
+		Array.isArray(prefix) && index < prefix.length
+			? prefix[index]
+			: itemEncoding;
+	return typeof named === "string" ? named : undefined;
 }
 
 /**
@@ -952,12 +1020,7 @@ function styleOf(
 	entry: StyleEntry | undefined,
 	name: string,
 ): Declared | undefined {
-	const literal =
-		typeof entry === "string"
-			? entry
-			: entry !== undefined && Object.hasOwn(entry, name)
-				? entry[name]
-				: undefined;
+	const literal = namedIn(entry, name);
 	// A content type is not a style (see `mediaOf`).
 	if (literal === undefined || literal.includes("/")) return undefined;
 	const reserved = literal.endsWith("+reserved");

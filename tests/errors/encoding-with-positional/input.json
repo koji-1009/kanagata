@@ -1,0 +1,19 @@
+{
+  "openapi": "3.2.0",
+  "paths": {
+    "/r": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/mixed": {
+              "schema": { "type": "array" },
+              "encoding": {},
+              "itemEncoding": { "contentType": "text/csv" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  }
+}

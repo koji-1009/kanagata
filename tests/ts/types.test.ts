@@ -26,6 +26,7 @@ import type * as Cookies from "../spec/params-header-cookie/expected";
 import type * as Querystring from "../spec/params-querystring/expected";
 import type * as Styles from "../spec/params-style/expected";
 import type * as Styles32 from "../spec/params-style-32/expected";
+import type * as PartTypes from "../spec/positional-encoding/expected";
 import type * as Derived from "../spec/read-write-allof/expected";
 import type * as ReadWrite from "../spec/read-write-only/expected";
 import type * as RefSiblings from "../spec/ref-siblings-31/expected";
@@ -749,8 +750,65 @@ export async function declaredContentTypes(): Promise<void> {
 	await f.put("/calls", {
 		contentType: "multipart/mixed",
 		body: { a: "<a/>" },
-		style: { body: { a: "application/xml" } },
+		style: { body: { a: "application/xml", extra: "text/csv" } },
 	});
+}
+
+export async function positionalContentTypes(): Promise<void> {
+	const p = createClient<PartTypes.paths>({ baseUrl: "https://api.test" });
+	const style = {
+		body: {
+			prefixEncoding: [null, "text/html", null, null],
+			itemEncoding: "text/css",
+		},
+	} as const;
+	// A part of a declared type other than JSON is its text; one with none its value.
+	await p.post("/page", {
+		contentType: "multipart/mixed",
+		body: [{ k: 1 }, "<p/>", new Blob([]), "a", "b{}"],
+		style,
+	});
+	// @ts-expect-error the first part has no content type to name: its value, an object
+	await p.post("/page", {
+		contentType: "multipart/mixed",
+		body: ["x"],
+		style,
+	});
+	await p.post("/page", {
+		contentType: "multipart/mixed",
+		body: [],
+		// @ts-expect-error itemEncoding is CSS or JavaScript
+		style: { body: { ...style.body, itemEncoding: "text/html" } },
+	});
+	await p.post("/page", {
+		contentType: "multipart/related",
+		body: ["<a/>"],
+		style: { body: { itemEncoding: "application/xml" } },
+	});
+	await p.post("/page", {
+		contentType: "multipart/related",
+		// @ts-expect-error an item sent as XML is its text
+		body: [{ a: 1 }],
+		style: { body: { itemEncoding: "application/xml" } },
+	});
+	// @ts-expect-error the content types must be named
+	await p.post("/page", { contentType: "multipart/related", body: [] });
+	// An array part is one part: under a text type, its text.
+	const lists = {
+		body: { prefixEncoding: ["text/csv", "application/x-ndjson"] },
+	} as const;
+	await p.put("/page", {
+		contentType: "multipart/x-list",
+		body: ["a,b", "{}\n{}"],
+		style: lists,
+	});
+	await p.put("/page", {
+		contentType: "multipart/x-list",
+		// @ts-expect-error not the array: the call writes its text
+		body: [["a", "b"]],
+		style: lists,
+	});
+	await p.post("/page", { contentType: "multipart/byteranges", body: [] });
 }
 
 interface StyledUnionPaths {
