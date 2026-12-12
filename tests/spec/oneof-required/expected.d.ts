@@ -77,23 +77,93 @@ export type Pair = {
   b?: never;
 };
 
-export type Mixed = {
+export type Mixed = ({
   a: {} | null;
   c?: never;
+  b: string | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  a: {} | null;
+  c?: never;
+  b?: never;
+}) & ({
+  e?: never;
+  f: {} | null;
+} | {
+  e?: never;
+  g?: never;
+}) | ({
+  c: {} | null;
+  a?: never;
+  h?: never;
+  b: string | boolean | null | unknown[] | Record<string, unknown>;
 } | {
   c: {} | null;
   a?: never;
   h?: never;
+  b?: never;
+}) & ({
+  e?: never;
+  f: {} | null;
 } | {
+  e?: never;
+  g?: never;
+}) | {
+  e?: never;
   b: number;
+  a?: never;
+  c?: never;
+  f: {} | null;
+} | {
+  e?: never;
+  b: number;
+  a?: never;
+  c?: never;
+  g?: never;
+} | ({
+  d: {} | null;
+  a?: never;
+  c?: never;
+  b: string | boolean | null | unknown[] | Record<string, unknown>;
 } | {
   d: {} | null;
+  a?: never;
+  c?: never;
+  b?: never;
+}) & ({
+  e?: never;
+  f: {} | null;
 } | {
+  e?: never;
+  g?: never;
+}) | {
+  e?: never;
   f?: never;
   g: {} | null;
+  a?: never;
+  c?: never;
+  b: string | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  e?: never;
+  f?: never;
+  g: {} | null;
+  a?: never;
+  c?: never;
+  b?: never;
+} | ({
+  a?: never;
+  c?: never;
+  b: string | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  a?: never;
+  c?: never;
+  b?: never;
+}) & ({
+  e: {} | null;
+  f: {} | null;
 } | {
   e: {} | null;
-};
+  g?: never;
+});
 
 /** Keywords next to a $ref apply too: it requires its target's keys and its own. */
 export type RefRequired = ByC & {
@@ -149,8 +219,10 @@ export type AnnotatedKeys = {
   a?: never;
 };
 
-/** Annotations alone admit every value, not only objects, so they ask for no key. */
-export type Annotated = unknown;
+/** Annotations alone admit every value, not only objects, so they ask for no key: what the first admits matches both, so oneOf admits what it does not, the objects without a. */
+export type Annotated = {
+  a?: never;
+};
 
 /** type: object requires no key either: an object with a matches both. */
 export type AnyObject = {
@@ -180,10 +252,10 @@ export type RestatedType = {
   b: string;
 };
 
-/** One that asks more is not counted: an object with a and b may match both. */
+/** One that asks more is not counted: it leaves out b, which the other requires, but what it rejects of the other's objects no type says. */
 export type Narrower = {
   a: string;
-  b?: string;
+  b?: never;
 } | {
   a?: string;
   b: string;
@@ -196,7 +268,7 @@ export type Fewer = {
   } & {
     [key: string]: never;
   };
-  b?: string;
+  b?: never;
 } | {
   a?: {
     x?: unknown;

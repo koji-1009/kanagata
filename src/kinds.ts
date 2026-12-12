@@ -10,7 +10,7 @@
 import { JsonObject, jsonKind, type Value } from "./json.ts";
 import { excluded, refuted } from "./not.ts";
 import { count, numeric } from "./number.ts";
-import { shared } from "./oneof.ts";
+import { apart, shared } from "./oneof.ts";
 import type { Ctx, Located } from "./pointer.ts";
 import { valueType } from "./template.ts";
 import {
@@ -75,7 +75,7 @@ function ofKind(cx: Ctx, s: JsonObject, kind: string): Ty {
  * otherwise those its keywords for the kind admit, its `$ref` target (that alone in 3.0)
  * and `$dynamicRef` target,
  * all its `allOf` members, one of its `anyOf` members and one of its `oneOf` members (a
- * value two of them admit is in none; see `shared`), and, where TypeScript
+ * value two of them admit is in none; see `shared` and `apart`), and, where TypeScript
  * can say them, those its `not` leaves (`refuted`, `excluded`) and its `if` / `then` /
  * `else` admit (`refuted`). A `not` or `if` it cannot say is ignored, as the member's own
  * type ignores it, with a warning. `parents` are the schemas `m` is a member of (not
@@ -118,7 +118,16 @@ function ownPassed(
 		...(any === undefined ? [] : [union(any)]),
 		...(one === undefined
 			? []
-			: [union(shared(cx, m.get("oneOf") as Value[], one))]),
+			: [
+					union(
+						apart(
+							cx,
+							m.get("oneOf") as Value[],
+							shared(cx, m.get("oneOf") as Value[], one),
+							[m, ...parents],
+						),
+					),
+				]),
 	);
 	const n = m.get("not");
 	const left = n === undefined ? undefined : refuted(cx, n, [m, ...parents]);

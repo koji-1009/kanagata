@@ -1,0 +1,32 @@
+{
+  "openapi": "3.0.3",
+  "paths": {
+    "/items": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } },
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotRequired" } } } } }
+      },
+      "put": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotRequired" } } } },
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Item": {
+        "description": "In 3.0 a readOnly key in required takes effect on the response only, in a oneOf member too: a request with name matches both members, so the first admits it only where id is not a string.",
+        "oneOf": [
+          { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] },
+          { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } }, "required": ["id"] }
+        ]
+      },
+      "NotRequired": {
+        "description": "And in not: in a request, not: { required: [id] } is not: {}, which admits no value.",
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "a": { "type": "string" } },
+        "not": { "required": ["id"] }
+      }
+    }
+  }
+}

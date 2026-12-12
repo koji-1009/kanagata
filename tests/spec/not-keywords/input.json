@@ -44,6 +44,16 @@
         "items": { "type": "string" },
         "not": { "maxItems": 1 }
       },
+      "NoString": {
+        "description": "not contains the arrays none of whose items it admits.",
+        "type": "array",
+        "not": { "contains": { "type": "string" } }
+      },
+      "ContainsUnsaid": {
+        "description": "Where what contains rejects is not said, not is ignored, with a warning.",
+        "type": "array",
+        "not": { "contains": { "minLength": 1 } }
+      },
       "WithoutA": {
         "description": "A not of several keywords leaves what any of them leaves.",
         "type": ["object", "string"],

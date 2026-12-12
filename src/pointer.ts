@@ -238,6 +238,11 @@ export class Ctx {
 	mode: View = "read";
 	/** Whether keywords next to `$ref` apply (OpenAPI 3.1) or are ignored (3.0); see `readsSiblings`. */
 	readonly refSiblings: boolean;
+	/**
+	 * Whether a `required` property left out of a view takes effect on the other side only,
+	 * as OpenAPI 3.0 says; in 3.1 and 3.2 `readOnly` and `writeOnly` are annotations.
+	 */
+	readonly requiredOneSided: boolean;
 	/** Whether 3.0 `nullable: true` means "this schema or null" instead of adding `null` to `type`. */
 	readonly looseNullable: boolean;
 	/** Schemas from other files that got a key, in the order they were first referred to. */
@@ -288,6 +293,7 @@ export class Ctx {
 		this.root = root;
 		this.schemas = schemas;
 		this.refSiblings = refSiblings;
+		this.requiredOneSided = !refSiblings;
 		this.looseNullable = looseNullable;
 		this.documentUrl =
 			location === undefined
@@ -366,9 +372,95 @@ export class Ctx {
 		return x;
 	}
 
+	/** How many `muted` conversions are under way. */
+	#muting = 0;
+
+	/** Runs `f`, raising nothing it raises: a conversion read only for what its type admits. */
+	muted<T>(f: () => T): T {
+		this.#muting++;
+		try {
+			return f();
+		} finally {
+			this.#muting--;
+		}
+	}
+
 	warn(at: string, msg: string): void {
+		if (this.#muting > 0) return;
 		const key = `${at}\n${msg}`;
 		if (!this.#warnings.has(key)) this.#warnings.set(key, { at, msg });
+		this.#raised(key);
+	}
+
+	/** The members being converted (see `inMember`), innermost last. */
+	readonly #members: string[] = [];
+	/** For each warning and note, the members being converted wherever it was raised. */
+	readonly #raisedIn = new Map<string, (readonly string[])[]>();
+	/** The members that match nowhere (see `matchesNowhere`). */
+	readonly #nowhere = new Set<string>();
+
+	#raised(key: string): void {
+		const within = this.#raisedIn.get(key);
+		const members = [...this.#members];
+		if (within === undefined) this.#raisedIn.set(key, [members]);
+		else within.push(members);
+	}
+
+	/** A number for each schema a member key names (see `memberKey`). */
+	readonly #numbers = new WeakMap<JsonObject, number>();
+	#nextNumber = 0;
+
+	/**
+	 * Which member of `parent` at `at` is converted, knowing that the group leaves out
+	 * `group`: in this view, where it is, in this base URI and dynamic scope, and with the
+	 * schemas around it. Converted again with the same key, it is the same type.
+	 */
+	memberKey(
+		at: string,
+		group: ReadonlySet<string>,
+		parent: JsonObject,
+	): string {
+		const id = (s: JsonObject): number => {
+			const known = this.#numbers.get(s);
+			if (known !== undefined) return known;
+			const n = this.#nextNumber++;
+			this.#numbers.set(s, n);
+			return n;
+		};
+		return [
+			this.mode,
+			this.here ?? "",
+			this.base,
+			this.scope.join(" "),
+			[...this.around, parent].map(id).join(" "),
+			at,
+			[...group].sort().join(" "),
+		].join("\n");
+	}
+
+	/** Converts the member `key` says (see `memberKey`), recording what it raises there. */
+	inMember<T>(key: string, f: () => T): T {
+		this.#members.push(key);
+		try {
+			return f();
+		} finally {
+			this.#members.pop();
+		}
+	}
+
+	/**
+	 * Records that a `oneOf` member (see `memberKey`) admits no value the others do not, so
+	 * its type is in no value's: what is raised converting it says nothing of the type.
+	 */
+	matchesNowhere(key: string): void {
+		this.#nowhere.add(key);
+	}
+
+	/** Whether something raised (each is recorded) was raised somewhere but in a member that matches nowhere. */
+	#stands(key: string): boolean {
+		return (this.#raisedIn.get(key) as (readonly string[])[]).some(
+			(members) => !members.some((m) => this.#nowhere.has(m)),
+		);
 	}
 
 	/** Takes back a warning `warn` gave: a schema around the one it was given for says it again, as its own type does. */
@@ -399,7 +491,8 @@ export class Ctx {
 	}
 
 	get warnings(): Diag[] {
-		return [...this.#warnings.values()].map((w) =>
+		const standing = [...this.#warnings].filter(([key]) => this.#stands(key));
+		return standing.map(([, w]) =>
 			w.msg === IF_IGNORED && this.#thenRead.has(w.at)
 				? { at: w.at, msg: THEN_READ }
 				: w,
@@ -408,12 +501,16 @@ export class Ctx {
 
 	/** Notes that the part of a schema at `at` is typed wider than it says, for its size. */
 	info(at: string, msg: string): void {
+		if (this.#muting > 0) return;
 		const key = `${at}\n${msg}`;
 		if (!this.#infos.has(key)) this.#infos.set(key, { at, msg });
+		this.#raised(`info\n${key}`);
 	}
 
 	get infos(): Diag[] {
-		return [...this.#infos.values()];
+		return [...this.#infos]
+			.filter(([key]) => this.#stands(`info\n${key}`))
+			.map(([, d]) => d);
 	}
 
 	/**

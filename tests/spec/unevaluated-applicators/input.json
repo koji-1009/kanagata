@@ -136,7 +136,7 @@
         "unevaluatedProperties": false
       },
       "Account": {
-        "description": "A member's own keyword sees only what the member evaluates, in the view it is in: not the id its parent declares.",
+        "description": "A member's own keyword sees only what the member evaluates, in the view it is in, not the id its parent declares; a oneOf member matches alone only where the other's property is not a string, which it does not evaluate: no value is admitted.",
         "type": "object",
         "properties": { "id": { "type": "string", "readOnly": true } },
         "allOf": [{ "oneOf": [{ "properties": { "a": { "type": "string" } } }, { "properties": { "b": { "type": "string" } } }], "unevaluatedProperties": false }]

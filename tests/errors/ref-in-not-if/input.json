@@ -1,0 +1,12 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NestedIf": {
+        "type": "string",
+        "not": { "minLength": 2, "if": { "$ref": "#/components/schemas/Missing" }, "then": { "maxLength": 1 } }
+      }
+    }
+  }
+}

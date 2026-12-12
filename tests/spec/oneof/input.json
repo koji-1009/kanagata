@@ -9,7 +9,13 @@
         "oneOf": [{ "$ref": "#/components/schemas/Cat" }, { "$ref": "#/components/schemas/Dog" }],
         "discriminator": { "propertyName": "kind" }
       },
-      "IdOrName": { "oneOf": [{ "type": "integer" }, { "type": "string" }] }
+      "IdOrName": { "oneOf": [{ "type": "integer" }, { "type": "string" }] },
+      "Text": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } },
+      "VerboseText": { "type": "object", "required": ["text", "language"], "properties": { "text": { "type": "string" }, "language": { "type": "string" } } },
+      "Texts": {
+        "description": "Every VerboseText is a Text too, so it is in neither: the member admits no value.",
+        "oneOf": [{ "$ref": "#/components/schemas/Text" }, { "$ref": "#/components/schemas/VerboseText" }]
+      }
     }
   }
 }

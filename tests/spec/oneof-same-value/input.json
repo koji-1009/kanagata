@@ -56,7 +56,7 @@
         "oneOf": [{ "type": "object", "additionalProperties": false }, { "type": "object", "maxProperties": 0 }, { "const": "x" }]
       },
       "ArrayBesideKeywords": {
-        "description": "Array keywords decide nothing here: an array beside minItems stays.",
+        "description": "Array keywords beside the enum decide too: minItems admits [1], which two members admit, so neither does.",
         "oneOf": [{ "enum": [[1], "x"] }, { "enum": [[1], "y"], "minItems": 1 }]
       }
     }

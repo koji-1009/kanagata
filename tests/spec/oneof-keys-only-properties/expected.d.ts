@@ -9,10 +9,10 @@ export interface schemas {
   EmptyProperties: EmptyProperties;
 }
 
-/** A member with a property that admits only some values asks more than keys, so the members keep their overlap. */
+/** A member with a property that admits only some values asks more than keys: it leaves out b, which the other requires, but what it rejects of the other's objects no type says. */
 export type TypedProperty = {
   a: string;
-  b?: string;
+  b?: never;
 } | {
   a?: string;
   b: string;

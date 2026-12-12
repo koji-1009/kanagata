@@ -8,24 +8,27 @@
       "Literals": { "description": "So does a literal two members list.", "oneOf": [{ "enum": ["a", "b"] }, { "enum": ["b", "c"] }] },
       "Unsaid": { "description": "Only where each member's keywords say they admit it: the second admits no a, which its type cannot say.", "oneOf": [{ "enum": ["a", "b"] }, { "enum": ["a"], "if": { "minLength": 1 }, "then": false }] },
       "ByKind": { "description": "TypeScript has no string but one literal.", "oneOf": [{ "type": "string" }, { "const": "a" }] },
+      "NowhereUnsaid": { "description": "{} admits every value, so the first member admits none; what it admits no type says, so {} stays every value, with the first member's warning.", "oneOf": [{ "type": "string", "not": { "minLength": 2 } }, {}] },
+      "NowhereSaid": { "description": "Here what the first member admits is said, so {} leaves it out, and what converting the first member cannot say does not warn.", "oneOf": [{ "type": "array", "contains": { "type": "number" } }, {}] },
+      "FalseMember": { "description": "A false member admits nothing: a, which two others admit, is in neither.", "oneOf": [{ "enum": ["a", "b"] }, false, { "const": "a" }] },
       "Booleans": { "description": "Booleans and numbers are literals too.", "oneOf": [{ "enum": [true, 1] }, { "enum": [true, 2] }] },
       "FalseTwice": { "description": "boolean is true or false, so it leaves out a false another member lists.", "oneOf": [{ "type": "boolean" }, { "const": false }] },
       "Integers": { "description": "An integer type admits the whole numbers by its kind, not 1.5.", "oneOf": [{ "type": "integer" }, { "enum": [1.5, 2, "x"] }, { "enum": [1.5, 2] }] },
-      "Anything": { "description": "A member that admits any value admits null by its kind.", "oneOf": [{}, { "type": ["string", "null"] }, { "type": ["integer", "null"] }] },
+      "Anything": { "description": "A member that admits any value leaves the others none, and admits what they do not: no string or null (integers stay: TypeScript has no type for the other numbers).", "oneOf": [{}, { "type": ["string", "null"] }, { "type": ["integer", "null"] }] },
       "AnyOf": { "description": "anyOf admits a value several members admit.", "anyOf": [{ "type": ["string", "null"] }, { "type": ["integer", "null"] }] },
       "Fields": {
         "description": "A closed member admits no key another member has.",
         "oneOf": [
           { "type": "object", "additionalProperties": false, "required": ["issue_field_id"], "properties": { "issue_field_id": { "type": "integer" } } },
           { "type": "object", "additionalProperties": false, "required": ["name", "data_type"], "properties": { "name": { "type": "string" }, "data_type": { "type": "string" } } },
-          { "type": "object", "properties": { "extra": { "type": "string" } } }
+          { "type": "object", "properties": { "extra": { "type": "string" } }, "required": ["extra"] }
         ]
       },
       "EmptyOrUser": {
         "description": "A closed member without properties already admits no key.",
         "oneOf": [
           { "type": "object", "additionalProperties": false },
-          { "type": "object", "properties": { "login": { "type": "string" } } }
+          { "type": "object", "properties": { "login": { "type": "string" } }, "required": ["login"] }
         ]
       },
       "EmptyOver": { "description": "Nor does a closed object without properties.", "type": "object", "additionalProperties": false, "allOf": [{ "properties": { "x": { "type": "string" } } }] },

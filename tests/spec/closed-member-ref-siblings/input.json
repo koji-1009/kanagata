@@ -37,7 +37,7 @@
             "allOf": [{ "properties": { "cvc": { "type": "string" } } }],
             "additionalProperties": false
           },
-          { "type": "object", "properties": { "iban": { "type": "string" }, "cvc": { "type": "string" } } }
+          { "type": "object", "properties": { "iban": { "type": "string" }, "cvc": { "type": "string" } }, "required": ["iban"] }
         ]
       },
       "ClosedCard": { "type": "object", "properties": { "number": { "type": "string" } }, "additionalProperties": false },

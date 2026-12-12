@@ -53,7 +53,7 @@ export type OnlyA = {
 };
 
 export type AlsoB = {
-  b?: string;
+  b: string;
 };
 
 /** A member that is only a $dynamicRef to a closed object admits no key another member names. */

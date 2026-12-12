@@ -57,7 +57,7 @@ export type OneOfKeys = {
   b: string;
 };
 
-/** Beside unevaluatedProperties an if evaluates, so a declaration with one admits more than a member's property without it: the member asks more than its keys, and the members do not exclude each other. */
+/** Beside unevaluatedProperties an if evaluates, so a declaration with one admits more than a member's property without it: the member asks more than its keys: it leaves out b, which the other requires, but what it rejects of the other's objects no type says. */
 export type DeclaredIfEvaluates = {
   a: ({
     x?: never;
@@ -66,7 +66,7 @@ export type DeclaredIfEvaluates = {
   }) & {
     [key: string]: never;
   };
-  b?: string;
+  b?: never;
 } | {
   a?: {
     x?: never;

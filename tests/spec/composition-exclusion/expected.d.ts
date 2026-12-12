@@ -10,6 +10,9 @@ export interface schemas {
   Literals: Literals;
   Unsaid: Unsaid;
   ByKind: ByKind;
+  NowhereUnsaid: NowhereUnsaid;
+  NowhereSaid: NowhereSaid;
+  FalseMember: FalseMember;
   Booleans: Booleans;
   FalseTwice: FalseTwice;
   Integers: Integers;
@@ -41,6 +44,15 @@ export type Unsaid = "a" | "b";
 /** TypeScript has no string but one literal. */
 export type ByKind = string;
 
+/** {} admits every value, so the first member admits none; what it admits no type says, so {} stays every value, with the first member's warning. */
+export type NowhereUnsaid = unknown;
+
+/** Here what the first member admits is said, so {} leaves it out, and what converting the first member cannot say does not warn. */
+export type NowhereSaid = string | number | boolean | null | Record<string, unknown> | (string | boolean | null | unknown[] | Record<string, unknown>)[];
+
+/** A false member admits nothing: a, which two others admit, is in neither. */
+export type FalseMember = "b";
+
 /** Booleans and numbers are literals too. */
 export type Booleans = 1 | 2;
 
@@ -50,8 +62,8 @@ export type FalseTwice = true;
 /** An integer type admits the whole numbers by its kind, not 1.5. */
 export type Integers = number | "x";
 
-/** A member that admits any value admits null by its kind. */
-export type Anything = unknown;
+/** A member that admits any value leaves the others none, and admits what they do not: no string or null (integers stay: TypeScript has no type for the other numbers). */
+export type Anything = number | boolean | unknown[] | Record<string, unknown>;
 
 /** anyOf admits a value several members admit. */
 export type AnyOf = string | null | number;
@@ -68,14 +80,18 @@ export type Fields = {
   issue_field_id?: never;
   extra?: never;
 } | {
-  extra?: string;
+  extra: string;
 };
 
 /** A closed member without properties already admits no key. */
 export type EmptyOrUser = {
   [key: string]: never;
+} & ({
+  login: number | boolean | null | unknown[] | Record<string, unknown>;
 } | {
-  login?: string;
+  login?: never;
+}) | {
+  login: string;
 };
 
 /** Nor does a closed object without properties. */

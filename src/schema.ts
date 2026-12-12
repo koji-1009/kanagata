@@ -68,7 +68,7 @@ import {
 	propertyNamesParts,
 	readsKeys,
 } from "./object.ts";
-import { booleansListed, exclusive, shared } from "./oneof.ts";
+import { booleansListed, oneOfMembers } from "./oneof.ts";
 import {
 	type Ctx,
 	child,
@@ -256,6 +256,10 @@ function resolveRefs(
 				for (const [name, s] of x.entries)
 					resolveRefs(cx, s, child(here, name), seen);
 		}
+		// if / then / else, which ask something together alone (see `conditional`), resolve
+		// all the same.
+		for (const key of CONDITIONAL)
+			resolveRefs(cx, v.get(key), child(at, key), seen);
 	});
 }
 
@@ -614,17 +618,28 @@ function choiceParts(
 				admitted(members, membersIn(cx, v, members, group, child(at, key))),
 			),
 		);
-		out.push(
-			union(
-				key === "oneOf"
-					? shared(
-							cx,
-							members,
-							exclusive(cx, members, tys, group, v.get("properties")),
-						)
-					: tys,
-			),
+		if (key === "anyOf") {
+			out.push(union(tys));
+			continue;
+		}
+		const unsaid = new Set<number>();
+		const each = oneOfMembers(
+			cx,
+			members,
+			tys,
+			group,
+			v.get("properties"),
+			[v, ...cx.around],
+			unsaid,
 		);
+		// What converting a member that matches nowhere raises says nothing of the type, unless
+		// another is left wider for it.
+		for (const [i, t] of each.entries())
+			if (t.kind === "never" && !unsaid.has(i))
+				cx.matchesNowhere(
+					cx.memberKey(child(child(at, key), String(i)), group, v),
+				);
+		out.push(union(each));
 	}
 	return out;
 }
@@ -692,8 +707,12 @@ function conditionalParts(
 	at: string,
 	group: ReadonlySet<string>,
 ): Ty[] {
-	if (!conditional(v)) return [];
+	if (!conditional(v)) {
+		for (const key of CONDITIONAL) resolveRefs(cx, v.get(key), child(at, key));
+		return [];
+	}
 	const cond = v.get("if") as Value;
+	// 3.1 and 3.2, which have `if`, require a key left out of this view in it too.
 	const said = refuted(cx, cond, [v, ...cx.around]);
 	if (said !== undefined) countsPast(cx, cond, child(at, "if"));
 	const otherwise = v.get("else") ?? true;
@@ -996,7 +1015,7 @@ function keywordParts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty[] {
 		...dependentRequiredParts(cx, v, read.left),
 		...propertyNamesParts(cx, v, at, read.keys),
 		...containsParts(cx, v, at),
-		...notParts(cx, v, at),
+		...notParts(cx, v, at, read.left()),
 	];
 }
 
@@ -1140,13 +1159,25 @@ function containsParts(cx: Ctx, v: JsonObject, at: string): Ty[] {
 
 /**
  * The values `not` leaves, where TypeScript can say them (`refuted`); a warning where it
- * cannot, but for `not: { enum }`, which `withoutRejected` reads.
+ * cannot, but for `not: { enum }`, which `withoutRejected` reads. In 3.0 a key left out
+ * of this view (`left`) is required on the other side only.
  */
-function notParts(cx: Ctx, v: JsonObject, at: string): Ty[] {
+function notParts(
+	cx: Ctx,
+	v: JsonObject,
+	at: string,
+	left: ReadonlySet<string>,
+): Ty[] {
 	const n = v.get("not");
 	if (n === undefined) return [];
 	resolveRefs(cx, n, child(at, "not"));
-	const t = refuted(cx, n, [v, ...cx.around]);
+	const t = refuted(
+		cx,
+		n,
+		[v, ...cx.around],
+		new Set(),
+		cx.requiredOneSided ? left : undefined,
+	);
 	if (t !== undefined) {
 		countsPast(cx, n, child(at, "not"));
 		return [t];
@@ -1167,11 +1198,16 @@ export function membersIn(
 	// Members are the same value, so they are where it is, and the parent's keywords apply to it too.
 	const here = cx.here;
 	return cx.withLeftOut(members, group, () =>
-		members.map((m, i) =>
-			cx.withAround(parent, () =>
-				cx.withRaw(here, () => schema(cx, m, child(at, tokens[i] as string))),
-			),
-		),
+		members.map((m, i) => {
+			const where = child(at, tokens[i] as string);
+			return cx.withAround(parent, () =>
+				cx.withRaw(here, () =>
+					cx.inMember(cx.memberKey(where, group, parent), () =>
+						schema(cx, m, where),
+					),
+				),
+			);
+		}),
 	);
 }
 

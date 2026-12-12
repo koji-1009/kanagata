@@ -96,12 +96,20 @@ export type Tagged = {
 };
 
 /** Nor is additionalProperties next to a $ref: no member is closed. */
-export type Either = Base | Tagged;
+export type Either = Base & {
+  tag: number | boolean | null | unknown[] | Record<string, unknown>;
+} | Tagged & {
+  id: number | boolean | null | unknown[] | Record<string, unknown>;
+};
 
 export type ClosedBase = Base;
 
 /** Nor in the schema a member's $ref reaches: ClosedBase is Base. */
-export type EitherByName = ClosedBase | Tagged;
+export type EitherByName = ClosedBase & {
+  tag: number | boolean | null | unknown[] | Record<string, unknown>;
+} | Tagged & {
+  id: number | boolean | null | unknown[] | Record<string, unknown>;
+};
 
 export type Anything = unknown;
 

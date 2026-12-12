@@ -63,5 +63,5 @@ export type ClosedIntersection = Record<string, unknown> & (Base & {
   b?: never;
 } | {
   a?: string;
-  b?: string;
+  b: string;
 });

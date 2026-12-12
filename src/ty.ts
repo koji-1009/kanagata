@@ -574,6 +574,9 @@ function refKindedParts(
 				written = writtenOut(items, components);
 			}
 			if (changed || deferred.has(t)) out = inter(items);
+			// With references written out, it may meet nowhere (`meetsNowhere`).
+			if (out.kind === "inter" && meetsNowhere(out.items, writable(components)))
+				out = NEVER;
 			break;
 		}
 	}
@@ -619,6 +622,14 @@ function writtenOut(items: Ty[], components: Components): Ty[] | undefined {
 	});
 	return written ? out : undefined;
 }
+
+/** A reference's component's type, but one being gone through (see `going`): the reference. */
+const writable =
+	(components: Components) =>
+	(r: RefTy): Ty => {
+		const type = components.type(r);
+		return going.has(type) ? r : type;
+	};
 
 /** The kinds of type made of other types. */
 const PARTED = new Set<Ty["kind"]>([
@@ -948,8 +959,29 @@ export function inter(items: Ty[]): Ty {
 		}
 		return inter(left);
 	}
+	if (meetsNowhere(out)) return NEVER;
 	if (out.some(holdsRef)) metRefs++;
 	return { kind: "inter", items: out };
+}
+
+/**
+ * Whether no value is of all these types: every combination of their unions' members,
+ * each reference written out where `type` is given, meets nowhere (`inter` is `never`);
+ * an intersection `inter` keeps has MAX_COMBINATIONS of them at most. TypeScript keeps
+ * such an intersection as it is: `({ b?: never } | { b?: string }) & { b: number }`
+ * admits nothing.
+ */
+function meetsNowhere(items: Ty[], type?: (r: RefTy) => Ty): boolean {
+	const rows = items.map((t) => (t.kind === "union" ? t.items : [t]));
+	const written = (m: Ty): Ty =>
+		m.kind === "ref" && type !== undefined ? type(m) : m;
+	if (!rows.some((ms) => ms.length > 1 || ms.some((m) => written(m) !== m)))
+		return false;
+	const combos = rows.reduce<Ty[][]>(
+		(acc, ms) => acc.flatMap((c) => ms.map((m) => [...c, written(m)])),
+		[[]],
+	);
+	return combos.every((c) => inter(c).kind === "never");
 }
 
 /** The members of a union, one for any other type. */
@@ -1161,8 +1193,10 @@ function meetArrays(arrays: ArrayTy[]): Ty {
 	if (items.slice(0, min).some((t) => t.kind === "never")) return NEVER;
 	if (closed.length > 0) return { kind: "tuple", items, min };
 	const rest = inter(rows.map((r) => r.rest as Ty));
-	return length === 0
-		? { kind: "array", elem: rest }
+	// No item past them: `[number, ...never[]]` is `[number]`.
+	if (length === 0) return { kind: "array", elem: rest };
+	return rest.kind === "never"
+		? { kind: "tuple", items, min }
 		: { kind: "tuple", items, min, rest };
 }
 

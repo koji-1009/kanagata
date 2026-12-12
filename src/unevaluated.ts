@@ -13,6 +13,7 @@ import { orOther } from "./kinds.ts";
 import { accepts, listed, refuted } from "./not.ts";
 import { containsBounds, count, matches } from "./number.ts";
 import { keyLiterals, propertyKeys } from "./object.ts";
+import { oneOfMembers } from "./oneof.ts";
 import { type Ctx, child, type Place } from "./pointer.ts";
 import { membersIn, schema } from "./schema.ts";
 import {
@@ -84,8 +85,18 @@ interface Evaluated {
 	rest: boolean;
 	contained: Holder[];
 	keys: Set<string>;
-	branches: { cond: () => Ty; ev: Evaluated; group: Value[] | undefined }[];
+	branches: {
+		cond: () => Ty;
+		ev: Evaluated;
+		group: Value[] | undefined;
+		/** Whether it matches nowhere (a `oneOf` member; see `evaluates`), so it evaluates nothing. */
+		nowhere: (() => boolean) | undefined;
+	}[];
 }
+
+/** The branches of `ev` that can match. */
+const matching = (ev: Evaluated): Evaluated["branches"] =>
+	ev.branches.filter((b) => b.nowhere?.() !== true);
 
 /** A schema with `contains`, where it is and where it is read (see `Ctx.place`). */
 interface Holder {
@@ -236,21 +247,42 @@ function evaluates(
 	for (const [i, m] of (Array.isArray(allOf) ? allOf : []).entries())
 		evaluateBoth(ev, member(m, child(child(at, "allOf"), String(i))));
 	// A member, if or dependent schema evaluates where it matches.
-	const branch = (cond: () => Ty, e: Evaluated, group?: Value[]): void => {
+	const branch = (
+		cond: () => Ty,
+		e: Evaluated,
+		group?: Value[],
+		nowhere?: () => boolean,
+	): void => {
 		for (const k of e.keys) ev.keys.add(k);
-		ev.branches.push({ cond, ev: e, group });
+		ev.branches.push({ cond, ev: e, group, nowhere });
 	};
+	const around = [s, ...cx.around];
 	for (const key of ["oneOf", "anyOf"]) {
 		const members = s.get(key);
 		if (!Array.isArray(members)) continue;
 		const tys = later(cx, () =>
 			membersIn(cx, s, members, group, child(at, key)),
 		);
+		// A oneOf member that admits no value the others do not (`oneOfMembers`) matches
+		// nowhere; its members' types are read here for that only.
+		const alone = later(cx, () =>
+			cx.muted(() =>
+				oneOfMembers(
+					cx,
+					members,
+					membersIn(cx, s, members, group, child(at, key)),
+					group,
+					s.get("properties"),
+					around,
+				),
+			),
+		);
 		for (const [i, m] of members.entries())
 			branch(
 				() => tys()[i] as Ty,
 				member(m, child(child(at, key), String(i))),
 				members,
+				key === "oneOf" ? () => (alone()[i] as Ty).kind === "never" : undefined,
 			);
 	}
 	const cond = s.get("if");
@@ -306,7 +338,7 @@ function evaluates(
 
 /** The conditions under which some branch of `ev` evaluates `key`. */
 function evaluating(ev: Evaluated, key: string): Ty[] {
-	return ev.branches.flatMap(({ cond, ev: e }) =>
+	return matching(ev).flatMap(({ cond, ev: e }) =>
 		e.all || e.names.has(key) || e.patterns.some((p) => matches(p, key))
 			? [cond()]
 			: evaluating(e, key).map((c) => inter([cond(), c])),
@@ -347,7 +379,7 @@ function evaluatingItems(
 	top = true,
 	group: Value[] | undefined = undefined,
 ): BranchItems[] {
-	return ev.branches.flatMap((b) => {
+	return matching(ev).flatMap((b) => {
 		const n = Math.max(length, b.ev.length);
 		const c = [...contained, ...b.ev.contained];
 		const g = top ? b.group : group;
@@ -444,6 +476,8 @@ export function saying(
 	const ev = e.evaluated();
 	const read = ev.rest ? undefined : e.cases();
 	if (read === undefined) return undefined;
+	// The cases, read here, already tell which `oneOf` members match nowhere (see
+	// `evaluates`), before the schemas in `v` read what its type says.
 	return later(cx, () => saidHolders(cx, v, at, ev, read.branches, read.cases));
 }
 
