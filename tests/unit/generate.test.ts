@@ -407,6 +407,20 @@ export type B = string;
 		"#/components/schemas/A: cannot read ../shared/none.json: no such file",
 	);
 
+	// The document's directory, as a file or as a directory, is named as well.
+	files["file:///api/openapi.json"] =
+		'{"openapi":"3.1.0","components":{"schemas":{"A":{"$ref":"../api"}}}}';
+	assert.equal(
+		error2(files[source.url] as string, source).message,
+		"#/components/schemas/A: cannot read ../api: no such file",
+	);
+	files["file:///api/openapi.json"] =
+		'{"openapi":"3.1.0","components":{"schemas":{"A":{"$ref":"./"}}}}';
+	assert.equal(
+		error2(files[source.url] as string, source).message,
+		"#/components/schemas/A: cannot read ./: no such file",
+	);
+
 	// A file a document elsewhere than in files refers to is named by its URL.
 	files["https://example.com/api/openapi.json"] =
 		'{"openapi":"3.1.0","components":{"schemas":{"A":{"$ref":"file:///shared/none.json"}}}}';

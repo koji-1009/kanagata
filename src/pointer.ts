@@ -564,12 +564,16 @@ export class Ctx {
 		const doc = new URL(this.documentUrl);
 		if (url.protocol !== "file:" || doc.protocol !== "file:")
 			return `${resource}${hash}`;
+		// Directories in common are left out, the file's name never: `../api` for the
+		// document's own directory, `./` for it as a directory.
 		const from = doc.pathname.split("/").slice(0, -1).map(decodePath);
 		const to = url.pathname.split("/").map(decodePath);
+		const name = to.pop() as string;
 		let same = 0;
 		while (same < from.length && from[same] === to[same]) same++;
 		const up = from.slice(same).map(() => "..");
-		return `${[...up, ...to.slice(same)].join("/")}${hash}`;
+		const path = [...up, ...to.slice(same), name].join("/");
+		return `${path === "" ? "./" : path}${hash}`;
 	}
 
 	/** Converts with `base` as the base URI, then restores the previous one. */
