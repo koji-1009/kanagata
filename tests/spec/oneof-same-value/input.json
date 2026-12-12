@@ -12,7 +12,7 @@
         "oneOf": [{ "enum": [100, 2] }, { "enum": [1e2, 3] }]
       },
       "Undecided": {
-        "description": "true two members list, one whose keywords do not say it admits it (an if), is not left out: boolean stays.",
+        "description": "An if without then or else asserts nothing: true two members admit is left out.",
         "oneOf": [{ "type": "boolean", "if": { "minLength": 1 } }, { "const": true }]
       },
       "SameObject": {
@@ -36,8 +36,8 @@
         "oneOf": [{ "enum": [{ "a": 1 }, "x"] }, { "type": "object" }]
       },
       "ObjectUndecided": {
-        "description": "An object a member lists beside a keyword kanagata does not decide for it (an if) counts as not admitted there: it stays.",
-        "oneOf": [{ "enum": [{ "a": 1 }, "x"] }, { "enum": [{ "a": 1 }], "if": { "minProperties": 2 } }]
+        "description": "An object a member lists beside a keyword kanagata does not decide for it (propertyNames) counts as not admitted there: it stays.",
+        "oneOf": [{ "enum": [{ "a": 1 }, "x"] }, { "enum": [{ "a": 1 }], "propertyNames": { "maxLength": 1 } }]
       },
       "ObjectBesideKeywords": {
         "description": "Object keywords beside the enum that admit the object leave it the one value: it is left out.",

@@ -1,0 +1,70 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Lone if, then and else", "version": "1" },
+  "components": {
+    "schemas": {
+      "OneOfIf": {
+        "description": "An if without then or else asserts nothing (JSON Schema 2020-12, 10.2.2): a two members admit is left out.",
+        "oneOf": [{ "enum": ["a", "x"] }, { "enum": ["a"], "if": { "minLength": 1 } }]
+      },
+      "OneOfThen": {
+        "description": "Nor does a then without if.",
+        "oneOf": [{ "enum": ["a", "x"] }, { "enum": ["a"], "then": false }]
+      },
+      "OneOfElse": {
+        "description": "Nor an else without if.",
+        "oneOf": [{ "enum": ["a", "x"] }, { "enum": ["a"], "else": false }]
+      },
+      "NotIf": {
+        "description": "So not leaves out what the rest of its schema admits.",
+        "enum": ["a", "b"],
+        "not": { "const": "a", "if": { "minLength": 1 } }
+      },
+      "NotElse": {
+        "description": "The same for an else without if.",
+        "enum": ["a", "b"],
+        "not": { "const": "a", "else": false }
+      },
+      "NotOnlyIf": {
+        "description": "A not whose schema has only an if admits nothing.",
+        "type": "string",
+        "not": { "if": false }
+      },
+      "Alone": {
+        "description": "And beside the schema's own keywords they ask nothing.",
+        "type": "string",
+        "if": false,
+        "properties": { "a": { "then": false }, "b": { "else": false } }
+      },
+      "NotNotNot": {
+        "description": "not: { not: X } still reads as X beside one.",
+        "enum": ["a", "b"],
+        "not": { "not": { "not": { "const": "a" } }, "if": false }
+      },
+      "NamesLeftOut": {
+        "description": "propertyNames still leaves out the key its not lists beside one.",
+        "type": "object",
+        "additionalProperties": { "type": "string" },
+        "propertyNames": { "not": { "const": "id", "if": false }, "if": false }
+      },
+      "OneOfKeys": {
+        "description": "oneOf members that require keys alone still exclude each other beside one.",
+        "type": "object",
+        "properties": { "a": { "type": "string" }, "b": { "type": "string" } },
+        "oneOf": [{ "required": ["a"], "if": false }, { "required": ["b"] }]
+      },
+      "DeclaredIfEvaluates": {
+        "description": "Beside unevaluatedProperties an if evaluates, so a declaration with one admits more than a member's property without it: the member asks more than its keys, and the members do not exclude each other.",
+        "type": "object",
+        "properties": {
+          "a": { "type": "object", "unevaluatedProperties": false, "if": { "properties": { "x": true } } },
+          "b": { "type": "string" }
+        },
+        "oneOf": [
+          { "required": ["a"], "properties": { "a": { "type": "object", "unevaluatedProperties": false } } },
+          { "required": ["b"] }
+        ]
+      }
+    }
+  }
+}

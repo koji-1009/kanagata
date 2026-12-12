@@ -25,8 +25,8 @@ export type NotNullTrue = string | number | false | unknown[] | Record<string, u
 /** not of a keyword whose values left TypeScript does not say is ignored, with a warning. */
 export type NotPrefix = unknown[];
 
-/** An if in not, with no then or else, is a keyword not decides no value for: not is ignored, with a warning. */
-export type NotIf = "a" | "b";
+/** An if in not, with no then or else, asserts nothing: not leaves out what its enum lists, every value here. */
+export type NotIf = never;
 
 /** In not, not: { not: X } admits what X admits and the keywords beside it what they admit: only "bb" is long enough. */
 export type NotNotAndMore = "a";

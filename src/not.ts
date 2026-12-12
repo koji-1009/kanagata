@@ -40,11 +40,15 @@ import {
 	type ValueKind,
 	valueIdentity,
 } from "./ty.ts";
-import { assertions, onlyOf, REFS, saysNothing } from "./vocab.ts";
+import { assertions, lone, onlyOf, REFS, saysNothing } from "./vocab.ts";
 
-/** The keywords of a schema that say which values are valid (see `saysNothing`). */
+/** Whether a keyword of a schema says nothing of which values are valid there: `saysNothing`, or `lone`. */
+const idle = (s: JsonObject, k: string): boolean =>
+	saysNothing(k) || lone(s, k);
+
+/** The keywords of a schema that say which values are valid (see `idle`). */
 const saying = (s: JsonObject): string[] =>
-	s.entries.map(([k]) => k).filter((k) => !saysNothing(k));
+	s.entries.map(([k]) => k).filter((k) => !idle(s, k));
 
 /**
  * The values a schema admits, where its keywords say them exactly: every value for one
@@ -56,7 +60,7 @@ function admitted(cx: Ctx, s: Value, parents: Value[]): Ty | undefined {
 	if (!(s instanceof JsonObject)) return UNKNOWN;
 	const parts: Ty[] = [];
 	for (const [k, x] of s.entries) {
-		if (saysNothing(k)) continue;
+		if (idle(s, k)) continue;
 		let t: Ty | undefined;
 		if (k === "type")
 			// A type JSON Schema does not have says nothing.
@@ -169,7 +173,7 @@ export function refuted(
 		];
 		if (cx.readsSiblings(cond))
 			for (const [k, x] of cond.entries)
-				if (!saysNothing(k) && !REFS.has(k))
+				if (!idle(cond, k) && !REFS.has(k))
 					terms.push(leaves(cx, cond, k, x, parents, seen));
 		return terms.every((t) => t !== undefined) ? union(terms) : undefined;
 	});
@@ -362,7 +366,7 @@ export function accepts(cx: Ctx, s: JsonObject, x: Value): boolean | undefined {
 	if (x === null && nullable && cx.looseNullable) return true;
 	let decided = true;
 	for (const [k, y] of s.entries) {
-		if (saysNothing(k) || VALUE_KEYWORDS.has(k)) continue;
+		if (idle(s, k) || VALUE_KEYWORDS.has(k)) continue;
 		if (OBJECT_KEYWORDS.has(k) && kind !== "object") continue;
 		if (ARRAY_KEYWORDS.has(k) && kind !== "array") continue;
 		// An OpenAPI field, which 3.1 and 3.2 do not have: it asks nothing there.

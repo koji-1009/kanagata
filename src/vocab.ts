@@ -368,9 +368,21 @@ export function branches(s: Value | undefined): Value[] {
 	return out;
 }
 
-/** The keywords of a schema but its annotations. */
+/**
+ * Whether a keyword of a schema asserts nothing there: `if` without `then` or `else`, and
+ * `then` / `else` without `if` (JSON Schema 2020-12, 10.2.2).
+ */
+export function lone(s: JsonObject, k: string): boolean {
+	return k === "if"
+		? s.get("then") === undefined && s.get("else") === undefined
+		: (k === "then" || k === "else") && s.get("if") === undefined;
+}
+
+/** The keywords of a schema but its annotations and `lone` conditionals. */
 export function asserted(s: JsonObject): string[] {
-	return s.entries.map(([k]) => k).filter((k) => !isAnnotation(k));
+	return s.entries
+		.map(([k]) => k)
+		.filter((k) => !isAnnotation(k) && !lone(s, k));
 }
 
 /** Whether a schema has no keyword but references and annotations. */
