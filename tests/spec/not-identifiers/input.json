@@ -1,0 +1,23 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NotListedWithId": {
+        "description": "$id names a resource and asks nothing of the value.",
+        "type": "string",
+        "enum": ["a", "b"],
+        "not": { "$id": "https://example.com/not-a", "enum": ["a"] }
+      },
+      "NotKindWithAnchor": {
+        "type": ["string", "null"],
+        "not": { "$anchor": "nothing", "type": "null" }
+      },
+      "NotKindWithContent": {
+        "type": ["string", "integer"],
+        "enum": ["a", 1],
+        "not": { "contentMediaType": "text/plain", "type": "string" }
+      }
+    }
+  }
+}

@@ -13,6 +13,15 @@ export interface schemas {
   Tree: Tree;
   LeafValue: LeafValue;
   LeafRow: LeafRow;
+  Entries: Entries;
+  Entry: Entry;
+  Chain: Chain;
+  ChainLink: ChainLink;
+  ChainEnd: ChainEnd;
+  Nested: Nested;
+  Mixed: Mixed;
+  Short: Short;
+  Layered: Layered;
 }
 
 /** Items that are the type itself are written each: `repeated<[Expression], 4>` would reach the type while TypeScript resolves it (TS2456). */
@@ -38,6 +47,29 @@ export type LeafValue = "a" | "b";
 
 /** A component that does not reach back is repeated. */
 export type LeafRow = [...repeated<[LeafValue], 4>, ...LeafValue[]];
+
+/** A component whose tuple reaches back, by its items or its rest, is written each. */
+export type Entries = string | [Entry, Entry, Entry, Entry, ...Entry[]];
+
+export type Entry = [] | [Entries, ...unknown[]];
+
+/** So is one that reaches back through several components. */
+export type Chain = string | [ChainLink, ChainLink, ChainLink, ChainLink, ...ChainLink[]];
+
+export type ChainLink = ChainEnd[];
+
+export type ChainEnd = Chain[];
+
+/** A rest that is a tuple of the type itself is `lazy`. */
+export type Nested = string | [[Nested], [Nested], [Nested], [Nested], ...lazy<[Nested]>[]];
+
+/** So is one that is a union with an array of it. */
+export type Mixed = string | [string | Mixed[], string | Mixed[], string | Mixed[], string | Mixed[], ...lazy<string | Mixed[]>[]];
+
+export type Short = unknown;
+
+/** Or an intersection with one: the items are written each too. */
+export type Layered = string | [Layered[] & Short, Layered[] & Short, Layered[] & Short, Layered[] & Short, ...lazy<Layered[] & Short>[]];
 
 /** `N` times the items of `T`, by the digits `D` of `N`: `repeated<[string?], 3>` is `[string?, string?, string?]`. */
 export type repeated<T extends unknown[], N extends number, D extends string = `${N}`, R extends unknown[] = []> = D extends `${infer F extends number}${infer E}`

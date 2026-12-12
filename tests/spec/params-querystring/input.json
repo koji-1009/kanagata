@@ -59,7 +59,7 @@
             "name": "form",
             "in": "querystring",
             "content": {
-              "Application/X-WWW-Form-URLEncoded; charset=utf-8": { "schema": { "type": "object", "properties": { "a": { "type": "string" } } } }
+              "Application/X-WWW-Form-URLEncoded ; charset=utf-8": { "schema": { "type": "object", "properties": { "a": { "type": "string" } } } }
             }
           }
         ],

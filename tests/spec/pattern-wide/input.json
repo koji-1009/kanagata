@@ -13,7 +13,12 @@
       "Semver": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
       "Email": { "description": "A part past them in templates of more strings is any text too, with a note: [a-z]{2,} after two sets of 64 characters.", "type": "string", "pattern": "^[\\w.-]+@[\\w.-]+\\.[a-z]{2,}$" },
       "WideKeys": { "description": "A patternProperties pattern gives its type only to the keys it matches: one no template says exactly keys no index signature.", "type": "object", "patternProperties": { "^[a-z]+$": { "type": "string" } }, "additionalProperties": false },
-      "Lookahead": { "description": "What no template says at all is any string.", "type": "string", "pattern": "^(?=a)b" }
+      "Lookahead": { "description": "What no template says at all is any string.", "type": "string", "pattern": "^(?=a)b" },
+      "Dot": { "description": "A dot is any text, between the parts beside it.", "type": "string", "pattern": "^a.b$" },
+      "AfterDot": { "description": "A finite repetition after it is written out, with no any text after it.", "type": "string", "pattern": "^.[ab]{2}$" },
+      "AnyBounded": { "description": "Any character a finite number of times, none included, is any text.", "type": "string", "pattern": "^x[\\s\\S]{0,2}$" },
+      "Han": { "description": "A class of more characters than kanagata writes is any text, with a note, under + too.", "type": "string", "pattern": "^[\\u4e00-\\u9fa5]+$" },
+      "Unreadable": { "description": "A pattern JavaScript cannot read is any string.", "type": "string", "pattern": "^(a" }
     }
   }
 }

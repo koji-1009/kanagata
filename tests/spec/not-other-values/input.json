@@ -1,0 +1,54 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NotTrue": {
+        "description": "not const true leaves the other kinds, false and null among them.",
+        "not": { "const": true }
+      },
+      "NotNullTrue": {
+        "description": "not enum of null and true leaves the other kinds and false.",
+        "not": { "enum": [null, true] }
+      },
+      "NotPrefix": {
+        "description": "not of a keyword whose values left TypeScript does not say is ignored, with a warning.",
+        "type": "array",
+        "not": { "prefixItems": [{ "type": "string" }] }
+      },
+      "NotIf": {
+        "description": "An if in not, with no then or else, is a keyword not decides no value for: not is ignored, with a warning.",
+        "enum": ["a", "b"],
+        "not": { "enum": ["a", "b"], "if": { "not": { "const": "a" } } }
+      },
+      "NotNotAndMore": {
+        "description": "In not, not: { not: X } admits what X admits and the keywords beside it what they admit: only \"bb\" is long enough.",
+        "enum": ["a", "bb"],
+        "not": { "enum": ["a", "bb"], "not": { "not": { "type": "string" } }, "minLength": 2 }
+      },
+      "NotPropertyListed": {
+        "description": "not properties whose schema admits every value the property can have leaves the objects without it, which required leaves.",
+        "type": "object",
+        "properties": { "kind": { "enum": ["a"] } },
+        "not": { "properties": { "kind": { "const": "a" } }, "required": ["kind"] }
+      },
+      "NotPropertyAny": {
+        "description": "As does one whose schema has no keyword.",
+        "type": "object",
+        "not": { "properties": { "kind": { "description": "Any value." } }, "required": ["kind"] }
+      },
+      "NotPropertyMet": {
+        "description": "The values a property can have are those every schema beside not lists: \"a\" and \"b\", of which \"a\" is admitted.",
+        "type": "object",
+        "properties": { "kind": { "enum": ["a", "b", "c"] } },
+        "allOf": [{ "properties": { "kind": { "enum": ["a", "b"] } } }],
+        "not": { "properties": { "kind": { "const": "a" } }, "required": ["kind"] }
+      },
+      "NotNotBeside": {
+        "description": "not: { not: { not: X, type } } is not read as not: X, which would forget type: ignored, with a warning.",
+        "enum": ["a", 1],
+        "not": { "not": { "not": { "const": "a" }, "type": "string" } }
+      }
+    }
+  }
+}

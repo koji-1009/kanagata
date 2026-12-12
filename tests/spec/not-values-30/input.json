@@ -1,0 +1,28 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "t", "version": "1" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NotTyped": {
+        "description": "In not, null is not a string without nullable: only \"a\" is left out.",
+        "type": "string",
+        "nullable": true,
+        "enum": ["a", "b", null],
+        "not": { "type": "string", "enum": ["a", null] }
+      },
+      "NotNullable": {
+        "description": "With nullable, it is: both are.",
+        "type": "string",
+        "nullable": true,
+        "enum": ["a", "b", null],
+        "not": { "type": "string", "nullable": true, "enum": ["a", null] }
+      },
+      "NotOtherKind": {
+        "description": "nullable adds null, not the other kinds: 1 is not left out.",
+        "enum": ["a", 1],
+        "not": { "type": "string", "nullable": true, "enum": ["a", 1] }
+      }
+    }
+  }
+}

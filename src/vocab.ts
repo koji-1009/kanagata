@@ -232,6 +232,24 @@ const ANNOTATIONS = new Set(keywords((w) => w.is === "annotation"));
 export const isAnnotation = (k: string): boolean =>
 	ANNOTATIONS.has(k) || k.startsWith("x-");
 
+/**
+ * The keywords besides annotations that say nothing of which values are valid: names
+ * (`$id`, `$anchor`, `$defs`, …), what a string's content is, the views, `discriminator`.
+ */
+const NAMING = new Set(
+	keywords(
+		(w, k) =>
+			w.is === "identifier" ||
+			w.is === "content" ||
+			w.is === "view" ||
+			k === "discriminator",
+	),
+);
+
+/** Whether a keyword says nothing of which values are valid: `isAnnotation`, or one of `NAMING`. */
+export const saysNothing = (k: string): boolean =>
+	isAnnotation(k) || NAMING.has(k);
+
 /** The keywords whose values are data, not schemas: `default`, `const`, … */
 export const DATA: ReadonlySet<string> = new Set(
 	keywords((w) => "data" in w && w.data === true),

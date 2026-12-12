@@ -15,6 +15,7 @@
         "description": "Nor in members.",
         "oneOf": [{ "type": "string", "const": "a" }, { "type": "integer", "if": { "minimum": 1 }, "then": { "maximum": 9 }, "else": false }]
       },
+      "Values": { "description": "An object in enum is a value, not a schema: its const is kept.", "type": "object", "enum": [{ "const": 1 }] },
       "Nothing": { "description": "not: { const } is not: {}, which admits no value.", "not": { "const": "x" } },
       "OneOfKinds": {
         "description": "Nor in members' properties: without const both members admit every object, so oneOf admits none.",
@@ -47,6 +48,15 @@
         "properties": { "code": { "$ref": "#/components/schemas/Code" } }
       },
       "IdedCode": { "description": "Nor for a $ref a pointer into it reaches.", "$ref": "#/components/schemas/Ided/properties/code" },
+      "NotIded": {
+        "description": "Nor in not: without $id, not lists the value it leaves out.",
+        "type": "string",
+        "enum": ["a", "b"],
+        "not": { "$id": "https://example.com/a", "enum": ["a"] }
+      },
+      "NotAnchored": { "description": "Nor $anchor.", "type": "string", "enum": ["a", "b"], "not": { "$anchor": "a", "enum": ["a"] } },
+      "NotDynamic": { "description": "Nor $dynamicAnchor.", "type": "string", "enum": ["a", "b"], "not": { "$dynamicAnchor": "a", "enum": ["a"] } },
+      "NotContentSchema": { "description": "Nor contentSchema.", "type": "string", "enum": ["a", "b"], "not": { "contentSchema": {}, "enum": ["a"] } },
       "Thing": { "description": "Nor in another file.", "$ref": "thing.json" }
     }
   }

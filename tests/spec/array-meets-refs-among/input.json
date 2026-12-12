@@ -19,6 +19,16 @@
         "description": "Its arrays are those of its members, through a $ref too.",
         "allOf": [{ "$ref": "#/components/schemas/TagsOrEmpty" }, { "maxItems": 1 }]
       },
+      "OneOrNullAmong": {
+        "description": "And the other kinds of a member's $ref target: its null stays.",
+        "type": ["array", "null"],
+        "maxItems": 1,
+        "allOf": [{ "$ref": "#/components/schemas/TagsOrNullOrName" }]
+      },
+      "OneAliased": {
+        "description": "A $ref to a $ref to arrays has those arrays.",
+        "allOf": [{ "$ref": "#/components/schemas/AliasedTags" }, { "maxItems": 1 }]
+      },
       "OneMixed": {
         "description": "And its array values.",
         "allOf": [{ "$ref": "#/components/schemas/Mixed" }, { "maxItems": 1 }]
@@ -45,6 +55,8 @@
       "CountsOrNull": { "type": ["array", "null"], "items": { "type": "integer" } },
       "NotNullTags": { "type": ["array", "null"], "items": { "type": "string" }, "not": { "type": "null" } },
       "TagsOrEmpty": { "anyOf": [{ "$ref": "#/components/schemas/Tags" }, { "type": "string", "enum": [""] }] },
+      "AliasedTags": { "description": "Another name for Tags.", "$ref": "#/components/schemas/Tags" },
+      "TagsOrNullOrName": { "anyOf": [{ "$ref": "#/components/schemas/TagsOrNull" }, { "type": "string" }] },
       "Mixed": {
         "enum": [["a"], "none"],
         "if": { "properties": { "k": { "const": "a" } } },

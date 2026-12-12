@@ -15,6 +15,15 @@ export interface schemas {
   ThenMembers: ThenMembers;
   ThenPrefix: ThenPrefix;
   ThenContains: ThenContains;
+  ThenPrefixAlone: ThenPrefixAlone;
+  ThenContainsAlone: ThenContainsAlone;
+  IfNames: IfNames;
+  IfEvery: IfEvery;
+  IfPatterns: IfPatterns;
+  IfMembers: IfMembers;
+  IfPrefix: IfPrefix;
+  IfItems: IfItems;
+  IfSaid: IfSaid;
 }
 
 /** then holds where it evaluates a property; where it evaluates none, its required is not read. */
@@ -89,3 +98,56 @@ export type ThenPrefix = [] | [string, ...string[]];
 
 /** Or by contains. */
 export type ThenContains = [] | [string | number, ...(string | number)[]];
+
+/** So where if evaluates no item. */
+export type ThenPrefixAlone = [] | [string];
+
+/** By contains too. */
+export type ThenContainsAlone = [] | [number, ...number[]];
+
+/** A then that evaluates nothing is read where if evaluates a property the schema does not, among those it does. */
+export type IfNames = {
+  kind?: string;
+  mode?: never;
+} | {
+  kind: "a";
+  mode?: "a";
+};
+
+/** Or every property. */
+export type IfEvery = {
+  kind?: string;
+};
+
+/** Or by its patterns. */
+export type IfPatterns = {
+  kind?: string;
+};
+
+/** Or where its members do. */
+export type IfMembers = {
+  kind?: string;
+  mode?: never;
+} | {
+  kind: string;
+  mode?: "a";
+};
+
+/** Or items past those the schema evaluates. */
+export type IfPrefix = [];
+
+/** Or every item. */
+export type IfItems = [] | ["a", "a", ..."a"[]];
+
+/** Where a type says which values if does not admit, else holds there: then is read, with no warning. */
+export type IfSaid = ({
+  b?: never;
+} | {
+  a: {} | null;
+  b?: string;
+}) & ({
+  a: string;
+  b?: string;
+} | {
+  a?: never;
+});

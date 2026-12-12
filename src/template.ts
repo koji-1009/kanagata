@@ -433,8 +433,12 @@ function repeated(atom: Lang, min: number, max: number): Lang {
  * word boundaries) is still `NoType`.
  */
 function wideLang(re: Re): Lang {
-	if ("chars" in re)
-		return Array.isArray(re.text) ? [[{ set: re.text }]] : [[ANY]];
+	if ("chars" in re) {
+		if (Array.isArray(re.text)) return [[{ set: re.text }]];
+		// Characters past those kanagata writes are any text for their size.
+		if (re.many) cutForSize = true;
+		return [[ANY]];
+	}
 	const many = (f: () => Lang, past = (): Lang => [[ANY]]): Lang => {
 		try {
 			return f();
@@ -866,8 +870,7 @@ export function valueType(pattern: string): Ty | undefined {
 			t = union(seqs.map((s) => written(s).key));
 			if (cutForSize) cut.add(pattern);
 		} catch {
-			// NoType from the parser: what no template says.
-			t = undefined;
+			// NoType from the parser: what no template says, so `t` stays undefined.
 		}
 		wide.set(pattern, t);
 	}

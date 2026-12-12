@@ -1,0 +1,9 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Named": { "$schema": "https://json-schema.org/draft/2020-12/#schema", "type": "string" }
+    }
+  }
+}

@@ -7,7 +7,8 @@ components:
       description: >-
         A schema in another file that no component names is named after its file or the
         last token of the pointer into it; a taken name gets a number. The same file is
-        one type however often it is used.
+        one type however often it is used. Only a .json, .yaml or .yml extension is left
+        out of the name.
       properties:
         a: { $ref: defs/Order.yaml }
         b: { $ref: defs/Order.yaml }
@@ -17,6 +18,7 @@ components:
         f: { $ref: "defs/common.json#/Count" }
         g: { $ref: defs/Amount.JSON }
         h: { $ref: defs/money.yaml }
+        i: { $ref: defs/Tag.jsonc }
     Status:
       description: Not only a $ref, so it does not name order-status.yml.
       $ref: defs/order-status.yml

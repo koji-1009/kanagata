@@ -1,0 +1,2 @@
+#/components/schemas/Longer/not/maxItems: more than 9999 items; not typed
+#/components/schemas/LongerThanAny/not/maxItems: more than 9999 items; not typed

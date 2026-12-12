@@ -1,1 +1,3 @@
 #/components/schemas/ManySets/maxProperties: more than 20000 properties in the object types of its sets; not typed
+#/components/schemas/ManyLeastSets/minProperties: more than 20000 properties in the object types of its sets; not typed
+#/components/schemas/ManySetsPastHalf/maxProperties: more than 20000 properties in the object types of its sets; not typed

@@ -43,6 +43,19 @@
         "description": "Keywords next to a $ref apply too: it requires its target's keys and its own.",
         "oneOf": [{ "$ref": "#/components/schemas/ByC", "required": ["h"] }, { "required": ["a"] }]
       },
+      "TwoReferences": {
+        "description": "A $ref and a $dynamicRef together require the keys of both targets.",
+        "oneOf": [{ "required": ["a"] }, { "$ref": "#/components/schemas/ByC", "$dynamicRef": "#/components/schemas/ByB" }]
+      },
+      "ByB": { "required": ["b"] },
+      "EmptyNot": {
+        "description": "A member with another keyword asks more than keys, though that keyword's schema has none: not: {} admits nothing, so the first need not lack b.",
+        "oneOf": [{ "required": ["a"] }, { "required": ["b"], "not": {} }]
+      },
+      "ObjectConst": {
+        "description": "As does one with another keyword of value \"object\": const admits that string only, so the first need not lack b; the string passes both, so oneOf rejects it.",
+        "oneOf": [{ "required": ["a"] }, { "required": ["b"], "const": "object" }]
+      },
       "Alone": {
         "oneOf": [{ "required": [] }, { "required": ["a"] }]
       },

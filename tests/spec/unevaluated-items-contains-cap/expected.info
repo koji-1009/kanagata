@@ -1,1 +1,3 @@
 #/components/schemas/Many/unevaluatedItems: more than 1000 cases; not typed
+#/components/schemas/PastCap/unevaluatedItems: more than 1000 cases; not typed
+#/components/schemas/ElseCase/unevaluatedItems: more than 1000 cases; not typed

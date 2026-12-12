@@ -7,6 +7,9 @@ export interface operations {}
 export interface schemas {
   Card: Card;
   Payment: Payment;
+  ClosedWithMember: ClosedWithMember;
+  PaymentOwnKeys: PaymentOwnKeys;
+  PaymentNamedBoth: PaymentNamedBoth;
   ClosedCard: ClosedCard;
   CardOnly: CardOnly;
   PaymentByName: PaymentByName;
@@ -23,6 +26,28 @@ export type Payment = Card & {
   iban?: never;
 } | {
   iban: string;
+};
+
+export type ClosedWithMember = {
+  cvc?: never;
+  number?: string;
+};
+
+/** The keys a closed member names but does not declare, which its type leaves out already, are not added again: only the other member's are. */
+export type PaymentOwnKeys = ClosedWithMember & {
+  iban?: never;
+} | {
+  iban: string;
+};
+
+/** A key both members name that the closed one leaves out is in its type once. */
+export type PaymentNamedBoth = {
+  cvc?: never;
+  number?: string;
+  iban?: never;
+} | {
+  iban?: string;
+  cvc?: string;
 };
 
 export type ClosedCard = {

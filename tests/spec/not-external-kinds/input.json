@@ -1,0 +1,18 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Total": {
+        "description": "The schema in another file says integers: it admits no string, so not leaves out nothing.",
+        "allOf": [{ "$ref": "count.json" }],
+        "not": { "enum": ["a"] }
+      },
+      "Code": {
+        "description": "This one says strings: it may admit the value not lists, which TypeScript cannot leave out of string.",
+        "allOf": [{ "$ref": "text.json" }],
+        "not": { "enum": ["a"] }
+      }
+    }
+  }
+}

@@ -9,12 +9,17 @@ export interface schemas {
   Holder: Holder;
   Kind: Kind;
   Either: Either;
+  Values: Values;
   Nothing: Nothing;
   OneOfKinds: OneOfKinds;
   List: List;
   Map: Map;
   Ided: Ided;
   IdedCode: IdedCode;
+  NotIded: NotIded;
+  NotAnchored: NotAnchored;
+  NotDynamic: NotDynamic;
+  NotContentSchema: NotContentSchema;
   Thing: Thing;
 }
 
@@ -32,6 +37,11 @@ export type Kind = string;
 
 /** Nor in members. */
 export type Either = string | number;
+
+/** An object in enum is a value, not a schema: its const is kept. */
+export type Values = {
+  const: 1;
+};
 
 /** not: { const } is not: {}, which admits no value. */
 export type Nothing = never;
@@ -54,6 +64,18 @@ export type Ided = {
 
 /** Nor for a $ref a pointer into it reaches. */
 export type IdedCode = Code;
+
+/** Nor in not: without $id, not lists the value it leaves out. */
+export type NotIded = "b";
+
+/** Nor $anchor. */
+export type NotAnchored = "b";
+
+/** Nor $dynamicAnchor. */
+export type NotDynamic = "b";
+
+/** Nor contentSchema. */
+export type NotContentSchema = "b";
 
 /** Nor in another file. */
 export type Thing = {

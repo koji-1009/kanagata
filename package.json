@@ -15,7 +15,7 @@
 		"url": "git+https://github.com/koji-1009/kanagata.git"
 	},
 	"type": "module",
-	"packageManager": "pnpm@12.21.0",
+	"packageManager": "pnpm@12.29.0",
 	"engines": {
 		"node": ">=24"
 	},
@@ -52,10 +52,10 @@
 		"test:real": "sh scripts/real-specs.sh"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.6",
-		"@types/node": "^24.19.2",
-		"@vitest/coverage-v8": "^5.1.1",
+		"@biomejs/biome": "2.6.10",
+		"@types/node": "^24.19.4",
+		"@vitest/coverage-v8": "^5.1.2",
 		"typescript": "^7.0.2",
-		"vitest": "^5.1.1"
+		"vitest": "^5.1.2"
 	}
 }

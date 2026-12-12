@@ -1,0 +1,13 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Holder": {
+        "description": "A warning at an if whose then is read, of another file, is still that warning.",
+        "type": "object",
+        "properties": { "shape": { "$ref": "shape.yaml" } }
+      }
+    }
+  }
+}

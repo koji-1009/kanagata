@@ -1,1 +1,5 @@
+#/components/schemas/Located/contains/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/TwoStrings/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/OneString/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/OneString/maxContains: maxContains cannot be expressed in TypeScript; ignored
 #/components/schemas/Open/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed

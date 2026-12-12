@@ -15,6 +15,10 @@ export interface schemas {
   ContainsOrPrefixed: ContainsOrPrefixed;
   RequiredOrEmpty: RequiredOrEmpty;
   ItemsOrNumber: ItemsOrNumber;
+  ItemsOrBelow: ItemsOrBelow;
+  ItemsOrAbove: ItemsOrAbove;
+  ItemsOrUnder: ItemsOrUnder;
+  PrefixedItems: PrefixedItems;
   RequiredOrMemberItems: RequiredOrMemberItems;
   ItemsOrMemberDependent: ItemsOrMemberDependent;
   AnyOfKind: AnyOfKind;
@@ -81,6 +85,22 @@ export type RequiredOrEmpty = {
 
 /** Bounds constrain the numbers, of which they admit more than TypeScript can list. */
 export type ItemsOrNumber = [unknown, ...unknown[]] | number;
+
+/** So does maximum alone. */
+export type ItemsOrBelow = [unknown, ...unknown[]] | number;
+
+/** So does exclusiveMinimum alone. */
+export type ItemsOrAbove = [unknown, ...unknown[]] | number;
+
+/** So does exclusiveMaximum alone. */
+export type ItemsOrUnder = [unknown, ...unknown[]] | number;
+
+/** prefixItems apply to the items, not the value: their keywords say nothing of its kinds. */
+export type PrefixedItems = [] | [{
+  a: {} | null;
+}] | [{
+  a: {} | null;
+}, [unknown, ...unknown[]], ...unknown[]];
 
 /** allOf members without type ask the same value, so their keywords count with the schema's own. */
 export type RequiredOrMemberItems = [unknown, ...unknown[]] | {

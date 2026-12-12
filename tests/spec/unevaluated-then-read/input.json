@@ -84,6 +84,74 @@
         "if": { "contains": { "type": "string" } },
         "then": { "contains": { "type": "number" } },
         "unevaluatedItems": false
+      },
+      "ThenPrefixAlone": {
+        "description": "So where if evaluates no item.",
+        "type": "array",
+        "if": { "uniqueItems": true },
+        "then": { "prefixItems": [{ "type": "string" }] },
+        "unevaluatedItems": false
+      },
+      "ThenContainsAlone": {
+        "description": "By contains too.",
+        "type": "array",
+        "if": { "uniqueItems": true },
+        "then": { "contains": { "type": "number" } },
+        "unevaluatedItems": false
+      },
+      "IfNames": {
+        "description": "A then that evaluates nothing is read where if evaluates a property the schema does not, among those it does.",
+        "type": "object",
+        "properties": { "kind": { "type": "string" } },
+        "if": { "properties": { "kind": { "const": "a" }, "mode": { "const": "a" } } },
+        "then": { "required": ["kind"] },
+        "unevaluatedProperties": false
+      },
+      "IfEvery": {
+        "description": "Or every property.",
+        "type": "object",
+        "properties": { "kind": { "type": "string" } },
+        "if": { "additionalProperties": { "type": "string" } },
+        "then": { "required": ["kind"] },
+        "unevaluatedProperties": false
+      },
+      "IfPatterns": {
+        "description": "Or by its patterns.",
+        "type": "object",
+        "properties": { "kind": { "type": "string" } },
+        "if": { "patternProperties": { "^x-": { "const": "a" } } },
+        "then": { "required": ["kind"] },
+        "unevaluatedProperties": false
+      },
+      "IfMembers": {
+        "description": "Or where its members do.",
+        "type": "object",
+        "properties": { "kind": { "type": "string" } },
+        "if": { "anyOf": [{ "properties": { "mode": { "const": "a" } } }] },
+        "then": { "required": ["kind"] },
+        "unevaluatedProperties": false
+      },
+      "IfPrefix": {
+        "description": "Or items past those the schema evaluates.",
+        "type": "array",
+        "if": { "prefixItems": [{ "const": "a" }] },
+        "then": { "minItems": 2 },
+        "unevaluatedItems": false
+      },
+      "IfItems": {
+        "description": "Or every item.",
+        "type": "array",
+        "if": { "items": { "const": "a" } },
+        "then": { "minItems": 2 },
+        "unevaluatedItems": false
+      },
+      "IfSaid": {
+        "description": "Where a type says which values if does not admit, else holds there: then is read, with no warning.",
+        "type": "object",
+        "properties": { "a": { "type": "string" } },
+        "if": { "required": ["a"] },
+        "then": { "properties": { "b": { "type": "string" } } },
+        "unevaluatedProperties": false
       }
     }
   }

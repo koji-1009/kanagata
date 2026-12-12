@@ -18,6 +18,10 @@ export interface schemas {
   NotShortHuge: NotShortHuge;
   NotMemberHuge: NotMemberHuge;
   IfRefHuge: IfRefHuge;
+  NotRefHuge: NotRefHuge;
+  NotLongHuge: NotLongHuge;
+  NotAnyHuge: NotAnyHuge;
+  IfIgnoredHuge: IfIgnoredHuge;
   ContainsMany: ContainsMany;
   ContainsMost: ContainsMost;
   SoleMany: SoleMany;
@@ -27,6 +31,11 @@ export interface schemas {
   KeysAtLimit: KeysAtLimit;
   PatternKeys: PatternKeys;
   NameKeys: NameKeys;
+  PatternKeysNamed: PatternKeysNamed;
+  NameKeysAtLimit: NameKeysAtLimit;
+  NameKeysNamed: NameKeysNamed;
+  SoleAtLimit: SoleAtLimit;
+  SolePrefixMany: SolePrefixMany;
   ManyNames: ManyNames;
   SharedNames: SharedNames;
   Base: Base;
@@ -34,6 +43,7 @@ export interface schemas {
   Leading: Leading;
   Trailing: Trailing;
   BothEnds: BothEnds;
+  BothEndsAgain: BothEndsAgain;
   Card: Card;
   Bank: Bank;
   Wallet: Wallet;
@@ -82,6 +92,18 @@ export type NotMemberHuge = string[];
 /** Or in the schema a reference in if reaches. */
 export type IfRefHuge = string[] | number[];
 
+/** And in the schema a reference in not reaches, which is not converted. */
+export type NotRefHuge = string[];
+
+/** So are the shorter arrays a minItems in not leaves. */
+export type NotLongHuge = string[];
+
+/** And those an anyOf member in not leaves. */
+export type NotAnyHuge = string[];
+
+/** An if TypeScript cannot say is ignored, its counts with it: no note. */
+export type IfIgnoredHuge = string | unknown[];
+
 /** Nor is a minContains past 9999 where every item matches. */
 export type ContainsMany = unknown[];
 
@@ -121,6 +143,30 @@ export type NameKeys = {
   "a00-x"?: number;
   [key: string]: string | number | undefined;
 };
+
+/** A pattern that names its keys still names them as properties. */
+export type PatternKeysNamed = {
+  id?: boolean;
+  key?: boolean;
+  [key: string]: string | number | boolean | undefined;
+};
+
+/** propertyNames keys it by the strings of the sets of 300 templates at most too. */
+export type NameKeysAtLimit = {
+  [key: `${"a" | "b" | "c"}${"0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"}${"0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"}-${string}`]: string;
+};
+
+/** Past them, a property propertyNames names is among the keys too. */
+export type NameKeysNamed = {
+  id?: boolean;
+  [key: string]: string | boolean | undefined;
+};
+
+/** A maxContains of 9999 where unevaluatedItems leaves only the items contains matches is typed. */
+export type SoleAtLimit = [string, ...string[]] & { length: [unknown, ...repeated<[unknown?], 9998>]["length"] };
+
+/** Where minContains is not, the items past the prefix item still match contains. */
+export type SolePrefixMany = [] | [number, ...string[]];
 
 /** A pattern of more than 10000 strings is any text in their place, with a note and no warning. */
 export type ManyNames = {
@@ -200,6 +246,9 @@ export type Trailing = `${string}${"0" | "1" | "2" | "3" | "4" | "5" | "6" | "7"
 
 /** A reference has the combinations of its component's type: 1000 strings each, so the first is left out, with a note. */
 export type BothEnds = Trailing;
+
+/** So does every other reference to them. */
+export type BothEndsAgain = Trailing;
 
 export type Card = {
   kind: "card";

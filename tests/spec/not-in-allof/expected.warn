@@ -1,0 +1,3 @@
+#/components/schemas/Wide/allOf/0/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/Partly/allOf/0/not/enum/0: not: leaving out this value cannot be expressed in TypeScript; ignored
+#/components/schemas/InAnyOf/anyOf/0/not: not cannot be expressed in TypeScript; ignored

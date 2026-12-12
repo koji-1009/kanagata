@@ -10,6 +10,14 @@
       "SameInEnums": {
         "description": "So are 100 and 1e2.",
         "oneOf": [{ "enum": [100, 2] }, { "enum": [1e2, 3] }]
+      },
+      "Undecided": {
+        "description": "true two members list, one whose keywords do not say it admits it (an if), is not left out: boolean stays.",
+        "oneOf": [{ "type": "boolean", "if": { "minLength": 1 } }, { "const": true }]
+      },
+      "SameObject": {
+        "description": "Only literals and null are left out: an object two members list stays, as null does not.",
+        "oneOf": [{ "enum": [{ "a": 1 }, null, "x"] }, { "enum": [{ "a": 1 }, null, "y"] }]
       }
     }
   }

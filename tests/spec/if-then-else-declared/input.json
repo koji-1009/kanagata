@@ -39,11 +39,19 @@
         "if": { "properties": { "version": { "type": "integer" } } },
         "then": { "required": ["notes"] }
       },
-      "Undecided": {
-        "description": "A keyword values are not read for decides nothing, though enum rejects some values first.",
+      "NotInProperty": {
+        "description": "not: X rejects the values X admits: if admits kind a only (or no kind).",
         "type": "object",
         "properties": { "kind": { "enum": ["a", "b", "c"] }, "x": { "type": "string" } },
         "if": { "properties": { "kind": { "enum": ["a", "b"], "not": { "const": "b" } } } },
+        "then": { "required": ["x"] }
+      },
+      "B": { "const": "b" },
+      "Undecided": {
+        "description": "A $ref in not is not read for the values listed: it decides nothing, though enum rejects some values first.",
+        "type": "object",
+        "properties": { "kind": { "enum": ["a", "b", "c"] }, "x": { "type": "string" } },
+        "if": { "properties": { "kind": { "enum": ["a", "b"], "not": { "$ref": "#/components/schemas/B" } } } },
         "then": { "required": ["x"] }
       },
       "Narrowed": {
@@ -51,6 +59,16 @@
         "type": "object",
         "properties": { "kind": { "enum": ["a", "b", "c"] }, "x": { "type": "string" }, "y": { "type": "string" } },
         "allOf": [{ "properties": { "kind": { "enum": ["a", "b"] } } }],
+        "if": { "properties": { "kind": { "const": "a" } } },
+        "then": { "required": ["x"] },
+        "else": { "required": ["y"] }
+      },
+      "AB": { "properties": { "kind": { "enum": ["a", "b"] } } },
+      "NarrowedByRef": {
+        "description": "Through a $ref too: else is for \"b\" alone, not \"c\", which the target does not list.",
+        "type": "object",
+        "properties": { "kind": { "enum": ["a", "b", "c"] } },
+        "allOf": [{ "$ref": "#/components/schemas/AB" }],
         "if": { "properties": { "kind": { "const": "a" } } },
         "then": { "required": ["x"] },
         "else": { "required": ["y"] }

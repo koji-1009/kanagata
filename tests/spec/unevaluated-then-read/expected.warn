@@ -11,3 +11,11 @@
 #/components/schemas/ThenContains/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
 #/components/schemas/ThenContains/if/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
 #/components/schemas/ThenContains/then/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ThenPrefixAlone/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
+#/components/schemas/ThenContainsAlone/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
+#/components/schemas/IfNames/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
+#/components/schemas/IfEvery/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
+#/components/schemas/IfPatterns/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
+#/components/schemas/IfMembers/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
+#/components/schemas/IfPrefix/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate
+#/components/schemas/IfItems/if: if / then cannot be expressed in TypeScript; then is read only for the properties and items if and then evaluate

@@ -485,6 +485,28 @@ function refKinded(
 	const seen = done[met ? 1 : 0];
 	const known = seen.get(t);
 	if (known !== undefined) return known;
+	going.add(t);
+	try {
+		return refKindedParts(t, components, done, met, seen);
+	} finally {
+		going.delete(t);
+	}
+}
+
+/**
+ * The types being gone through: a reference whose component's type is one of them is not
+ * written out there, which would go through that type again inside itself (`T` being
+ * `string | (T & U)[]`).
+ */
+const going = new Set<Ty>();
+
+function refKindedParts(
+	t: Ty,
+	components: Components,
+	done: readonly [Map<Ty, Ty>, Map<Ty, Ty>],
+	met: boolean,
+	seen: Map<Ty, Ty>,
+): Ty {
 	let changed = false;
 	const go = (u: Ty, inside = false) => {
 		const out = refKinded(u, components, done, inside);
@@ -580,8 +602,10 @@ function writtenOut(items: Ty[], components: Components): Ty[] | undefined {
 				!ks.some((k) => others.some((o) => apart(k, o)))
 			)
 				return m;
+			const type = components.type(m as RefTy);
+			if (going.has(type)) return m;
 			own = true;
-			return components.type(m as RefTy);
+			return type;
 		});
 		if (!own) return t;
 		written = true;
@@ -841,10 +865,10 @@ export function inter(items: Ty[]): Ty {
 	// A union with arrays meets the other arrays member by member, so that their items
 	// read as both say: `(string | unknown[]) & (string | string[])` is `string | string[]`;
 	// past MAX_COMBINATIONS combinations of their members they stay as they are (below).
+	// One array at most is not in a union (above), so two of them are a union and another.
 	const arrayish = out.filter(hasArray);
 	if (
 		arrayish.length > 1 &&
-		arrayish.some((t) => t.kind === "union") &&
 		arrayish.reduce((n, t) => n * memberCount(t), 1) <= MAX_COMBINATIONS
 	) {
 		const combos = arrayish.reduce<Ty[][]>(

@@ -79,6 +79,26 @@ export interface paths {
       };
     };
   };
+  "/mixed": {
+    /** The parts of a multipart body's members are parts too, after its own properties. An array is no bytes as it is, nor is a schema without type string. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            name?: string;
+            file?: Blob;
+          } | {
+            name: string;
+          };
+          "application/*": Files;
+          "*/*": Untyped;
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
 }
 
 export interface operations {}
@@ -93,6 +113,7 @@ export interface schemas {
   Patterned: Patterned;
   Extra: Extra;
   Form: Form;
+  Untyped: Untyped;
 }
 
 /** Bytes are a string in JSON. */
@@ -131,3 +152,6 @@ export type Form = {
   file?: Upload;
   name?: string;
 };
+
+/** format applies to strings: without type string, this is no bytes. */
+export type Untyped = unknown;

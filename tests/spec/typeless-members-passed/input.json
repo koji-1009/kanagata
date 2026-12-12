@@ -1,0 +1,81 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NotDeclared": {
+        "description": "The objects pass an array member as its not says, reading the values the schema declares for the property: flag is a boolean, so not true is false. not rejects the arrays, which properties admits.",
+        "type": ["array", "object"],
+        "properties": { "flag": { "type": "boolean" } },
+        "allOf": [{ "minItems": 1, "not": { "properties": { "flag": { "const": true } } } }]
+      },
+      "Flagged": { "properties": { "flag": { "type": "boolean" } } },
+      "RefNotMember": {
+        "description": "So where the schema declares them by its $ref, whose type does not narrow the objects that pass.",
+        "type": ["array", "object"],
+        "$ref": "#/components/schemas/Flagged",
+        "allOf": [{ "minItems": 1, "not": { "properties": { "flag": { "const": true } } } }]
+      },
+      "RefNotNested": {
+        "description": "And in a member of the member.",
+        "type": ["array", "object"],
+        "$ref": "#/components/schemas/Flagged",
+        "allOf": [{ "minItems": 1, "allOf": [{ "not": { "properties": { "flag": { "const": true } } } }] }]
+      },
+      "RefIfDeclared": {
+        "description": "And for its if, which admits the values properties does: then rejects those, and so every array.",
+        "type": ["array", "object"],
+        "$ref": "#/components/schemas/Flagged",
+        "allOf": [{ "minItems": 1, "if": { "not": { "not": { "properties": { "flag": { "const": true } } } } }, "then": false }]
+      },
+      "ElseOnly": {
+        "description": "An else alone holds where if does not admit the value: false rejects the objects with a, and the arrays, which required admits and its not does not.",
+        "type": ["array", "object"],
+        "allOf": [{ "minItems": 1, "if": { "not": { "required": ["a"] } }, "else": false }]
+      },
+      "IfAlone": {
+        "description": "An if without then or else asks nothing.",
+        "type": ["array", "object"],
+        "allOf": [{ "minItems": 1, "if": { "not": { "required": ["a"] } } }]
+      },
+      "ThenFalse": {
+        "description": "Without else, the values if does not admit pass: objects with a, and the arrays.",
+        "type": ["array", "object"],
+        "allOf": [{ "minItems": 1, "if": { "not": { "required": ["a"] } }, "then": false }]
+      },
+      "ThenUnsaid": {
+        "description": "Where no type says which values if does not admit, a then without else is ignored, with a warning.",
+        "type": ["array", "object"],
+        "allOf": [{ "minItems": 1, "if": { "not": { "minProperties": 2 } }, "then": { "not": { "required": ["b"] } } }]
+      },
+      "ElseFalseUnsaid": {
+        "description": "With else, else holds for every value, with a warning: false leaves those then admits where if does.",
+        "type": ["array", "string"],
+        "allOf": [{ "minItems": 1, "if": { "maxLength": 3 }, "then": { "pattern": "^a" }, "else": false }]
+      },
+      "NotTwoListed": {
+        "description": "not: { enum } leaves out every string it lists.",
+        "type": ["object", "string"],
+        "allOf": [{ "required": ["k"], "pattern": "^(a|b|c)$", "not": { "enum": ["a", "b"] } }]
+      },
+      "SizedNotFlag": { "minItems": 1, "not": { "properties": { "flag": { "const": true } } } },
+      "TargetDeclared": {
+        "description": "The objects pass a $ref target that is an array as its not says, reading the values the schema declares.",
+        "type": ["array", "object"],
+        "properties": { "flag": { "type": "boolean" } },
+        "$ref": "#/components/schemas/SizedNotFlag"
+      },
+      "RefBesideArrayKeywords": {
+        "description": "A $ref member with array keywords beside it, whose target has object keywords only: the arrays pass it as minItems says, and null passes both.",
+        "type": ["array", "object", "null"],
+        "allOf": [{ "$ref": "#/components/schemas/Flagged", "minItems": 1 }]
+      },
+      "Cat": { "type": "object", "properties": { "kind": { "type": "string" } } },
+      "RefTypedBesideArrayKeywords": {
+        "description": "One whose target has type: the arrays and null pass neither, since the target says what the member admits.",
+        "type": ["array", "object", "null"],
+        "allOf": [{ "$ref": "#/components/schemas/Cat", "minItems": 1 }]
+      }
+    }
+  }
+}

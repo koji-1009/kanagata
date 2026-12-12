@@ -7,6 +7,10 @@ export interface operations {}
 export interface schemas {
   Plain: Plain;
   Many: Many;
+  AtCap: AtCap;
+  PastCap: PastCap;
+  Uncounted: Uncounted;
+  ElseCase: ElseCase;
 }
 
 /** The member with contains matches or not, beside each of 498 others: 998 cases, which are read. */
@@ -14,3 +18,15 @@ export type Plain = [] | [string, ...string[]];
 
 /** Any set of the 17 members can match together: 131,072 cases, more than the 1000 read, so unevaluatedItems is not typed, with a note. */
 export type Many = [unknown, ...unknown[]];
+
+/** Beside each of 499 others: 1000 cases, which are read. */
+export type AtCap = [] | [string, ...string[]];
+
+/** Beside each of 500 others: 1002 cases, which are not read. */
+export type PastCap = unknown[];
+
+/** Without contains, the cases do not double: 1001 of 1000 others, which are read. */
+export type Uncounted = [];
+
+/** Where if fails, which a type says, is a case too: the 512 sets of the 9 branches with contains (then's among them), each with the missing else or without it, make 1024 cases, which are not read. */
+export type ElseCase = [unknown, unknown, ...unknown[]] | [unknown];

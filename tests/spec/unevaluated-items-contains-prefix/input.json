@@ -89,6 +89,16 @@
         "anyOf": [{ "contains": { "type": "object" } }, { "maxItems": 1 }],
         "unevaluatedItems": false
       },
+      "NoneUnsaidBesideItems": {
+        "description": "Where a member evaluates every item and no type says the values contains does not admit, the items past the prefix item can match it: which, the type cannot say.",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }],
+        "contains": { "type": "object", "minProperties": 1 },
+        "minContains": 0,
+        "maxContains": 0,
+        "anyOf": [{ "items": {} }, { "maxItems": 1 }],
+        "unevaluatedItems": false
+      },
       "NoneMatchedPrefix": {
         "description": "The second prefix item matches contains, which no type leaves out.",
         "type": "array",

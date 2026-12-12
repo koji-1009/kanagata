@@ -7,6 +7,11 @@
       "Prefixed": { "description": "A place no item contains admits can be is in none.", "type": "array", "prefixItems": [{ "type": "number" }, { "type": ["string", "number"] }], "items": false, "contains": { "type": "string" } },
       "Longer": { "description": "From minItems.", "type": "array", "items": { "type": ["string", "number"] }, "minItems": 2, "maxItems": 3, "contains": { "type": "string" } },
       "TooMany": { "description": "Past 20000 items in those tuples (42,925 for 50 places), only how many is typed, with a note.", "type": "array", "items": { "type": ["string", "number"] }, "maxItems": 50, "contains": { "type": "string" } },
+      "JustPast": { "description": "So past 20000 by one place (20,540 for 39 places).", "type": "array", "items": { "type": ["string", "number"] }, "maxItems": 39, "contains": { "type": "string" } },
+      "Located": { "description": "What contains says is read where it is.", "type": "array", "items": { "type": ["string", "number"] }, "maxItems": 2, "contains": { "type": "string", "not": { "pattern": "^a" } } },
+      "TwoStrings": { "description": "Nor from a minContains past 1: only how many is typed.", "type": "array", "items": { "type": ["string", "number"] }, "maxItems": 3, "contains": { "type": "string" }, "minContains": 2 },
+      "OneString": { "description": "Nor up to a maxContains.", "type": "array", "items": { "type": ["string", "number"] }, "maxItems": 2, "contains": { "type": "string" }, "maxContains": 1 },
+      "SaidPair": { "description": "unevaluatedItems: false beside it says which items match: every one.", "type": "array", "maxItems": 2, "contains": { "type": "string" }, "unevaluatedItems": false },
       "Open": { "description": "Nor in an open array, which no tuple says.", "type": "array", "items": { "type": ["string", "number"] }, "contains": { "type": "string" } }
     }
   }

@@ -15,3 +15,13 @@
 #/components/schemas/Many/anyOf/14/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
 #/components/schemas/Many/anyOf/15/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
 #/components/schemas/Many/anyOf/16/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/PastCap/anyOf/0/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/0/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/1/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/2/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/3/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/4/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/5/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/6/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/anyOf/7/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/components/schemas/ElseCase/then/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed

@@ -9,6 +9,8 @@ export interface schemas {
   OneArray: OneArray;
   OneNotNull: OneNotNull;
   OneOrEmpty: OneOrEmpty;
+  OneOrNullAmong: OneOrNullAmong;
+  OneAliased: OneAliased;
   OneMixed: OneMixed;
   OneCounted: OneCounted;
   TagsBesideNullable: TagsBesideNullable;
@@ -20,6 +22,8 @@ export interface schemas {
   CountsOrNull: CountsOrNull;
   NotNullTags: NotNullTags;
   TagsOrEmpty: TagsOrEmpty;
+  AliasedTags: AliasedTags;
+  TagsOrNullOrName: TagsOrNullOrName;
   Mixed: Mixed;
   Counted: Counted;
 }
@@ -35,6 +39,12 @@ export type OneNotNull = NotNullTags & ([] | [string]);
 
 /** Its arrays are those of its members, through a $ref too. */
 export type OneOrEmpty = TagsOrEmpty & ([] | [string] | "");
+
+/** And the other kinds of a member's $ref target: its null stays. */
+export type OneOrNullAmong = TagsOrNullOrName & ([] | [string] | null);
+
+/** A $ref to a $ref to arrays has those arrays. */
+export type OneAliased = AliasedTags & ([] | [string]);
 
 /** And its array values. */
 export type OneMixed = Mixed & (["a"] | "none");
@@ -62,6 +72,11 @@ export type CountsOrNull = number[] | null;
 export type NotNullTags = string[];
 
 export type TagsOrEmpty = Tags | "";
+
+/** Another name for Tags. */
+export type AliasedTags = Tags;
+
+export type TagsOrNullOrName = TagsOrNull | string;
 
 export type Mixed = ["a"] | "none";
 

@@ -23,7 +23,10 @@
           { "url": "../../v3" },
           { "url": "https://x.example.com/`${a}`" },
           { "url": "https://ports.example.com:{port}", "variables": { "port": { "enum": ["443", 8443], "default": "443" } } },
-          { "url": "{scheme}://api.example.com/v1", "variables": { "scheme": { "enum": ["http", "https"], "default": "https" } } }
+          { "url": "{scheme}://api.example.com/v1", "variables": { "scheme": { "enum": ["http", "https"], "default": "https" } } },
+          { "url": "https://{host}{basePath}", "variables": { "host": { "default": "api.example.com" }, "basePath": { "default": "/v1" } } },
+          { "url": "/files/v1:batch" },
+          { "url": "/data/./v2" }
         ],
         "responses": { "204": { "description": "ok" } }
       }

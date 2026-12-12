@@ -12,6 +12,10 @@ export interface schemas {
   Pair: Pair;
   Mixed: Mixed;
   RefRequired: RefRequired;
+  TwoReferences: TwoReferences;
+  ByB: ByB;
+  EmptyNot: EmptyNot;
+  ObjectConst: ObjectConst;
   Alone: Alone;
   AnnotatedKeys: AnnotatedKeys;
   Annotated: Annotated;
@@ -89,7 +93,7 @@ export type Mixed = {
   g: {} | null;
 } | {
   e: {} | null;
-} | null;
+};
 
 /** Keywords next to a $ref apply too: it requires its target's keys and its own. */
 export type RefRequired = ByC & {
@@ -103,6 +107,33 @@ export type RefRequired = ByC & {
   a: {} | null;
   c?: unknown;
   h?: never;
+};
+
+/** A $ref and a $dynamicRef together require the keys of both targets. */
+export type TwoReferences = {
+  a: {} | null;
+  c?: never;
+  b?: unknown;
+} | {
+  a: {} | null;
+  c?: unknown;
+  b?: never;
+} | ByC & ByB & {
+  a?: never;
+};
+
+export type ByB = {
+  b: {} | null;
+};
+
+/** A member with another keyword asks more than keys, though that keyword's schema has none: not: {} admits nothing, so the first need not lack b. */
+export type EmptyNot = {
+  a: {} | null;
+};
+
+/** As does one with another keyword of value "object": const admits that string only, so the first need not lack b; the string passes both, so oneOf rejects it. */
+export type ObjectConst = {
+  a: {} | null;
 };
 
 export type Alone = {

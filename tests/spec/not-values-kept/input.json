@@ -1,0 +1,96 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/files": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "description": "Bytes do not admit a string.",
+                    "anyOf": [{ "type": "string", "contentEncoding": "binary" }, { "const": "none" }],
+                    "not": { "const": "none" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "204": { "description": "stored" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Str": { "type": "string" },
+      "Code": { "type": "string", "maxLength": 3 },
+      "OtherLiteral": {
+        "description": "A literal not lists is left out; another literal does not admit it, so there is no warning.",
+        "enum": ["a", "b"],
+        "not": { "const": "a" }
+      },
+      "OtherNull": {
+        "description": "Nor does null.",
+        "enum": ["a", null],
+        "not": { "const": "a" }
+      },
+      "OtherString": {
+        "description": "A string does not admit a number.",
+        "oneOf": [{ "type": "string" }, { "const": 1 }],
+        "not": { "const": 1 }
+      },
+      "OtherNumber": {
+        "description": "A number does not admit a string.",
+        "oneOf": [{ "type": "number" }, { "const": "a" }],
+        "not": { "const": "a" }
+      },
+      "OtherInteger": {
+        "description": "Nor does an integer.",
+        "oneOf": [{ "type": "integer" }, { "const": "a" }],
+        "not": { "const": "a" }
+      },
+      "OtherBoolean": {
+        "description": "Nor does a boolean.",
+        "oneOf": [{ "type": "boolean" }, { "const": "a" }],
+        "not": { "const": "a" }
+      },
+      "OtherArray": {
+        "description": "An array admits only arrays.",
+        "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "const": "a" }],
+        "not": { "const": "a" }
+      },
+      "ShortTuple": {
+        "description": "A tuple of at most one item does not admit two.",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }],
+        "items": false,
+        "not": { "const": ["a", "b"] }
+      },
+      "OpenTuple": {
+        "description": "A tuple with a rest admits more items than it lists: not is ignored, with a warning.",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }],
+        "not": { "const": ["a", "b"] }
+      },
+      "ByReference": {
+        "description": "A reference to strings admits a string: the warning is on not's const.",
+        "anyOf": [{ "const": "a" }, { "$ref": "#/components/schemas/Str" }],
+        "not": { "const": "a" }
+      },
+      "BothAdmit": {
+        "description": "An intersection admits a value where each of its types may.",
+        "anyOf": [{ "const": "a" }, { "allOf": [{ "$ref": "#/components/schemas/Str" }, { "$ref": "#/components/schemas/Code" }] }],
+        "not": { "const": "a" }
+      },
+      "OneAdmits": {
+        "description": "Not where one of them does not.",
+        "anyOf": [{ "const": "a" }, { "allOf": [{ "$ref": "#/components/schemas/Str" }, { "const": "b" }] }],
+        "not": { "const": "a" }
+      }
+    }
+  }
+}

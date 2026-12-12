@@ -11,6 +11,7 @@ import {
 	type Template,
 	templates,
 	tooManyStrings,
+	wideForSize,
 } from "../../src/template.ts";
 import { inter, lit, NEVER, type Ty } from "../../src/ty.ts";
 
@@ -77,6 +78,17 @@ test("quantifiers: finite ones are written out, any text is ${string} beside oth
 	assert.equal(printed("^[\\s\\S]{2}$"), undefined);
 	assert.equal(printed("^a[\\s\\S]b$"), undefined, "one character");
 	assert.equal(printed("^.*$"), undefined, ". leaves out line breaks");
+	assert.equal(
+		printed("^a*"),
+		"string",
+		"none or more next to the any text of the end adds nothing, first too",
+	);
+	assert.equal(printed("^ab*c*"), "`a${string}`", "nor do two of them");
+	assert.equal(
+		printed("a*b$"),
+		"`${string}b`",
+		"nor next to that of the start",
+	);
 });
 
 test("escapes", () => {
@@ -138,6 +150,11 @@ test("templates write text a template would read as a string", () => {
 
 test("no more strings than kanagata writes a union of", () => {
 	assert.equal(
+		tooManyStrings("^[0-9]{6}$"),
+		true,
+		"noted as too many, read first",
+	);
+	assert.equal(
 		printed("^\\d{4}$"),
 		`\`\${${DIGITS}}\${${DIGITS}}\${${DIGITS}}\${${DIGITS}}\``,
 	);
@@ -171,6 +188,19 @@ test("no more strings than kanagata writes a union of", () => {
 		"a wide range too",
 	);
 	assert.equal(tooManyStrings("^a.$"), false, "no template at all");
+});
+
+test("whether a value's pattern is typed wider for its size", () => {
+	assert.equal(
+		wideForSize("^.[0-9]{3}[a-z]{2}$"),
+		true,
+		"its wider templates, read first",
+	);
+	assert.equal(
+		wideForSize("^.[0-9]{3}$"),
+		false,
+		"wider, but not for its size",
+	);
 });
 
 test("a pattern JavaScript cannot read is no type", () => {
@@ -245,6 +275,16 @@ test("the strings two templates admit, as templates", () => {
 	);
 	assert.deepEqual(met("ab", "b"), ["`${string}ab${string}`"]);
 	assert.deepEqual(met("x", "^x-"), ["`x-${string}`"], "and those it includes");
+	assert.deepEqual(
+		met("b", "ab"),
+		["`${string}ab${string}`"],
+		"and those a later one includes",
+	);
+	assert.deepEqual(
+		met("^[0-9]{4}$", "^[0-9]{4}"),
+		[`\`\${${DIGITS}}\${${DIGITS}}\${${DIGITS}}\${${DIGITS}}\``],
+		"as many strings of fixed length as kanagata writes",
+	);
 	assert.equal(
 		met(`a${"[\\s\\S]*a".repeat(6)}`, `b${"[\\s\\S]*b".repeat(6)}`),
 		undefined,
@@ -273,7 +313,13 @@ test("whether a pattern that is a regular expression matches all strings of a te
 	assert.equal(matchesAll("^x-a?b*c{0,2}d{0,}", one("^x-")), true);
 	assert.equal(matchesAll("^x-a{2}", one("^x-aa")), true);
 	assert.equal(matchesAll("^x{1,2}$", one("^xx$")), true);
+	assert.equal(matchesAll("^x{1,2}$", one("^x$")), true, "short of the bound");
 	assert.equal(matchesAll("^x{1,2}$", one("^xxx$")), false, "past the bound");
+	assert.equal(
+		matchesAll("^(?:[a-z]*,?)*$", one("^a,b$")),
+		true,
+		"a repetition of what may be empty",
+	);
 	assert.equal(
 		matchesAll("^x-[^a-zx]", one("^x-y")),
 		false,
@@ -283,6 +329,11 @@ test("whether a pattern that is a regular expression matches all strings of a te
 	assert.equal(matchesAll("^\\w+$", one("^a_b$")), true);
 	assert.equal(matchesAll("^x-[^a]", one("^x-b")), true, "a negated class");
 	assert.equal(matchesAll("^x-[^a]", one("^x-a")), false);
+	assert.equal(
+		matchesAll("^[^\\u{10FFFE}]", one("^\\u{10FFFF}")),
+		true,
+		"a negated class has the last code point",
+	);
 	assert.equal(matchesAll("^x-\\D", one("^x-a")), true);
 	assert.equal(
 		matchesAll("^x-[^\\S\\r\\n]", one("^x- ")),
@@ -306,6 +357,16 @@ test("whether a pattern that is a regular expression matches all strings of a te
 		matchesAll("^[a-z]{1,6000}$", one("^a")),
 		false,
 		"more states than read",
+	);
+	assert.equal(
+		matchesAll("^a|^b{5000}", one("^a")),
+		false,
+		"more states than read, though it matches them all",
+	);
+	assert.equal(
+		matchesAll("^x|a[\\s\\S]{13}", one("^x$")),
+		true,
+		"the pairs read are those of the template's strings, however many the pattern's are",
 	);
 	assert.equal(
 		matchesAll("^(?:[\\s\\S]*a[\\s\\S]{13}|x)", one("^x")),

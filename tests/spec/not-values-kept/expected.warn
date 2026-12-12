@@ -1,0 +1,3 @@
+#/components/schemas/OpenTuple/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/ByReference/not/const: not: leaving out this value cannot be expressed in TypeScript; ignored
+#/components/schemas/BothAdmit/not/const: not: leaving out this value cannot be expressed in TypeScript; ignored

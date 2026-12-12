@@ -3,3 +3,4 @@
 #/components/schemas/TooManyWays/propertyNames: propertyNames cannot be expressed in TypeScript; ignored
 #/components/schemas/NotUnread/propertyNames/not: not cannot be expressed in TypeScript; ignored
 #/components/schemas/Unread/propertyNames: propertyNames cannot be expressed in TypeScript; ignored
+#/components/schemas/LookaheadUnread/propertyNames: propertyNames cannot be expressed in TypeScript; ignored

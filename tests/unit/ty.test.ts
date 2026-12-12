@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { JsonObject } from "../../src/json.ts";
 import {
 	array,
 	BOOLEAN,
+	combinations,
 	equal,
+	equalValues,
 	INTEGER,
 	inTemplate,
 	inter,
+	kindsWith,
 	lit,
+	literal,
 	NEVER,
 	NULL,
 	NUMBER,
@@ -16,13 +21,17 @@ import {
 	type Prop,
 	prop,
 	RECORD,
+	type RefTy,
 	ref,
+	refsMet,
 	STRING,
 	type Ty,
 	tuple,
 	UNDEFINED,
 	UNKNOWN,
 	union,
+	type ValueKind,
+	withRefKinds,
 } from "../../src/ty.ts";
 
 const schemaRef = (schema: string) => ref(schema);
@@ -402,6 +411,7 @@ test("many members are told apart by their keys as one by one, every kind", () =
 		object([{ ...id, optional: !id.optional }]),
 		object([{ ...id, present: true }]),
 		object([{ ...id, doc: "An id" }]),
+		object([{ ...id, doc: "Its id" }]),
 		{ kind: "map", props: [], index: STRING },
 		array(STRING),
 		array(NUMBER),
@@ -496,4 +506,196 @@ test("members compared one by one read properties and members in any order", () 
 		items: [lit("1"), lit("0"), lit("5")],
 	};
 	areTwo(tuple([few]), tuple([fewSwapped]));
+});
+
+test("a union drops integer beside number", () => {
+	assert.equal(union([INTEGER, NUMBER]), NUMBER);
+	assert.equal(union([NUMBER, INTEGER]), NUMBER);
+});
+
+/** A template of `n` strings, `p0` to `p{n-1}`: `n` combinations. */
+const strings = (p: string, n: number): Ty => {
+	const set = Array.from({ length: n }, (_, i) => `${p}${i}`);
+	return {
+		kind: "template",
+		text: `\`\${${set.map((s) => JSON.stringify(s)).join(" | ")}}\``,
+		seq: [{ set }],
+	};
+};
+
+test("an intersection of more than 1000 combinations leaves out the parts of the most, as many as that takes, but one", () => {
+	const a40 = strings("a", 40);
+	const b25 = strings("b", 25);
+	assert.deepEqual(inter([a40, b25]), { kind: "inter", items: [a40, b25] });
+	const b26 = strings("b", 26);
+	assert.equal(inter([a40, b26]), b26);
+	assert.deepEqual(inter([a40, b25, strings("c", 2000)]), {
+		kind: "inter",
+		items: [a40, b25],
+	});
+	const b1500 = strings("b", 1500);
+	assert.equal(inter([strings("a", 2000), b1500]), b1500);
+});
+
+test("an intersection with a reference waits for its combinations, also one in a union", () => {
+	const a1001 = strings("a", 1001);
+	assert.deepEqual(inter([ref("A"), a1001]), {
+		kind: "inter",
+		items: [ref("A"), a1001],
+	});
+	const either = union([ref("A"), lit('"x"')]);
+	const a600 = strings("a", 600);
+	assert.deepEqual(inter([either, a600]), {
+		kind: "inter",
+		items: [either, a600],
+	});
+	const both = union([inter([ref("A"), ref("B")]), lit('"x"')]);
+	assert.deepEqual(inter([both, a600]), {
+		kind: "inter",
+		items: [both, a600],
+	});
+});
+
+test("refsMet counts the intersections that meet a reference whose kinds are not known", () => {
+	const before = refsMet();
+	inter([ref("A"), strings("a", 1001)]);
+	inter([ref("B"), object([prop("a", STRING)])]);
+	inter([strings("a", 40), strings("b", 25)]);
+	const known: Ty = {
+		kind: "ref",
+		schema: "C",
+		view: "read",
+		kinds: ["object"],
+	};
+	inter([known, object([prop("a", STRING)])]);
+	assert.equal(refsMet() - before, 2);
+});
+
+test("an intersection's combinations are its members' multiplied", () => {
+	const two = union([lit('"a"'), lit('"b"')]);
+	const three = union([lit("1"), lit("2"), lit("3")]);
+	assert.equal(combinations({ kind: "inter", items: [two, three] }), 6);
+});
+
+test("an intersection's kinds are those every member it says them of allows", () => {
+	const kinds = (r: RefTy): ValueKind[] =>
+		r.schema === "A" ? ["string", "integer"] : ["number", "boolean"];
+	assert.deepEqual(
+		kindsWith({ kind: "inter", items: [ref("A"), ref("B")] }, kinds),
+		["integer"],
+	);
+});
+
+test("sets of values with null meet beside a part of no kind", () => {
+	assert.deepEqual(
+		inter([union([lit("1"), NULL]), union([NULL, lit("2")]), ref("A")]),
+		{ kind: "inter", items: [NULL, ref("A")] },
+	);
+});
+
+test("unions in an intersection drop the members another rules out by kind", () => {
+	const a = object([prop("a", STRING)]);
+	assert.deepEqual(inter([union([ref("Cat"), STRING]), union([a, NULL])]), {
+		kind: "inter",
+		items: [ref("Cat"), union([a, NULL])],
+	});
+});
+
+test("a part of no kind of value meets no other part: its component is never", () => {
+	const none: Ty = { kind: "ref", schema: "C", view: "read", kinds: [] };
+	assert.deepEqual(inter([none, ref("U")]), {
+		kind: "inter",
+		items: [none, ref("U")],
+	});
+});
+
+test("a union with arrays meets an array member by member up to 1000 combinations", () => {
+	const refs = (n: number) => Array.from({ length: n }, (_, i) => ref(`R${i}`));
+	const met = inter([union([...refs(999), array(STRING)]), tuple([STRING])]);
+	assert.equal(met.kind, "union");
+	const items = (met as { items: Ty[] }).items;
+	assert.equal(items.length, 1000);
+	assert.deepEqual(items.at(-1), tuple([STRING]));
+	assert.equal(
+		inter([union([...refs(1000), array(STRING)]), tuple([STRING])]).kind,
+		"inter",
+	);
+});
+
+/** References' kinds and combinations, as `withRefKinds` reads them. */
+const components = (
+	kinds: (r: RefTy) => ValueKind[] | undefined,
+	size = 1,
+) => ({ kinds, size: () => size, type: (): Ty => UNKNOWN });
+
+test("withRefKinds gives a reference met its combinations, and builds again an intersection that waited", () => {
+	const done = () => [new Map<Ty, Ty>(), new Map<Ty, Ty>()] as const;
+	const a600 = strings("a", 600);
+	// Of 2 combinations, A makes 1200 with the template, which is left out.
+	assert.deepEqual(
+		withRefKinds(
+			inter([ref("A"), a600]),
+			components(() => undefined, 2),
+			done(),
+		),
+		{ kind: "ref", schema: "A", view: "read", kinds: undefined, size: 2 },
+	);
+	const waiting = inter([ref("A"), strings("a", 1001)]);
+	assert.deepEqual(
+		withRefKinds(
+			waiting,
+			components(() => undefined),
+			done(),
+		),
+		ref("A"),
+	);
+});
+
+test("withRefKinds goes through a type outside an intersection and in one apart", () => {
+	const kinds = components((r) => (r.schema === "A" ? ["string"] : ["object"]));
+	const done = [new Map<Ty, Ty>(), new Map<Ty, Ty>()] as const;
+	const stringOrNull = union([ref("A"), NULL]);
+	assert.equal(withRefKinds(stringOrNull, kinds, done), stringOrNull);
+	assert.equal(
+		withRefKinds(inter([ref("B"), stringOrNull]), kinds, done),
+		NEVER,
+	);
+});
+
+test("a JSON value equals the type of that value only", () => {
+	const empty = literal(new JsonObject());
+	assert.equal(equalValues(literal([null]), literal([])), false);
+	assert.equal(equalValues(literal([new JsonObject()]), literal([])), false);
+	assert.equal(equalValues(literal(["a"]), literal(["b"])), false);
+	assert.equal(equalValues(literal(["a"]), literal(["a"])), true);
+	const closed = (t: Partial<Extract<Ty, { kind: "map" }>>): Ty => ({
+		kind: "map",
+		props: [],
+		index: NEVER,
+		...t,
+	});
+	assert.equal(equalValues(empty, closed({})), true);
+	assert.equal(
+		equalValues(empty, closed({ props: [prop("a", STRING)] })),
+		false,
+	);
+	const key: Ty = { kind: "template", text: "`x-a`", seq: [{ set: ["x-a"] }] };
+	assert.equal(
+		equalValues(empty, closed({ keyed: [{ key, ty: STRING }] })),
+		false,
+	);
+	const a = lit('"a"');
+	assert.equal(
+		equalValues(literal(["a"]), {
+			kind: "tuple",
+			items: [a],
+			min: 1,
+			rest: STRING,
+		}),
+		false,
+	);
+	assert.equal(
+		equalValues(literal(["a"]), { kind: "tuple", items: [a], min: 0 }),
+		false,
+	);
 });

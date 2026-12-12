@@ -1,0 +1,16 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Tree": {
+        "description": "A $dynamicRef to an $anchor that is no $dynamicAnchor reaches it as a $ref does, though a $dynamicAnchor of that name is in the dynamic scope.",
+        "$id": "https://example.com/tree",
+        "type": "object",
+        "properties": { "child": { "$dynamicRef": "#node" } },
+        "$defs": { "node": { "$anchor": "node", "type": "string" } }
+      },
+      "Count": { "$dynamicAnchor": "node", "type": "number" }
+    }
+  }
+}
