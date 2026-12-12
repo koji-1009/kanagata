@@ -61,5 +61,5 @@ export type ObjectPropertyDoc = {
 /** So is the one object two members' keywords admit, listed by neither: {} for additionalProperties: false and maxProperties: 0. */
 export type OneValueByKeywords = "x";
 
-/** Array keywords decide nothing here: an array beside minItems stays. */
-export type ArrayBesideKeywords = [1] | "x" | "y";
+/** Array keywords beside the enum decide too: minItems admits [1], which two members admit, so neither does. */
+export type ArrayBesideKeywords = "x" | "y";

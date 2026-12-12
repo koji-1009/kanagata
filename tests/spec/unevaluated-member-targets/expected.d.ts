@@ -15,12 +15,24 @@ export type Lookup = {
   name?: string;
 };
 
-/** Each member evaluates id and name through Lookup, the second one too: { name } matches it. */
-export type ByIdOrName = (Lookup & {
+/** Each member evaluates id and name through Lookup, the second one too: { name } matches it; one with id and name as strings matches both, which neither admits. */
+export type ByIdOrName = (Lookup & ({
+  id: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
   id: {} | null;
-} | Lookup & {
+  name: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  id: {} | null;
+  name?: never;
+}) | Lookup & ({
   name: {} | null;
-}) & ({
+  id: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  name: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  name: {} | null;
+  id?: never;
+})) & ({
   id?: never;
   name?: never;
 } | Lookup & {
@@ -39,11 +51,23 @@ export type ByIdOrName = (Lookup & {
 });
 
 /** The same through $dynamicRef. */
-export type DynamicByIdOrName = (Lookup & {
+export type DynamicByIdOrName = (Lookup & ({
+  id: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
   id: {} | null;
-} | Lookup & {
+  name: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  id: {} | null;
+  name?: never;
+}) | Lookup & ({
   name: {} | null;
-}) & ({
+  id: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  name: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  name: {} | null;
+  id?: never;
+})) & ({
   id?: never;
   name?: never;
 } | Lookup & {

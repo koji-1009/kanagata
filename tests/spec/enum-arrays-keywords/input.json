@@ -1,0 +1,28 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Longer": {
+        "description": "not leaves out the listed arrays its minItems admits: [1, 2].",
+        "enum": [[1], [1, 2]],
+        "not": { "enum": [[1], [1, 2]], "minItems": 2 }
+      },
+      "Shorter": {
+        "description": "And those its maxItems admits: [1].",
+        "enum": [[1], [1, 2]],
+        "not": { "enum": [[1], [1, 2]], "maxItems": 1 }
+      },
+      "PastCount": {
+        "description": "A count past a JavaScript number asks nothing here: not leaves out both.",
+        "enum": [[1], [1, 2], "x"],
+        "not": { "enum": [[1], [1, 2]], "maxItems": 1e400 }
+      },
+      "Unique": {
+        "description": "uniqueItems is not read for a listed array: not is ignored.",
+        "enum": [[1], [1, 2]],
+        "not": { "enum": [[1], [1, 2]], "uniqueItems": true }
+      }
+    }
+  }
+}

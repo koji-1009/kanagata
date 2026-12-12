@@ -4,7 +4,7 @@
   "components": {
     "schemas": {
       "Pet": {
-        "description": "A discriminator tells readers of a payload where to look; it does not change what the schema accepts, so the type is the oneOf as written. A member that fixes the property (Dog) can be narrowed by it.",
+        "description": "A discriminator tells readers of a payload where to look; it does not change what the schema accepts, so the type is the oneOf as written: every Cat and Dog is a Lizard too, which oneOf does not admit.",
         "oneOf": [
           { "$ref": "#/components/schemas/Cat" },
           { "$ref": "#/components/schemas/Dog" },

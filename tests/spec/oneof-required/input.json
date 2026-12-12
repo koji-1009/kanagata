@@ -67,7 +67,7 @@
         ]
       },
       "Annotated": {
-        "description": "Annotations alone admit every value, not only objects, so they ask for no key.",
+        "description": "Annotations alone admit every value, not only objects, so they ask for no key: what the first admits matches both, so oneOf admits what it does not, the objects without a.",
         "oneOf": [{ "required": ["a"] }, { "description": "Any other value." }]
       },
       "AnyObject": {
@@ -90,7 +90,7 @@
         "oneOf": [{ "required": ["a"], "properties": { "a": { "type": "string" } } }, { "required": ["b"] }]
       },
       "Narrower": {
-        "description": "One that asks more is not counted: an object with a and b may match both.",
+        "description": "One that asks more is not counted: it leaves out b, which the other requires, but what it rejects of the other's objects no type says.",
         "type": "object",
         "properties": { "a": { "type": "string" }, "b": { "type": "string" } },
         "oneOf": [{ "required": ["a"], "properties": { "a": { "type": "string", "minLength": 1 } } }, { "required": ["b"] }]

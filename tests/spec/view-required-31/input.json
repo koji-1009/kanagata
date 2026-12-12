@@ -1,0 +1,44 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/items": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } },
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotRequired" } } } } }
+      },
+      "put": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IfRequired" } } } },
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } } }
+      },
+      "patch": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotRequired" } } } },
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IfRequired" } } } } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Item": {
+        "description": "In 3.1 readOnly is an annotation, so a readOnly key in a oneOf member's required is required in a request too: a request with name and no id matches the first member alone.",
+        "oneOf": [
+          { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] },
+          { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } }, "required": ["id"] }
+        ]
+      },
+      "NotRequired": {
+        "description": "In not too: not: { required: [id] } leaves the objects without id, in a request as in a response.",
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "a": { "type": "string" } },
+        "not": { "required": ["id"] }
+      },
+      "IfRequired": {
+        "description": "And in if: without id, if: { required: [id] } fails, so else holds.",
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "a": { "type": "string" }, "b": { "type": "string" } },
+        "if": { "required": ["id"] },
+        "then": { "required": ["a"] },
+        "else": { "required": ["b"] }
+      }
+    }
+  }
+}

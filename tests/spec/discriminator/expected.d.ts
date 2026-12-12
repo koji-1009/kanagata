@@ -12,8 +12,14 @@ export interface schemas {
   Content: Content;
 }
 
-/** A discriminator tells readers of a payload where to look; it does not change what the schema accepts, so the type is the oneOf as written. A member that fixes the property (Dog) can be narrowed by it. */
-export type Pet = Cat | Dog | Lizard;
+/** A discriminator tells readers of a payload where to look; it does not change what the schema accepts, so the type is the oneOf as written: every Cat and Dog is a Lizard too, which oneOf does not admit. */
+export type Pet = Lizard & ({
+  petType?: never;
+} | {
+  petType: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  meow: string | number | null | unknown[] | Record<string, unknown>;
+});
 
 export type Cat = {
   petType: string;

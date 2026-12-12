@@ -45,7 +45,7 @@
         "description": "A closed member that is an intersection keeps the keys it declares.",
         "oneOf": [
           { "allOf": [{ "$ref": "#/components/schemas/Base" }], "properties": { "a": { "type": "string" } }, "additionalProperties": false },
-          { "type": "object", "properties": { "a": { "type": "string" }, "b": { "type": "string" } } }
+          { "type": "object", "properties": { "a": { "type": "string" }, "b": { "type": "string" } }, "required": ["b"] }
         ]
       }
     }

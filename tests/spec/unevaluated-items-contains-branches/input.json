@@ -10,10 +10,23 @@
         "unevaluatedItems": false
       },
       "Apart": {
-        "description": "contains in members of two applicators: [1] matches the anyOf member's type, but not its contains, which no type says.",
+        "description": "{} admits every array, so oneOf holds where its first member does not: the arrays without a number, whose items the anyOf member's contains alone evaluates: strings.",
         "type": "array",
         "anyOf": [{ "contains": { "type": "string" } }],
         "oneOf": [{ "contains": { "type": "number" } }, {}],
+        "unevaluatedItems": false
+      },
+      "ApartByType": {
+        "description": "Every array the first member admits, of one item at most, the second admits too, so the first matches nowhere and evaluates nothing: the anyOf member's contains alone evaluates the items, and the arrays of two items at most are strings.",
+        "type": "array",
+        "anyOf": [{ "contains": { "type": "string" } }],
+        "oneOf": [{ "contains": { "type": "number" }, "maxItems": 1 }, { "maxItems": 2 }],
+        "unevaluatedItems": false
+      },
+      "SaidInMember": {
+        "description": "The first member's contains alone evaluates the items where it matches, so the type says which match, without the note on the tuples of each place of its item that its own type would need.",
+        "type": "array",
+        "oneOf": [{ "contains": { "type": "string" }, "maxItems": 40 }, { "maxItems": 0 }],
         "unevaluatedItems": false
       },
       "Nested": {

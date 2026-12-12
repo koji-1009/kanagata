@@ -5,7 +5,7 @@
     "schemas": {
       "Lookup": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
       "ByIdOrName": {
-        "description": "Each member evaluates id and name through Lookup, the second one too: { name } matches it.",
+        "description": "Each member evaluates id and name through Lookup, the second one too: { name } matches it; one with id and name as strings matches both, which neither admits.",
         "oneOf": [
           { "$ref": "#/components/schemas/Lookup", "required": ["id"] },
           { "$ref": "#/components/schemas/Lookup", "required": ["name"] }

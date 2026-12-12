@@ -28,7 +28,11 @@ export type Path = {
   path: string;
 };
 
-export type Conditions = Empty | Path;
+export type Conditions = Empty & ({
+  path?: never;
+} | {
+  path: number | boolean | null | unknown[] | Record<string, unknown>;
+}) | Path;
 
 export type OneKey = Record<string, unknown>;
 

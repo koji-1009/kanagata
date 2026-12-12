@@ -5,7 +5,7 @@ export interface paths {
     post: {
       requestBody?: {
         content: {
-          "application/json": AccountInput;
+          "application/json": Account;
         };
       };
       responses: {
@@ -67,7 +67,15 @@ export type Bank = {
 };
 
 /** unevaluatedProperties: true admits every key: it says nothing. */
-export type OpenEither = Record<string, unknown> & (Card | Bank);
+export type OpenEither = Record<string, unknown> & (Card & ({
+  iban?: never;
+} | {
+  iban: number | boolean | null | unknown[] | Record<string, unknown>;
+}) | Bank & ({
+  number?: never;
+} | {
+  number: number | boolean | null | unknown[] | Record<string, unknown>;
+}));
 
 /** Nor beside an if whose else is read for every value, TypeScript not saying which values if does not admit. */
 export type OpenUndecided = {
@@ -94,7 +102,15 @@ export type Extends = Cat & {
 export type Outside = never;
 
 /** A oneOf member's properties are evaluated where it is the member that matches. */
-export type Either = Record<string, unknown> & (Card | Bank) & ({
+export type Either = Record<string, unknown> & (Card & ({
+  iban?: never;
+} | {
+  iban: number | boolean | null | unknown[] | Record<string, unknown>;
+}) | Bank & ({
+  number?: never;
+} | {
+  number: number | boolean | null | unknown[] | Record<string, unknown>;
+})) & ({
   number?: never;
 } | Card) & ({
   iban?: never;
@@ -143,8 +159,16 @@ export type Dependent = ({
 /** A member evaluates what its own members evaluate where they match. */
 export type Nested = ({
   a: string;
+  b: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  a: string;
+  b?: never;
 } | {
   b: string;
+  a: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  b: string;
+  a?: never;
 }) & ({
   a?: never;
 } | {
@@ -205,26 +229,40 @@ export type ThenOnly = {
 };
 
 /** A member's members evaluate where both match. */
-export type Deep = ({
+export type Deep = (({
   a: string;
+  b: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  a: string;
+  b?: never;
 } | {
   b: string;
+  a: number | boolean | null | unknown[] | Record<string, unknown>;
 } | {
+  b: string;
+  a?: never;
+}) & ({
+  c: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  c?: never;
+}) | {
   c: string;
 }) & ({
   a?: never;
 } | {
   a: string;
+  b: number | boolean | null | unknown[] | Record<string, unknown>;
 } | {
   a: string;
-  b: string;
+  b?: never;
 }) & ({
   b?: never;
 } | {
   b: string;
-  a: string;
+  a: number | boolean | null | unknown[] | Record<string, unknown>;
 } | {
   b: string;
+  a?: never;
 }) & ({
   c?: never;
 } | {
@@ -250,41 +288,8 @@ export type BranchPattern = ({
   a?: string;
 });
 
-/** A member's own keyword sees only what the member evaluates, in the view it is in: not the id its parent declares. */
-export type Account = ({
-  b?: never;
-} | {
-  b?: string;
-}) & ({
-  id?: never;
-  a?: string;
-} | {
-  id?: never;
-  b?: string;
-}) & ({
-  id?: string;
-  a?: never;
-} | {
-  id?: string;
-  a?: string;
-});
-
-/** A member's own keyword sees only what the member evaluates, in the view it is in: not the id its parent declares. */
-export type AccountInput = ({
-  a?: never;
-} | {
-  a?: string;
-}) & ({
-  b?: never;
-} | {
-  b?: string;
-}) & ({
-  id?: never;
-  a?: string;
-} | {
-  id?: never;
-  b?: string;
-});
+/** A member's own keyword sees only what the member evaluates, in the view it is in, not the id its parent declares; a oneOf member matches alone only where the other's property is not a string, which it does not evaluate: no value is admitted. */
+export type Account = never;
 
 /** Without an applicator they are additionalProperties and items, which say the value is an object or an array. */
 export type Alone = Record<string, unknown> | unknown[];

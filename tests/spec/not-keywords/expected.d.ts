@@ -13,6 +13,8 @@ export interface schemas {
   Unsaid: Unsaid;
   Empty: Empty;
   Long: Long;
+  NoString: NoString;
+  ContainsUnsaid: ContainsUnsaid;
   WithoutA: WithoutA;
   OtherKind: OtherKind;
   NotBoth: NotBoth;
@@ -53,6 +55,12 @@ export type Empty = [];
 
 /** not maxItems the longer ones. */
 export type Long = [string, string, ...string[]];
+
+/** not contains the arrays none of whose items it admits. */
+export type NoString = (number | boolean | null | unknown[] | Record<string, unknown>)[];
+
+/** Where what contains rejects is not said, not is ignored, with a warning. */
+export type ContainsUnsaid = unknown[];
 
 /** A not of several keywords leaves what any of them leaves. */
 export type WithoutA = {

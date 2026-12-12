@@ -46,7 +46,7 @@ export type PaymentNamedBoth = {
   number?: string;
   iban?: never;
 } | {
-  iban?: string;
+  iban: string;
   cvc?: string;
 };
 

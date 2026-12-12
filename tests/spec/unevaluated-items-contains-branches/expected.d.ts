@@ -7,6 +7,8 @@ export interface operations {}
 export interface schemas {
   Bounded: Bounded;
   Apart: Apart;
+  ApartByType: ApartByType;
+  SaidInMember: SaidInMember;
   Nested: Nested;
   Conditional: Conditional;
   BesidePrefix: BesidePrefix;
@@ -24,8 +26,14 @@ export interface schemas {
 /** Both members may match, and the first bounds its strings: ["a", "b"] matches neither, which no type says. */
 export type Bounded = [string] | [number, ...number[]] | [string | number, ...(string | number)[]];
 
-/** contains in members of two applicators: [1] matches the anyOf member's type, but not its contains, which no type says. */
-export type Apart = [number, ...number[]] | [string, ...string[]] | [number | string, ...(number | string)[]];
+/** {} admits every array, so oneOf holds where its first member does not: the arrays without a number, whose items the anyOf member's contains alone evaluates: strings. */
+export type Apart = [string, ...string[]];
+
+/** Every array the first member admits, of one item at most, the second admits too, so the first matches nowhere and evaluates nothing: the anyOf member's contains alone evaluates the items, and the arrays of two items at most are strings. */
+export type ApartByType = [string] | [string, string];
+
+/** The first member's contains alone evaluates the items where it matches, so the type says which match, without the note on the tuples of each place of its item that its own type would need. */
+export type SaidInMember = [string, ...string[]] & { length: [unknown, ...repeated<[unknown?], 39>]["length"] } | [];
 
 /** contains in a member of a member: [1] matches the outer member's type, but not the inner contains, which no type says; the other member's contains is typed. */
 export type Nested = [string, ...string[]] | [number, ...number[]] | [string | number, ...(string | number)[]];
@@ -62,3 +70,8 @@ export type PrefixTwo = [string, ...string[]] | [number, number, ...number[]] | 
 
 /** A member that asks for two matching items: ["a", 1] matches the other member alone, which leaves "a" unevaluated, but no type says so. */
 export type TwoStrings = [string, string, ...string[]] | [number, number, ...number[]] | [string | number, string | number, ...(string | number)[]] | [number, ...number[]];
+
+/** `N` times the items of `T`, by the digits `D` of `N`: `repeated<[string?], 3>` is `[string?, string?, string?]`. */
+export type repeated<T extends unknown[], N extends number, D extends string = `${N}`, R extends unknown[] = []> = D extends `${infer F extends number}${infer E}`
+  ? repeated<T, N, E, [...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...[[], T, [...T, ...T], [...T, ...T, ...T], [...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T]][F]]>
+  : R;

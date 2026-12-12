@@ -4,7 +4,7 @@
   "components": {
     "schemas": {
       "TypedProperty": {
-        "description": "A member with a property that admits only some values asks more than keys, so the members keep their overlap.",
+        "description": "A member with a property that admits only some values asks more than keys: it leaves out b, which the other requires, but what it rejects of the other's objects no type says.",
         "type": "object",
         "properties": { "a": { "type": "string" }, "b": { "type": "string" } },
         "oneOf": [{ "required": ["a"], "properties": { "a": {}, "b": { "type": "string", "minLength": 1 } } }, { "required": ["b"] }]

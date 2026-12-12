@@ -1,12 +1,13 @@
 // `oneOf`: a value only one member admits.
 //
 // A TypeScript union admits a value any member admits. Where TypeScript can say what a
-// member does not admit, each member leaves out what another admits too: a value two
-// members list (`shared`), and among members that ask only for keys, the objects with all
-// of another's (`exclusive`).
+// member does not admit, each member leaves out what another admits too: among members
+// that ask only for keys, the objects with all of another's (`exclusive`), a value two
+// members list (`shared`), and otherwise what the other members do not leave (`apart`).
 
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
-import { accepts, sameValue } from "./not.ts";
+import { typeKinds } from "./kinds.ts";
+import { accepts, refuted, sameValue } from "./not.ts";
 import type { Ctx } from "./pointer.ts";
 import {
 	absent,
@@ -61,6 +62,104 @@ export function shared(cx: Ctx, schemas: Value[], tys: Ty[]): Ty[] {
 	);
 }
 
+/**
+ * The types of a `oneOf`'s members, each admitting the values no other member admits,
+ * where TypeScript can say those (`exclusive`, `shared`, `apart`). `left` are the keys
+ * left out of this view, `declared` the `properties` of the schema the `oneOf` is in, and
+ * `parents` the schemas that read the same value.
+ */
+export function oneOfMembers(
+	cx: Ctx,
+	members: Value[],
+	tys: Ty[],
+	left: ReadonlySet<string>,
+	declared: Value | undefined,
+	parents: Value[],
+	unsaid?: Set<number>,
+): Ty[] {
+	// A key left out of this view is required on the other side only.
+	const keys = members.map((m) =>
+		keysOnly(cx, m, undefined, declared)?.filter((k) => !left.has(k)),
+	);
+	const each = shared(cx, members, exclusive(keys, tys));
+	return apart(cx, members, each, parents, left, keys, unsaid);
+}
+
+/**
+ * oneOf admits a value only one member admits: each member admits the values it admits
+ * that every other member does not (`refuted`, in this view), where TypeScript can say
+ * those. Not where `exclusive` reads both (each asks only for `keys`), nor where the two
+ * types meet nowhere, as no value is of both. `parents` are the schemas that read the
+ * same value, `left` the keys left out of this view; `unsaid` gets the members a member
+ * is left wider for, as TypeScript cannot say what they do not admit.
+ */
+export function apart(
+	cx: Ctx,
+	members: Value[],
+	tys: Ty[],
+	parents: Value[],
+	left: ReadonlySet<string> = new Set(),
+	keys: readonly (string[] | undefined)[] = [],
+	unsaid: Set<number> = new Set(),
+): Ty[] {
+	const known = new Map<number, Ty | undefined>();
+	const oneSided = cx.requiredOneSided ? left : undefined;
+	const refutes = (j: number): Ty | undefined => {
+		if (!known.has(j))
+			known.set(
+				j,
+				refuted(cx, members[j] as Value, parents, new Set(), oneSided),
+			);
+		return known.get(j);
+	};
+	const kinds = members.map((m) => saidKinds(cx, m));
+	return tys.map((t, i) => {
+		const asked: number[] = [];
+		const others = tys.flatMap((u, j) => {
+			if (j === i || (keys[i] !== undefined && keys[j] !== undefined))
+				return [];
+			if (apartKinds(kinds[i], kinds[j]) || inter([t, u]).kind === "never")
+				return [];
+			const l = refutes(j);
+			if (l === undefined) asked.push(j);
+			return l === undefined ? [] : [l];
+		});
+		const out = others.length === 0 ? t : inter([t, ...others]);
+		// A member left wider for what another does not admit, which TypeScript cannot say.
+		if (out.kind !== "never") for (const j of asked) unsaid.add(j);
+		return out;
+	});
+}
+
+/**
+ * The kinds a schema's `type` says it is, or that of the one schema it is a reference
+ * to (see `Ctx.onlyTarget`); undefined where none says, or one is reached again.
+ */
+function saidKinds(
+	cx: Ctx,
+	s: Value,
+	seen: ReadonlySet<string> = new Set(),
+): readonly string[] | undefined {
+	if (!(s instanceof JsonObject)) return undefined;
+	if (cx.onlyTarget(s) === undefined) return typeKinds(cx, s);
+	return cx.pathTargets(
+		s,
+		seen,
+		(t, path) => saidKinds(cx, t.value, path),
+		undefined,
+	)[0];
+}
+
+/** Whether no value is of kinds `a` and of kinds `b` both (an integer is a number). */
+function apartKinds(
+	a: readonly string[] | undefined,
+	b: readonly string[] | undefined,
+): boolean {
+	if (a === undefined || b === undefined) return false;
+	const of = (x: string) => (x === "integer" ? "number" : x);
+	return !a.some((x) => b.some((y) => of(x) === of(y)));
+}
+
 /** `members`, `boolean` among them as `true` and `false` where `values` has one of them: TypeScript can leave either out. */
 export function booleansListed(members: Ty[], values: readonly Ty[]): Ty[] {
 	const isBoolean = (t: Ty) =>
@@ -77,21 +176,10 @@ export function booleansListed(members: Ty[], values: readonly Ty[]): Ty[] {
  * So among such members, each lacks one of the keys each other requires: `b?: never`,
  * or `({ b?: never } | { c?: never })` for `required: [b, c]`, with `b?: unknown;
  * c?: unknown` so that an object literal with one of them is not excess. One that has
- * all of another's keys admits nothing. Other members stay as they are: TypeScript
- * cannot say what they do not admit. `declared` is the `properties` of the schema the
- * `oneOf` is in.
+ * all of another's keys admits nothing. Other members stay as they are here (see
+ * `apart`). `keys` are those each member asks for, undefined where it asks more.
  */
-export function exclusive(
-	cx: Ctx,
-	members: Value[],
-	tys: Ty[],
-	left: ReadonlySet<string>,
-	declared: Value | undefined,
-): Ty[] {
-	// A key left out of this view is required on the other side only.
-	const keys = members.map((m) =>
-		keysOnly(cx, m, undefined, declared)?.filter((k) => !left.has(k)),
-	);
+function exclusive(keys: (string[] | undefined)[], tys: Ty[]): Ty[] {
 	const without = (key: string, ty: Ty): Prop => ({ key, ty, optional: true });
 	return tys.map((t, i) => {
 		const own = keys[i];

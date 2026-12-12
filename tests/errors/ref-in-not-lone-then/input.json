@@ -1,0 +1,12 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NestedThen": {
+        "type": "string",
+        "not": { "const": "a", "then": { "$ref": "#/components/schemas/Missing" } }
+      }
+    }
+  }
+}

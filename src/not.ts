@@ -14,6 +14,7 @@ import {
 	stringsIn,
 	type Value,
 } from "./json.ts";
+import { leftOutKeys } from "./keys.ts";
 import { admitting, count } from "./number.ts";
 import type { Ctx } from "./pointer.ts";
 import { regex } from "./template.ts";
@@ -150,31 +151,35 @@ export const refutedPast = (k: string, n: number): boolean =>
  * `$ref` or `$dynamicRef` reaches leave. `parents` are the schemas that read the same
  * value (the schema `not` or `if` is in, and those around it), which declare the values
  * of its properties. undefined where a keyword's are not said. Arrays of more items than
- * kanagata writes a tuple of are any array (`refutedPast`).
+ * kanagata writes a tuple of are any array (`refutedPast`). Given `left`, the keys left
+ * out of this view, those and the keys each schema leaves out of it (`leftOutKeys`) are
+ * not required in it: OpenAPI requires them on the other side only.
  */
 export function refuted(
 	cx: Ctx,
 	cond: Value,
 	parents: Value[],
 	seen: ReadonlySet<string> = new Set(),
+	left?: ReadonlySet<string>,
 ): Ty | undefined {
 	if (cond === false) return UNKNOWN;
 	// true, and anything else read as a schema that admits every value.
 	if (!(cond instanceof JsonObject)) return NEVER;
 	return cx.inOwnResource(cond, () => {
+		const here = left && new Set([...left, ...leftOutKeys(cx, cond)]);
 		// One reached again on the way to it is not said.
 		const terms = [
 			...cx.pathTargets(
 				cond,
 				seen,
-				(t, path) => refuted(cx, t.value, parents, path),
+				(t, path) => refuted(cx, t.value, parents, path, here),
 				undefined,
 			),
 		];
 		if (cx.readsSiblings(cond))
 			for (const [k, x] of cond.entries)
 				if (!idle(cond, k) && !REFS.has(k))
-					terms.push(leaves(cx, cond, k, x, parents, seen));
+					terms.push(leaves(cx, cond, k, x, parents, seen, here));
 		return terms.every((t) => t !== undefined) ? union(terms) : undefined;
 	});
 }
@@ -187,9 +192,11 @@ function leaves(
 	x: Value,
 	parents: Value[],
 	seen: ReadonlySet<string>,
+	left: ReadonlySet<string> | undefined,
 ): Ty | undefined {
 	if (k === "type") return otherKinds(x);
-	if (k === "required" && Array.isArray(x)) return lacking(x);
+	if (k === "required" && Array.isArray(x))
+		return lacking(stringsIn(x).filter((key) => !left?.has(key)));
 	if (k === "minItems" || k === "maxItems") {
 		// The arrays shorter or longer than it; a count that is none asks nothing.
 		const n = count(s, k);
@@ -206,6 +213,11 @@ function leaves(
 			: NEVER;
 	}
 	if (k === "not") return admitted(cx, x, parents);
+	// The arrays none of whose items it admits; `minContains` and `maxContains` are not said.
+	if (k === "contains") {
+		const left = refuted(cx, x, [], seen);
+		return left === undefined ? undefined : arrayTy(left);
+	}
 	if (k === "const") return unlisted([x]);
 	if (k === "enum" && Array.isArray(x)) return unlisted(x);
 	if (k === "properties" && x instanceof JsonObject) {
@@ -219,7 +231,7 @@ function leaves(
 		return union(terms);
 	}
 	if ((k === "allOf" || k === "anyOf" || k === "oneOf") && Array.isArray(x)) {
-		const each = x.map((m) => refuted(cx, m, parents, seen));
+		const each = x.map((m) => refuted(cx, m, parents, seen, left));
 		if (!each.every((t) => t !== undefined)) return undefined;
 		if (k === "allOf") return union(each);
 		// A value fails anyOf where it fails every member, and oneOf there too, or where two admit it.
@@ -374,7 +386,9 @@ export function accepts(cx: Ctx, s: JsonObject, x: Value): boolean | undefined {
 		const a =
 			x instanceof JsonObject && OBJECT_KEYWORDS.has(k)
 				? objectAccepts(cx, s, k, y, x)
-				: keywordAccepts(cx, k, y, x, nullable);
+				: Array.isArray(x) && ARRAY_KEYWORDS.has(k)
+					? arrayAccepts(s, k, x)
+					: keywordAccepts(cx, k, y, x, nullable);
 		if (a === false) return false;
 		if (a === undefined) decided = false;
 	}
@@ -470,6 +484,21 @@ function objectAccepts(
 		);
 	}
 	return undefined;
+}
+
+/**
+ * Whether one array keyword of a schema admits an array: the item counts; undefined for
+ * any other.
+ */
+function arrayAccepts(
+	s: JsonObject,
+	k: string,
+	x: Value[],
+): boolean | undefined {
+	if (k !== "minItems" && k !== "maxItems") return undefined;
+	const n = count(s, k);
+	if (n === undefined) return true;
+	return k === "minItems" ? x.length >= n : x.length <= n;
 }
 
 /**

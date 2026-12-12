@@ -74,14 +74,14 @@
       "ThenPrefix": {
         "description": "And one that evaluates items, by prefixItems.",
         "type": "array",
-        "if": { "contains": { "type": "string" } },
+        "if": { "contains": { "type": "string", "minLength": 1 } },
         "then": { "prefixItems": [{ "type": "string" }] },
         "unevaluatedItems": false
       },
       "ThenContains": {
         "description": "Or by contains.",
         "type": "array",
-        "if": { "contains": { "type": "string" } },
+        "if": { "contains": { "type": "string", "minLength": 1 } },
         "then": { "contains": { "type": "number" } },
         "unevaluatedItems": false
       },

@@ -30,7 +30,7 @@
         "additionalProperties": false
       },
       "OnlyA": { "type": "object", "properties": { "a": { "type": "string" } }, "additionalProperties": false },
-      "AlsoB": { "type": "object", "properties": { "b": { "type": "string" } } },
+      "AlsoB": { "type": "object", "properties": { "b": { "type": "string" } }, "required": ["b"] },
       "Choice": {
         "description": "A member that is only a $dynamicRef to a closed object admits no key another member names.",
         "oneOf": [{ "$dynamicRef": "#/components/schemas/OnlyA" }, { "$ref": "#/components/schemas/AlsoB" }]

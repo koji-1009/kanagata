@@ -14,6 +14,10 @@ export interface schemas {
 /** maxLength: 0 leaves the empty string, which both members admit. */
 export type Emptied = {
   a: {} | null;
+  b: {} | null;
+} | {
+  a: {} | null;
+  b?: never;
 };
 
 /** a passes both members; b only the first. */

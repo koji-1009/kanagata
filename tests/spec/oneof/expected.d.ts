@@ -9,6 +9,9 @@ export interface schemas {
   Dog: Dog;
   Pet: Pet;
   IdOrName: IdOrName;
+  Text: Text;
+  VerboseText: VerboseText;
+  Texts: Texts;
 }
 
 export type Cat = {
@@ -19,6 +22,34 @@ export type Dog = {
   bark: boolean;
 };
 
-export type Pet = Cat | Dog;
+export type Pet = Cat & ({
+  bark?: never;
+} | {
+  bark: string | number | null | unknown[] | Record<string, unknown>;
+}) | Dog & ({
+  meow?: never;
+} | {
+  meow: string | number | null | unknown[] | Record<string, unknown>;
+});
 
 export type IdOrName = number | string;
+
+export type Text = {
+  text: string;
+};
+
+export type VerboseText = {
+  text: string;
+  language: string;
+};
+
+/** Every VerboseText is a Text too, so it is in neither: the member admits no value. */
+export type Texts = Text & ({
+  text?: never;
+} | {
+  language?: never;
+} | {
+  text: number | boolean | null | unknown[] | Record<string, unknown>;
+} | {
+  language: number | boolean | null | unknown[] | Record<string, unknown>;
+});
