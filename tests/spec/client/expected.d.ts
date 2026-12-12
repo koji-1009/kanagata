@@ -159,7 +159,12 @@ export interface operations {
     responses: {
       200: {
         content: {
-          "text/event-stream": string;
+          "text/event-stream": {
+            data: string;
+            event?: string;
+            id?: string;
+            retry?: number;
+          }[];
         };
       };
     };

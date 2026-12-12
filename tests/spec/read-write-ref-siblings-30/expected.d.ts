@@ -25,5 +25,4 @@ export type NullableInput = {
   name: string;
 };
 
-/** So are properties beside it: a readOnly there leaves nothing out. */
 export type Labeled = Item;

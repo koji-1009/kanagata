@@ -475,36 +475,20 @@ test("a source URL that is not an absolute URL, or whose percent-encoding does n
 	}
 });
 
-test("an operationId is declared once for the same operation, and is an error for another", () => {
-	// A YAML alias is the node it names: the same operation, declared once.
-	const aliased = generate(
-		"openapi: 3.1.0\npaths:\n  /a: &a\n    get: { operationId: get, responses: {} }\n  /b: *a\n",
-	).code;
-	assert.equal(aliased.match(/^ {2}get: \{$/gm)?.length, 1, aliased);
-
-	// The same operation as a path's and a webhook's has two types, sent by either side.
+test("an Operation Object with an operationId reached again describes another operation, so its id is not unique", () => {
+	// A YAML alias is the node it names, under another path.
 	assert.equal(
 		error(
-			`{"openapi":"3.1.0","paths":{"/a":{"$ref":"#/components/pathItems/P"}},"webhooks":{"w":{"$ref":"#/components/pathItems/P"}},"components":{"pathItems":{"P":{"post":{"operationId":"p","requestBody":{"content":{"application/json":{"schema":{"type":"object","properties":{"id":{"type":"string","readOnly":true}}}}}}}}}}}`,
+			"openapi: 3.1.0\npaths:\n  /a: &a\n    get: { operationId: get, responses: {} }\n  /b: *a\n",
 		).message,
-		`#/webhooks/w/post: operation "p" is also #/paths/~1a/post, where its type differs; operations["p"] has one type`,
+		`#/paths/~1b/get: operationId "get" is also #/paths/~1a/get's; OpenAPI requires it to be unique`,
 	);
-
-	// So does an Operation Object under two paths by a YAML alias, with each path's parameters.
+	// A path's and a webhook's.
 	assert.equal(
 		error(
-			"openapi: 3.1.0\npaths:\n  /a/{id}:\n    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]\n    get: &op { operationId: thing, responses: {} }\n  /b:\n    get: *op\n",
+			`{"openapi":"3.1.0","paths":{"/a":{"$ref":"#/components/pathItems/P"}},"webhooks":{"w":{"$ref":"#/components/pathItems/P"}},"components":{"pathItems":{"P":{"post":{"operationId":"p"}}}}}`,
 		).message,
-		`#/paths/~1b/get: operation "thing" is also #/paths/~1a~1{id}/get, where its type differs; operations["thing"] has one type`,
-	);
-
-	// Its types are compared as declared: a $ref to a schema with readOnly or writeOnly is S
-	// in one view and SInput in the other (spec/op-id-shared has one without them).
-	assert.equal(
-		error(
-			`{"openapi":"3.1.0","paths":{"/a":{"$ref":"#/components/pathItems/P"}},"webhooks":{"w":{"$ref":"#/components/pathItems/P"}},"components":{"pathItems":{"P":{"post":{"operationId":"p","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/S"}}}}}}},"schemas":{"S":{"type":"object","properties":{"id":{"type":"string","readOnly":true}}}}}}`,
-		).message,
-		`#/webhooks/w/post: operation "p" is also #/paths/~1a/post, where its type differs; operations["p"] has one type`,
+		`#/webhooks/w/post: operationId "p" is also #/paths/~1a/post's; OpenAPI requires it to be unique`,
 	);
 });
 

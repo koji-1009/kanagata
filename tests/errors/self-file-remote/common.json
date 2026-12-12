@@ -1,0 +1,9 @@
+{
+  "openapi": "3.2.0",
+  "$self": "https://example.com/common.json",
+  "components": {
+    "schemas": {
+      "Error": { "type": "object", "properties": { "detail": { "$ref": "detail.json" } } }
+    }
+  }
+}

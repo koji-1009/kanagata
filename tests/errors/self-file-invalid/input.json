@@ -1,0 +1,9 @@
+{
+  "openapi": "3.2.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Error": { "$ref": "common.json#/components/schemas/Error" }
+    }
+  }
+}

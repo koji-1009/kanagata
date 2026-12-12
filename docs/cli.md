@@ -14,6 +14,7 @@ kanagata init -o src/api/client.ts                             # copy the client
 | `-o <path>`        | output file, its directories made as needed (`generate`: stdout; `init`: `./client.ts`)                    |
 | `--check`          | `generate`: compare with the `-o` file instead of writing                                                  |
 | `--loose-nullable` | `generate`: in 3.0, read `nullable: true` as "this schema or null"; see [`nullable`](types.md#nullable-30) |
+| `--binary-format`  | `generate`: in 3.1 and 3.2, read `format: binary` as bytes, as 3.0 does; see [Bytes](types.md#bytes)       |
 | `--omit-version`   | `generate`: leave the kanagata version out of the first line                                               |
 | `--force`          | `init`: overwrite an existing file                                                                         |
 | `-h`, `--help`     | print the usage                                                                                            |
@@ -25,7 +26,7 @@ kanagata init -o src/api/client.ts                             # copy the client
 - **Messages** go to stderr as `location: message`, `location: warning: message`, or, after the warnings, `location: info: message`: a note that a part of a schema is typed wider than it says for its size, past the items, values, keys or combinations kanagata writes (see [types](types.md#size)), which needs no change to the document. The location is `line:col` for JSON and YAML syntax, a JSON Pointer otherwise, and starts with the file's path relative to the document for other files (`schemas/User.yaml#/properties/id`, `common.json:3:5`).
 - **stdin** (`-`) has no location, so it cannot `$ref` other files.
 - **Format:** a document that starts with `{` is JSON, anything else YAML 1.2; a blank one is read as JSON, so it is a syntax error (`2:1: unexpected end of input`). A key repeated in one object is an error in both.
-- **YAML:** numbers keep their notation when it is a JSON number (`1.50` stays `1.50`); YAML-only forms become the number they mean (`0x1F` is `31`). An alias is the node it names, not a copy, so a Path Item shared by an alias is one Path Item (its operations are declared once); an alias inside the node it names is an error. The merge key `<<` is YAML 1.1, so it is an ordinary key, with a warning.
+- **YAML:** numbers keep their notation when it is a JSON number (`1.50` stays `1.50`); YAML-only forms become the number they mean (`0x1F` is `31`). An alias is the node it names, not a copy, as a `$ref` is: a Path Item shared by an alias under two paths describes an operation under each, so one with an `operationId` is an error, as OpenAPI requires the id to be unique (see [types](types.md)); an alias inside the node it names is an error. The merge key `<<` is YAML 1.1, so it is an ordinary key, with a warning.
 
 ## Library API
 
@@ -49,4 +50,4 @@ try {
 }
 ```
 
-`generate(src, source?, options?)` returns `{ code, warnings, infos }` (`infos` the notes the CLI prints as `info`, `{ at, msg }` as warnings are) and throws `GenerateError` (`e.name` is `"GenerateError"` for every `kind`). `source` is the document's absolute URL and `read(url)`, which returns the text of a file a `$ref` points to; without it, `$ref`s to other files are errors. A `url` that is not an absolute URL (`openapi.json`), or whose percent-encoding does not decode as UTF-8 (`file:///api%zz/openapi.json`), is an `input` error that names it. `options` is `{ looseNullable?: boolean; version?: string }`: `looseNullable` as `--loose-nullable`, and `version` the version the first line names, which it names only when given (the CLI passes its own).
+`generate(src, source?, options?)` returns `{ code, warnings, infos }` (`infos` the notes the CLI prints as `info`, `{ at, msg }` as warnings are) and throws `GenerateError` (`e.name` is `"GenerateError"` for every `kind`). `source` is the document's absolute URL and `read(url)`, which returns the text of a file a `$ref` points to; without it, `$ref`s to other files are errors. A `url` that is not an absolute URL (`openapi.json`), or whose percent-encoding does not decode as UTF-8 (`file:///api%zz/openapi.json`), is an `input` error that names it. `options` is `{ looseNullable?: boolean; binaryFormat?: boolean; version?: string }`: `looseNullable` as `--loose-nullable`, `binaryFormat` as `--binary-format`, and `version` the version the first line names, which it names only when given (the CLI passes its own).

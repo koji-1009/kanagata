@@ -22,7 +22,7 @@ const HELP = `kanagata - TypeScript types from OpenAPI 3.0 / 3.1 / 3.2 (JSON or 
 
 Usage:
   kanagata generate <openapi.json|yaml> [-o <out.d.ts>] [--check]
-                    [--loose-nullable] [--omit-version]
+                    [--loose-nullable] [--binary-format] [--omit-version]
   kanagata init [-o <client.ts>] [--force]
 
 Commands:
@@ -36,6 +36,9 @@ Options:
                  In 3.0, read nullable: true as "this schema or null", even
                  where OpenAPI 3.0.3 gives it no effect (no type, next to
                  $ref, an enum without null)
+  --binary-format
+                 In 3.1 and 3.2, read format: binary as bytes, as 3.0 does,
+                 where OpenAPI 3.1 gives it no effect
   --omit-version Leave the kanagata version out of the first line
   --force        Let init overwrite an existing file
   -h, --help     Show this help
@@ -148,6 +151,17 @@ test("generate to a file, then --check it", () => {
 	assert.equal(out.stderr, outOfDate);
 });
 
+test("--binary-format reads format: binary as bytes in 3.1", () => {
+	const src = readFileSync(
+		join(SPEC, "binary-format-31", "input.json"),
+		"utf8",
+	);
+	const { io, out } = memoryIo({ "api.json": src });
+	assert.equal(run(["generate", "api.json", "--binary-format"], io), 0);
+	assert.match(out.stdout, /text\?: Blob;/);
+	assert.match(out.stdout, /"\*\/\*": Blob;/);
+});
+
 test("--loose-nullable reads nullable as this schema or null", () => {
 	const dir = join(SPEC, "nullable-loose");
 	const src = readFileSync(join(dir, "input.json"), "utf8");
@@ -203,7 +217,6 @@ export type MaybeUser = User;
 
 export type Either = User | string;
 
-/** nullable next to $ref adds null, though 3.0 ignores the keywords there. */
 export type Owner = User;
 
 export type TypedOwner = User & Record<string, unknown>;

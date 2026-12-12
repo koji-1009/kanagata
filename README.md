@@ -57,7 +57,7 @@ kanagata generate - < openapi.yaml > src/api/schema.d.ts       # stdin to stdout
 kanagata init -o src/api/client.ts                             # copy the client into your project
 ```
 
-`--loose-nullable` reads 3.0 `nullable: true` as "this schema or null" (see [Generated types](#generated-types)). The file's first line names the kanagata version that wrote it (`--omit-version` leaves it out): after upgrading, a regenerated file that differs only in that line has the same types. Every option, the exit codes and messages, and `generate` as a library: [docs/cli.md](docs/cli.md).
+`--loose-nullable` reads 3.0 `nullable: true` as "this schema or null", and `--binary-format` reads 3.1 and 3.2 `format: binary` as bytes (see [Generated types](#generated-types)). The file's first line names the kanagata version that wrote it (`--omit-version` leaves it out): after upgrading, a regenerated file that differs only in that line has the same types. Every option, the exit codes and messages, and `generate` as a library: [docs/cli.md](docs/cli.md).
 
 ## Client
 
@@ -91,7 +91,9 @@ Config, call options, results, typing a wrapper, how requests are built, and err
 - Types follow what the schema accepts, not another generator's output. Equal tuple items and integers in a row are written with the helper types `repeated` and `integers` where that is shorter, the same types; the file declares the ones it uses.
 - Past the parts TypeScript checks quickly (a tuple of 9999 items, a union of 10,000 values, 1000 combinations in an intersection; `maxItems: 100000`, a pattern of 100,000 strings), a type is written wider, admitting every value the schema does, with an `info` note on stderr ([docs/types.md](docs/types.md#size)).
 - A schema with a `readOnly` / `writeOnly` property gets a second type for what is sent to the API (a path's request, a webhook's responses), `UserInput`.
-- In 3.0, `nullable: true` adds `null` to the `type` next to it, as OpenAPI 3.0.3 says, so it takes no effect without `type`, next to `$ref`, or past an `enum` without `null`. Many documents mean "this schema or null" instead; `--loose-nullable` reads them that way.
+- In 3.0, `nullable: true` adds `null` to the `type` next to it, as OpenAPI 3.0.3 and 3.0.4 say, so it takes no effect without `type`, next to `$ref`, or past an `enum` without `null`. Many documents mean "this schema or null" instead; `--loose-nullable` reads them that way.
+- In 3.1 and 3.2, bytes are `contentMediaType` / `contentEncoding`, and `format: binary` is a `string`, as OpenAPI 3.1 says; many 3.1 documents still mean bytes by it, and `--binary-format` reads them that way.
+- A sequential media type (`application/jsonl`, `text/event-stream`, `multipart/mixed`) is the array of its values, which the client reads and sends.
 
 Every rule, with `$ref` resolution and media types: [docs/types.md](docs/types.md).
 

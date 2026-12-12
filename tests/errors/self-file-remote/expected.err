@@ -1,0 +1,1 @@
+common.json#/components/schemas/Error/properties/detail: cannot read https://example.com/detail.json: only local files are read

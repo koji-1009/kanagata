@@ -262,7 +262,7 @@ test("query arrays in brackets format", async () => {
 	assert.equal(new URL(rec.request(0).url).search, "?ids%5B%5D=1&ids%5B%5D=2");
 });
 
-test("nested objects use deepObject, its brackets percent-encoded, and dates use ISO strings", async () => {
+test("a query object is its own properties (form, OpenAPI's default), an object or array in it JSON; dates use ISO strings", async () => {
 	const rec = recorder();
 	const when = new Date("2026-11-09T00:00:00Z");
 	await client(rec).get("/q", {
@@ -270,8 +270,19 @@ test("nested objects use deepObject, its brackets percent-encoded, and dates use
 	});
 	assert.equal(
 		new URL(rec.request(0).url).search,
+		"?name=n&tag=%5B%22a%22%2C%22b%22%5D&since=2026-11-09T00%3A00%3A00.000Z",
+	);
+});
+
+test("objectFormat deepObject names a query object's properties in brackets, percent-encoded", async () => {
+	const rec = recorder();
+	await client(rec, { objectFormat: "deepObject" }).get("/q", {
+		query: { filter: { name: "n", tag: ["a", "b"], skip: null } },
+	});
+	assert.equal(
+		new URL(rec.request(0).url).search,
 		// OpenAPI requires [ and ] percent-encoded (3.1.1, Appendix E).
-		"?filter%5Bname%5D=n&filter%5Btag%5D=a&filter%5Btag%5D=b&since=2026-11-09T00%3A00%3A00.000Z",
+		"?filter%5Bname%5D=n&filter%5Btag%5D=a&filter%5Btag%5D=b",
 	);
 });
 
@@ -361,7 +372,61 @@ test("a form body that is not an object throws TypeError", async () => {
 				message: `a ${contentType} body must be an object: ${JSON.stringify(body)}`,
 			});
 		}
+	// An array has no names to give fields.
+	for (const contentType of [
+		"multipart/form-data",
+		"application/x-www-form-urlencoded",
+	])
+		await assert.rejects(client(rec).post("/f", { body: [1], contentType }), {
+			name: "TypeError",
+			message: `a ${contentType} body must be an object: [1]`,
+		});
 	assert.equal(rec.requests.length, 0);
+});
+
+test("an array body for another multipart type is its parts in order, unnamed (OpenAPI 3.2)", async () => {
+	const rec = recorder();
+	const when = new Date("2026-11-10T00:00:00Z");
+	await client(rec).post("/f", {
+		body: [
+			{ a: 1 },
+			"two",
+			3,
+			when,
+			null,
+			new Blob(["img"], { type: "image/png" }),
+			new Blob(["raw"]),
+		],
+		contentType: "multipart/mixed",
+		headers: { "content-type": "multipart/mixed" }, // replaced: the boundary is needed
+	});
+	const req = rec.request(0);
+	const boundary = /^multipart\/mixed; boundary=(.+)$/.exec(
+		req.headers.get("content-type") ?? "",
+	)?.[1];
+	assert.ok(boundary);
+	const part = (type: string, content: string) =>
+		`--${boundary}\r\nContent-Type: ${type}\r\n\r\n${content}\r\n`;
+	assert.equal(
+		await req.text(),
+		[
+			part("application/json", '{"a":1}'),
+			part("text/plain", "two"),
+			part("text/plain", "3"),
+			part("text/plain", "2026-11-10T00:00:00.000Z"),
+			part("application/json", "null"),
+			part("image/png", "img"),
+			part("application/octet-stream", "raw"),
+			`--${boundary}--\r\n`,
+		].join(""),
+	);
+	await assert.rejects(
+		client(rec).post("/f", {
+			body: [undefined],
+			contentType: "multipart/mixed",
+		}),
+		{ name: "TypeError", message: "a multipart part cannot be undefined" },
+	);
 });
 
 test("objects and arrays inside query arrays are JSON in every arrayFormat", async () => {
@@ -526,10 +591,10 @@ test("a wildcard contentType (*/*, application/*) is not a content-type: the bod
 	assert.equal(rec.request(0).headers.get("content-type"), "application/json");
 	assert.equal(await rec.request(0).text(), '{"a":1}');
 	await client(rec).post("/a", {
-		body: new Blob(["x"], { type: "image/png" }),
+		body: new Blob(["x"], { type: "application/pdf" }),
 		contentType: "application/*",
 	});
-	assert.equal(rec.request(1).headers.get("content-type"), "image/png");
+	assert.equal(rec.request(1).headers.get("content-type"), "application/pdf");
 	// A string is sent as it is, as for any media type that is not JSON.
 	await client(rec).post("/a", { body: "hello", contentType: "*/*" });
 	assert.equal(await rec.request(2).text(), "hello");
@@ -549,6 +614,44 @@ test("a wildcard contentType (*/*, application/*) is not a content-type: the bod
 	});
 	assert.equal(await rec.request(4).text(), '{"a":1}');
 	assert.equal(rec.request(4).headers.get("content-type"), "application/json");
+});
+
+test("under a range, a body whose content-type the range does not cover is sent without one", async () => {
+	const rec = recorder();
+	await client(rec).post("/a", { body: "abc", contentType: "application/*" });
+	await client(rec).post("/a", {
+		body: new Blob(["x"], { type: "image/png" }),
+		contentType: "text/*",
+	});
+	await client(rec).post("/a", {
+		body: new URLSearchParams({ a: "1" }),
+		contentType: "text/*",
+	});
+	await client(rec).post("/a", { body: { a: 1 }, contentType: "text/*" });
+	await client(rec).post("/a", { body: "abc", contentType: "text/*" });
+	await client(rec).post("/a", {
+		body: new Uint8Array([1]),
+		contentType: "image/*",
+	});
+	assert.deepEqual(
+		rec.requests.map((r) => r.headers.get("content-type")),
+		[null, null, null, null, "text/plain;charset=UTF-8", null],
+	);
+	assert.deepEqual(
+		await Promise.all(rec.requests.slice(0, 5).map((r) => r.text())),
+		["abc", "x", "a=1", '{"a":1}', "abc"],
+	);
+	await assert.rejects(
+		client(rec).post("/a", {
+			body: new FormData(),
+			contentType: "application/*",
+		}),
+		{
+			name: "TypeError",
+			message:
+				"a FormData body is multipart/form-data, which application/* does not cover",
+		},
+	);
 });
 
 test("contentType: an object body is URL-encoded", async () => {
@@ -573,7 +676,8 @@ test("contentType: an object body is URL-encoded", async () => {
 	);
 	assert.equal(
 		await req.text(),
-		"q=a%20b&n=1&tags=x&tags=y&when=2026-11-10T00%3A00%3A00.000Z&meta%5Bk%5D=1",
+		// An object property is JSON, OpenAPI's default.
+		"q=a%20b&n=1&tags=x&tags=y&when=2026-11-10T00%3A00%3A00.000Z&meta=%7B%22k%22%3A1%7D",
 	);
 	await assert.rejects(
 		client(rec).post("/f", {
@@ -597,17 +701,20 @@ test("URL-encoded bodies follow arrayFormat and objectFormat, like queries", asy
 		body,
 		contentType,
 	});
-	await client(rec, { objectFormat: "json" }).post("/f", { body, contentType });
-	await client(rec, { objectFormat: "json" }).post("/f", {
+	await client(rec, { objectFormat: "deepObject" }).post("/f", {
 		body,
 		contentType,
-		objectFormat: "deepObject",
+	});
+	await client(rec, { objectFormat: "deepObject" }).post("/f", {
+		body,
+		contentType,
+		objectFormat: "form",
 	});
 	assert.deepEqual(await Promise.all(rec.requests.map((r) => r.text())), [
-		"address%5Bcity%5D=Tokyo&address%5Blines%5D=1&address%5Blines%5D=2&expand=a&expand=b",
-		"address%5Bcity%5D=Tokyo&address%5Blines%5D%5B%5D=1&address%5Blines%5D%5B%5D=2&expand%5B%5D=a&expand%5B%5D=b",
 		"address=%7B%22city%22%3A%22Tokyo%22%2C%22lines%22%3A%5B%221%22%2C%222%22%5D%7D&expand=a&expand=b",
+		"address=%7B%22city%22%3A%22Tokyo%22%2C%22lines%22%3A%5B%221%22%2C%222%22%5D%7D&expand%5B%5D=a&expand%5B%5D=b",
 		"address%5Bcity%5D=Tokyo&address%5Blines%5D=1&address%5Blines%5D=2&expand=a&expand=b",
+		"city=Tokyo&lines=%5B%221%22%2C%222%22%5D&expand=a&expand=b",
 	]);
 });
 
@@ -1105,6 +1212,147 @@ test("binary responses are Blobs; XML and other text types are text", async () =
 	assert.equal(await unnamed.text(), "bytes");
 });
 
+test("a sequential media type is read as the array of its values (OpenAPI 3.2)", async () => {
+	const read = async (type: string, body: string) =>
+		(
+			await client(
+				recorder(
+					() => new Response(body, { headers: { "content-type": type } }),
+				),
+			).get("/r")
+		).data;
+	for (const type of ["application/jsonl", "application/x-ndjson"])
+		assert.deepEqual(
+			await read(type, '{"a":1}\r\n\n[2]\n"three"\n'),
+			[{ a: 1 }, [2], "three"],
+			type,
+		);
+	for (const type of ["application/json-seq", "application/geo+json-seq"])
+		assert.deepEqual(
+			await read(type, '\x1e{"a":1}\n\x1e2\n'),
+			[{ a: 1 }, 2],
+			type,
+		);
+	assert.equal(await read("application/jsonl", ""), undefined);
+	await assert.rejects(
+		read("application/jsonl", '{"a":1}\n{oops\n'),
+		ResponseBodyError,
+	);
+	// Server-sent events as the HTML standard parses them.
+	assert.deepEqual(
+		await read(
+			"text/event-stream; charset=utf-8",
+			[
+				"﻿: a comment",
+				"event: add",
+				"data: one",
+				"data:two",
+				"id: 7",
+				"retry: 3000",
+				"unknown: x",
+				"",
+				"retry: soon",
+				"id: a\0b",
+				"data",
+				"",
+				"event: empty",
+				"",
+				"data: unterminated",
+			].join("\r\n"),
+		),
+		[
+			{ event: "add", id: "7", retry: 3000, data: "one\ntwo" },
+			// The last event ID holds; an id with NUL is ignored.
+			{ id: "7", data: "" },
+		],
+	);
+	assert.deepEqual(await read("text/event-stream", "data: x\n\n"), [
+		{ data: "x" },
+	]);
+	assert.equal(await read("text/event-stream", ""), undefined);
+	// Other multipart types: their parts in order, each by its own content-type.
+	const parts = (await read(
+		"multipart/mixed; boundary=b",
+		[
+			"preamble",
+			"--b",
+			"Content-Type: application/json",
+			"",
+			'{"a":1}',
+			"--b",
+			"",
+			"plain text",
+			"--b",
+			"content-type: image/png",
+			"",
+			"bytes",
+			"--b",
+			'Content-Disposition: attachment; filename="x"',
+			"",
+			"no type",
+			"--b--",
+			"epilogue",
+		].join("\r\n"),
+	)) as unknown[];
+	assert.deepEqual(parts.slice(0, 2), [{ a: 1 }, "plain text"]);
+	assert.ok(parts[2] instanceof Blob);
+	assert.equal(parts[2].type, "image/png");
+	assert.equal(await parts[2].text(), "bytes");
+	assert.equal(parts[3], "no type");
+	assert.equal(parts.length, 4);
+	assert.deepEqual(
+		await read(
+			'multipart/related; boundary="q b"',
+			"--q b\r\nContent-Type: text/plain\r\n\r\nx\r\n--q b--\r\n",
+		),
+		["x"],
+	);
+	assert.equal(await read("multipart/mixed; boundary=b", ""), undefined);
+	await assert.rejects(read("multipart/mixed", "--b\r\n\r\nx\r\n--b--"), {
+		name: "TypeError",
+		message: "a multipart/mixed response without a boundary",
+	});
+	await assert.rejects(read("multipart/mixed; boundary=b", "--b\r\n\r\nx"), {
+		name: "TypeError",
+		message: "a multipart/mixed response without its closing boundary",
+	});
+	// multipart/form-data is a form, read as its text.
+	assert.equal(await read("multipart/form-data; boundary=b", "--b--"), "--b--");
+});
+
+test("an array body for a sequential media type is sent as its values (OpenAPI 3.2)", async () => {
+	const rec = recorder();
+	const send = (contentType: string, body: unknown) =>
+		client(rec).post("/r", { contentType, body });
+	await send("application/jsonl", [{ a: 1 }, "two"]);
+	await send("application/json-seq", [1, [2]]);
+	await send("text/event-stream", [
+		{ data: "one\ntwo", retry: 3000, other: 1, id: "7", event: "add" },
+		{ data: "x", id: undefined },
+		{},
+	]);
+	await send("application/x-ndjson", '{"raw":true}\n');
+	const sent = await Promise.all(
+		rec.requests.map(async (r) => [
+			r.headers.get("content-type"),
+			await r.text(),
+		]),
+	);
+	assert.deepEqual(sent, [
+		["application/jsonl", '{"a":1}\n"two"\n'],
+		["application/json-seq", "\x1e1\n\x1e[2]\n"],
+		[
+			"text/event-stream",
+			"event: add\nid: 7\nretry: 3000\ndata: one\ndata: two\n\ndata: x\n\ndata: \n\n",
+		],
+		["application/x-ndjson", '{"raw":true}\n'],
+	]);
+	await assert.rejects(send("application/jsonl", { a: 1 }), {
+		name: "TypeError",
+		message: 'a application/jsonl body must be an array: {"a":1}',
+	});
+});
+
 test("cookie parameters are sent in the cookie header", async () => {
 	const rec = recorder();
 	await client(rec).get("/c", {
@@ -1118,10 +1366,10 @@ test("cookie parameters are sent in the cookie header", async () => {
 			none: null,
 		},
 	});
-	// The values path and header parameters take, each part encoded.
+	// The form style, exploded, OpenAPI's default for cookies, each part encoded.
 	assert.equal(
 		rec.request(0).headers.get("cookie"),
-		"session=a%20b%3Bc; n=1; ids=1,x%2Cy; point=x,1,y,a%20b",
+		"session=a%20b%3Bc; n=1; ids=1&ids=x%2Cy; x=1&y=a%20b",
 	);
 	await client(rec).get("/c", { cookie: { skip: undefined } });
 	assert.equal(rec.request(1).headers.has("cookie"), false);

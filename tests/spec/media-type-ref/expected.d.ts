@@ -32,8 +32,10 @@ export interface paths {
       responses: {
         200: {
           content: {
-            "text/event-stream": string;
-            "application/jsonl": Blob;
+            "text/event-stream": {
+              data?: never;
+            }[];
+            "application/jsonl": Item[];
           };
           itemContent: {
             "text/event-stream": {

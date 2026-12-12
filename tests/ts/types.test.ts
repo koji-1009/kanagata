@@ -749,7 +749,13 @@ export async function binary(): Promise<void> {
 
 export async function parseAs(): Promise<void> {
 	const auto = await api.get("/events");
-	if (auto.status === 200) expectType<Equal<typeof auto.data, string>>();
+	if (auto.status === 200)
+		expectType<
+			Equal<
+				typeof auto.data,
+				{ data: string; event?: string; id?: string; retry?: number }[]
+			>
+		>();
 	const stream = await api.get("/events", { parseAs: "stream" });
 	expectType<Equal<typeof stream.data, ReadableStream<Uint8Array> | null>>();
 	const text = await api.get("/things/{id}", {

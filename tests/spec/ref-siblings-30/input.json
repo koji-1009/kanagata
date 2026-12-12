@@ -29,7 +29,7 @@
         "properties": {
           "base": { "$ref": "#/components/schemas/Base", "readOnly": true },
           "both": { "$ref": "#/components/schemas/Base", "allOf": [{ "readOnly": true }] },
-          "old": { "$ref": "#/components/schemas/Base", "description": "description next to $ref is read; deprecated is not.", "deprecated": true },
+          "old": { "$ref": "#/components/schemas/Base", "description": "description and deprecated next to $ref are ignored, as 3.0 says.", "deprecated": true },
           "stamp": { "type": "string", "readOnly": true }
         }
       },

@@ -13,5 +13,4 @@ export type Kinds = {
   notA?: unknown;
 };
 
-/** In 3.0 the keywords next to $ref are ignored: the kinds they declare are not read in the target, whose not TypeScript cannot say alone. */
 export type Picked = unknown;

@@ -57,14 +57,12 @@ export type Base = {
   id?: string;
 };
 
-/** In 3.0, keywords next to $ref are ignored. */
 export type Ext = Base;
 
 /** readOnly next to $ref is ignored too: base is sent and returned. */
 export type Holder = {
   base?: Base;
   both?: Base;
-  /** description next to $ref is read; deprecated is not. */
   old?: Base;
   stamp?: string;
 };
@@ -73,7 +71,6 @@ export type Holder = {
 export type HolderInput = {
   base?: Base;
   both?: Base;
-  /** description next to $ref is read; deprecated is not. */
   old?: Base;
 };
 

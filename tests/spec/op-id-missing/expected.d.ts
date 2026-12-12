@@ -7,14 +7,16 @@ export interface paths {
         200: {};
       };
     };
-    put: {
-      responses: {
-        204: {};
-      };
-    };
+    put: operations[""];
   };
 }
 
-export interface operations {}
+export interface operations {
+  "": {
+    responses: {
+      204: {};
+    };
+  };
+}
 
 export interface schemas {}

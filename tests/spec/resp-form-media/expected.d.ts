@@ -14,7 +14,7 @@ export interface paths {
         200: {
           content: {
             "application/x-www-form-urlencoded": string;
-            "multipart/mixed": string;
+            "multipart/form-data": string;
           };
         };
       };

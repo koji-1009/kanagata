@@ -229,14 +229,10 @@ export const absent = (key: string): Ty => ({
 });
 
 /**
- * Structural equality. References to two views of a schema differ only where `views` says
- * the schema's views differ: always (`true`), never (`false`), or for the schemas in it.
+ * Structural equality. References to two views of a schema differ where `views` says the
+ * views differ (`true`), or never (`false`).
  */
-export function equal(
-	a: Ty,
-	b: Ty,
-	views: boolean | ReadonlySet<string> = true,
-): boolean {
+export function equal(a: Ty, b: Ty, views = true): boolean {
 	if (a === b) return true;
 	const eq = (x: Ty, y: Ty) => equal(x, y, views);
 	// Both lists have the same length when their items are compared.
@@ -262,8 +258,7 @@ export function equal(
 			return (
 				b.kind === "ref" &&
 				a.schema === b.schema &&
-				(a.view === b.view ||
-					(typeof views === "boolean" ? !views : !views.has(a.schema)))
+				(a.view === b.view || !views)
 			);
 		case "opRef":
 			return b.kind === "opRef" && a.id === b.id;

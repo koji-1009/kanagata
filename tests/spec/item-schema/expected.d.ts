@@ -6,8 +6,11 @@ export interface paths {
       responses: {
         200: {
           content: {
-            "application/jsonl": Blob;
-            "text/event-stream": string;
+            "application/jsonl": Event[];
+            "text/event-stream": {
+              data: string;
+              event?: string;
+            }[];
             "application/json": Event[];
           };
           itemContent: {
@@ -23,7 +26,7 @@ export interface paths {
     post: {
       requestBody?: {
         content: {
-          "application/x-ndjson": Blob;
+          "application/x-ndjson": EventInput[];
         };
         itemContent: {
           "application/x-ndjson": EventInput;
