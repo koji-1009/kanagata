@@ -16,8 +16,48 @@
         "oneOf": [{ "type": "boolean", "if": { "minLength": 1 } }, { "const": true }]
       },
       "SameObject": {
-        "description": "Only literals and null are left out: an object two members list stays, as null does not.",
+        "description": "An object two members list is left out, as null is.",
         "oneOf": [{ "enum": [{ "a": 1 }, null, "x"] }, { "enum": [{ "a": 1 }, null, "y"] }]
+      },
+      "SameObjectKeyOrder": {
+        "description": "Objects are compared by value: their keys in any order, numbers by value.",
+        "oneOf": [{ "const": { "a": 1, "b": 2 } }, { "const": { "b": 2, "a": 1.0 } }, { "const": "x" }]
+      },
+      "SameArray": {
+        "description": "So is an array two members list.",
+        "oneOf": [{ "enum": [[1, "a"], "x"] }, { "enum": [[1, "a"], "y"] }]
+      },
+      "SameEmptyObject": {
+        "description": "And the empty object.",
+        "oneOf": [{ "const": {} }, { "const": {} }, { "const": "x" }]
+      },
+      "ObjectByKind": {
+        "description": "A member that admits the object by its kind keeps it: TypeScript has no type for the objects but one.",
+        "oneOf": [{ "enum": [{ "a": 1 }, "x"] }, { "type": "object" }]
+      },
+      "ObjectUndecided": {
+        "description": "An object a member lists beside a keyword kanagata does not decide for it (an if) counts as not admitted there: it stays.",
+        "oneOf": [{ "enum": [{ "a": 1 }, "x"] }, { "enum": [{ "a": 1 }], "if": { "minProperties": 2 } }]
+      },
+      "ObjectBesideKeywords": {
+        "description": "Object keywords beside the enum that admit the object leave it the one value: it is left out.",
+        "oneOf": [
+          { "enum": [{ "a": 1 }, "x"] },
+          { "enum": [{ "a": 1 }, "y"], "required": ["a"], "properties": { "a": { "type": "integer" } } }
+        ]
+      },
+      "ObjectPropertyDoc": {
+        "description": "The one value keeps the descriptions of the properties beside it.",
+        "enum": [{ "a": 1 }],
+        "properties": { "a": { "type": "integer", "description": "The a." } }
+      },
+      "OneValueByKeywords": {
+        "description": "So is the one object two members' keywords admit, listed by neither: {} for additionalProperties: false and maxProperties: 0.",
+        "oneOf": [{ "type": "object", "additionalProperties": false }, { "type": "object", "maxProperties": 0 }, { "const": "x" }]
+      },
+      "ArrayBesideKeywords": {
+        "description": "Array keywords decide nothing here: an array beside minItems stays.",
+        "oneOf": [{ "enum": [[1], "x"] }, { "enum": [[1], "y"], "minItems": 1 }]
       }
     }
   }

@@ -1,44 +1,41 @@
 // `oneOf`: a value only one member admits.
 //
 // A TypeScript union admits a value any member admits. Where TypeScript can say what a
-// member does not admit, each member leaves out what another admits too: a literal or
-// `null` two members list (`shared`), and among members that ask only for keys, the
-// objects with all of another's (`exclusive`).
+// member does not admit, each member leaves out what another admits too: a value two
+// members list (`shared`), and among members that ask only for keys, the objects with all
+// of another's (`exclusive`).
 
-import { get, JsonObject, parse, stringsIn, type Value } from "./json.ts";
+import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { accepts, sameValue } from "./not.ts";
 import type { Ctx } from "./pointer.ts";
 import {
 	absent,
 	inter,
+	jsonValueKey,
 	literal,
+	literalValue,
 	NEVER,
 	type Prop,
 	type Ty,
 	UNKNOWN,
 	union,
-	valueIdentity,
 } from "./ty.ts";
 import { asserted, isAnnotation, REFS, refsAndAnnotations } from "./vocab.ts";
 
 /**
- * oneOf admits a value only one member admits, so a literal or `null` two members
- * admit is in neither. It is left out of the members that list it; one that admits it
- * by its kind (`string` for `"a"`) keeps it in their union, as TypeScript cannot leave
- * it out of that; `boolean` is `true | false`, which it can. A member counts a value
- * only where its schema (of `schemas`) says it admits it (`accepts`): its type admits
- * more where TypeScript cannot say what a keyword leaves out (an `if` it ignores).
- * Other members, refs among them, are not counted.
+ * oneOf admits a value only one member admits, so a value (a literal, `null`, an object
+ * or array) two members list is in neither. It is left out of the members that list it;
+ * one that admits it by its kind (`string` for `"a"`, an object type for `{ a: 1 }`)
+ * keeps it in their union, as TypeScript cannot leave it out of that; `boolean` is
+ * `true | false`, which it can. A member counts a value only where its schema (of
+ * `schemas`) says it admits it (`accepts`): its type admits more where TypeScript cannot
+ * say what a keyword leaves out (an `if` it ignores). Other members, refs among them,
+ * are not counted.
  */
 export function shared(cx: Ctx, schemas: Value[], tys: Ty[]): Ty[] {
 	const listed = (t: Ty): Ty[] => (t.kind === "union" ? t.items : [t]);
-	// A literal or null by its value (`1` is `1.0`), so that each is counted once per member.
-	const key = (m: Ty): string | undefined =>
-		m.kind === "null"
-			? "null"
-			: m.kind === "lit"
-				? valueIdentity(m)
-				: undefined;
+	// A value by its value (`1` is `1.0`, `{ a, b }` is `{ b, a }`), so that each is counted once per member.
+	const key = jsonValueKey;
 	const values = tys.flatMap(listed);
 	const members = tys.map((t) => booleansListed(listed(t), values));
 	// The members that list each value, and of those listed by two, the members whose
@@ -56,8 +53,7 @@ export function shared(cx: Ctx, schemas: Value[], tys: Ty[]): Ty[] {
 	const drop = count((i, m) => {
 		if (!listedTwice.has(key(m) as string)) return false;
 		const s = schemas[i];
-		const x = m.kind === "lit" ? parse(m.text) : null;
-		return s instanceof JsonObject && accepts(cx, s, x) === true;
+		return s instanceof JsonObject && accepts(cx, s, literalValue(m)) === true;
 	});
 	if (drop.size === 0) return tys;
 	return members.map((ms) =>

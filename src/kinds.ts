@@ -75,7 +75,7 @@ function ofKind(cx: Ctx, s: JsonObject, kind: string): Ty {
  * otherwise those its keywords for the kind admit, its `$ref` target (that alone in 3.0)
  * and `$dynamicRef` target,
  * all its `allOf` members, one of its `anyOf` members and one of its `oneOf` members (a
- * literal or `null` two of them admit is in none; see `shared`), and, where TypeScript
+ * value two of them admit is in none; see `shared`), and, where TypeScript
  * can say them, those its `not` leaves (`refuted`, `excluded`) and its `if` / `then` /
  * `else` admit (`refuted`). A `not` or `if` it cannot say is ignored, as the member's own
  * type ignores it, with a warning. `parents` are the schemas `m` is a member of (not

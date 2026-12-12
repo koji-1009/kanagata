@@ -1,6 +1,12 @@
 // Intermediate representation of TypeScript types, and its normalization.
 
-import { type JsonNumber, JsonObject, toJson, type Value } from "./json.ts";
+import {
+	type JsonNumber,
+	JsonObject,
+	parse,
+	toJson,
+	type Value,
+} from "./json.ts";
 
 export interface Prop {
 	readonly key: string;
@@ -1084,6 +1090,29 @@ function mergeObjects(items: Ty[]): Ty[] {
 		(t): t is Extract<Ty, { kind: "object" }> => t.kind === "object",
 	);
 	if (objects.length < 2) return items;
+	// The one value `literal` made, where every other object type admits it: still that value.
+	const value = objects.find((o) => literalObjects.has(o));
+	const admits = (o: Extract<Ty, { kind: "object" }>): boolean =>
+		o.props.every((p) => {
+			const q = value?.props.find((q) => q.key === p.key);
+			return q === undefined
+				? p.optional
+				: jsonValueKey(inter([q.ty, p.ty])) === jsonValueKey(q.ty);
+		});
+	if (value !== undefined && objects.every((o) => o === value || admits(o))) {
+		// With the descriptions the other object types give its properties.
+		const described: Ty = {
+			kind: "object",
+			props: value.props.map((q) => {
+				const doc = objects
+					.flatMap((o) => o.props)
+					.find((p) => p.key === q.key && p.doc !== undefined)?.doc;
+				return doc === undefined ? q : { ...q, doc };
+			}),
+		};
+		literalObjects.add(described);
+		return [...items.filter((t) => t.kind !== "object"), described];
+	}
 	const props: Prop[] = [];
 	for (const o of objects)
 		for (const p of o.props) {
@@ -1521,7 +1550,7 @@ const literalObjects = new WeakSet<Ty>();
  * The key of the one JSON value a type admits, as `literal` makes it: a literal by its value,
  * an object by its keys in any order, an array by its items; undefined for another type.
  */
-function jsonValueKey(t: Ty): string | undefined {
+export function jsonValueKey(t: Ty): string | undefined {
 	if (t.kind === "lit") return `lit${valueKey(t)}`;
 	if (t.kind === "null") return "null";
 	if (t.kind === "map")
@@ -1544,6 +1573,16 @@ function jsonValueKey(t: Ty): string | undefined {
 
 /** The key of the JSON value of a type `literal` makes (`jsonValueKey`): equal for equal values. */
 export const valueIdentity = (t: Ty): string => jsonValueKey(t) as string;
+
+/** The one JSON value of a type `jsonValueKey` gives a key for, as `literal` makes it. */
+export function literalValue(t: Ty): Value {
+	if (t.kind === "lit") return parse(t.text);
+	if (t.kind === "null") return null;
+	if (t.kind === "map") return new JsonObject();
+	if (t.kind === "tuple") return t.items.map(literalValue);
+	const props = (t as Extract<Ty, { kind: "object" }>).props;
+	return new JsonObject(props.map((p) => [p.key, literalValue(p.ty)]));
+}
 
 /**
  * Whether a type is the JSON value of `v`, a type `literal` made: of that one value (`1`

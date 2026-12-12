@@ -65,7 +65,6 @@ export type PropertyRef = {
   a: Small & 1;
   b?: number;
 } | {
-  a?: Small;
   b: 1;
 };
 
