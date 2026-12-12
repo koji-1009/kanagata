@@ -14,6 +14,7 @@ import { render } from "./template.ts";
 import {
 	array,
 	BLOB,
+	lit,
 	NUMBER,
 	object,
 	opRef,
@@ -319,12 +320,22 @@ function operation(
 				`the path has {${name}}, which no path parameter declares; OpenAPI requires one for each`,
 			);
 	const groups: Prop[] = [];
+	// The styles the client needs from the call: a path's operation is called.
+	const styles: Prop[] = [];
 	for (const loc of LOCATIONS) {
 		// `in: querystring` is OpenAPI 3.2.
 		if (loc === "querystring" && !cx.v32) continue;
 		const props: Prop[] = [];
+		const fields: StyledField[] = [];
 		for (const [p, pAt, base, pDoc] of params) {
 			if (p.str("in") !== loc) continue;
+			if (path !== undefined && loc !== "querystring")
+				fields.push(
+					cx.withBase(base, () => ({
+						name: p.str("name") as string,
+						...paramStyle(cx, loc, p, pAt),
+					})),
+				);
 			// OpenAPI requires a path parameter's required to be true: the path needs it.
 			const required = booleanAt(p, pAt, "required");
 			const optional = loc !== "path" && !required;
@@ -336,6 +347,8 @@ function operation(
 			if (whole) groups.push(documented(loc, ty, optional, pDoc));
 			else props.push(documented(p.str("name") as string, ty, optional, pDoc));
 		}
+		const style = styleGroup(fields, loc === "query");
+		if (style !== undefined) styles.push(prop(loc, style));
 		if (props.length === 0) continue;
 		groups.push({
 			key: loc,
@@ -344,6 +357,7 @@ function operation(
 		});
 	}
 	if (groups.length > 0) fields.push(prop("parameters", object(groups)));
+	if (styles.length > 0) fields.push(prop("style", object(styles)));
 
 	const rawBody = o.get("requestBody");
 	if (rawBody !== undefined && hasBody) {
@@ -355,12 +369,14 @@ function operation(
 				throw new DiagError(bodyAt, "a request body must have content");
 			// An empty content describes no representation: no body can be passed.
 			const c = cx.inMode(sent, () => content(cx, body, bodyAt, false));
+			const style = path === undefined ? [] : bodyStyles(cx, body, bodyAt);
 			fields.push(
 				documented(
 					"requestBody",
 					object([
 						prop("content", c.content ?? object([])),
 						...(c.items === undefined ? [] : [prop("itemContent", c.items)]),
+						...(style.length === 0 ? [] : [prop("style", object(style))]),
 					]),
 					!booleanAt(body, bodyAt, "required"),
 					// A Request Body Object has no `deprecated`.
@@ -521,6 +537,278 @@ function collectParam(
 	const param: Param = [p, pAt, cx.base, doc(p, described)];
 	if (slot >= 0) out[slot] = param;
 	else out.push(param);
+}
+
+/**
+ * A parameter or form field and the style it is serialized in, where that differs from
+ * its default; `scalar` when its schema admits no object or array.
+ */
+interface StyledField {
+	name: string;
+	literal?: string;
+	scalar: boolean;
+}
+
+/** Each location's default style, and the styles OpenAPI defines for it. */
+const PARAM_STYLES: Record<string, { fallback: string; styles: string[] }> = {
+	path: { fallback: "simple", styles: ["simple", "label", "matrix"] },
+	query: {
+		fallback: "form",
+		styles: ["form", "spaceDelimited", "pipeDelimited", "deepObject"],
+	},
+	header: { fallback: "simple", styles: ["simple"] },
+	// `cookie` is OpenAPI 3.2.
+	cookie: { fallback: "form", styles: ["form", "cookie"] },
+};
+
+/** Styles that write a scalar otherwise than the default of their location does. */
+const SCALAR_STYLES = new Set(["label", "matrix", "cookie"]);
+
+/**
+ * Styles under which a scalar is written as the default writes it (`name=value`), in a
+ * query and in a form: one of them may stand for every field, scalars without one too.
+ */
+const SAME_FOR_SCALARS = new Set([
+	"form",
+	"form-unexploded",
+	"spaceDelimited",
+	"pipeDelimited",
+	"deepObject",
+]);
+
+/**
+ * The style a parameter declares, as the call names it, where it serializes the values
+ * its schema admits otherwise than its location's default; a parameter with `content` is
+ * serialized by its media type. A style OpenAPI does not define for the location, or a
+ * combination it marks n/a, is not one: the default applies.
+ */
+function paramStyle(
+	cx: Ctx,
+	loc: string,
+	p: JsonObject,
+	at: string,
+): Omit<StyledField, "name"> {
+	const declared = styleFields(p, at);
+	const s = p.get("schema");
+	if (s === undefined) return { scalar: false };
+	const scalar = scalarOnly(cx, s, new Set());
+	const rule = PARAM_STYLES[loc] as { fallback: string; styles: string[] };
+	const style = declared.style ?? rule.fallback;
+	if (!rule.styles.includes(style) || (style === "cookie" && !cx.v32))
+		return { scalar };
+	// allowReserved: in a query before 3.2; in 3.2 wherever the style percent-encodes.
+	const reserved =
+		declared.allowReserved === true &&
+		(cx.v32 ? loc !== "header" && style !== "cookie" : loc === "query");
+	const literal = styleLiteral(style, declared.explode, reserved);
+	if (literal === undefined || literal === rule.fallback) return { scalar };
+	if (scalar && !reserved && !SCALAR_STYLES.has(style)) return { scalar };
+	return { literal, scalar };
+}
+
+/**
+ * The styles of a URL-encoded request body's fields, by media type, and of a
+ * multipart/form-data one's in 3.1 and later (3.0 ignores them there): a field whose
+ * Encoding Object has style, explode or allowReserved is serialized as a query parameter
+ * of that style, which is `form` when left out; one without them, by its content type.
+ */
+function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
+	// A request body has content, which `content` has read.
+	const declared = body.get("content") as Value;
+	const base = child(at, "content");
+	const out: Prop[] = [];
+	for (const [mt, raw] of objectAt(declared, base, "content").entries) {
+		const form = essence(mt) === "application/x-www-form-urlencoded";
+		if (!form && !(essence(mt) === "multipart/form-data" && cx.refSiblings))
+			continue;
+		const mAt = child(base, mt);
+		const style = mediaType(cx, raw, mAt, (m) => {
+			const encoding = m.get("encoding");
+			if (encoding === undefined) return undefined;
+			const eAt = child(mAt, "encoding");
+			const named = objectAt(encoding, eAt, "encoding").entries;
+			const [props, closed] = formProperties(cx, m.get("schema"));
+			const fields: StyledField[] = [];
+			for (const [name, schema] of props) {
+				const enc = named.find(([n]) => n === name)?.[1];
+				const scalar = scalarOnly(cx, schema, new Set());
+				fields.push({ name, scalar, ...fieldStyle(enc, child(eAt, name)) });
+			}
+			for (const [name, enc] of named)
+				if (!props.has(name))
+					fields.push({
+						name,
+						scalar: false,
+						...fieldStyle(enc, child(eAt, name)),
+					});
+			// Without the reserved expansion of a URL, a field's style says nothing of a scalar.
+			for (const f of fields)
+				if (f.scalar && (!form || !f.literal?.endsWith("+reserved")))
+					delete f.literal;
+			return styleGroup(fields, closed && named.every(([n]) => props.has(n)));
+		});
+		if (style !== undefined) out.push(prop(mt, style));
+	}
+	return out;
+}
+
+/** The style an Encoding Object declares, if it declares one (style, explode or allowReserved). */
+function fieldStyle(enc: Value | undefined, at: string): { literal?: string } {
+	if (enc === undefined) return {};
+	const declared = styleFields(objectAt(enc, at, "an encoding"), at);
+	if (
+		declared.style === undefined &&
+		declared.explode === undefined &&
+		declared.allowReserved === undefined
+	)
+		return {};
+	const style = declared.style ?? "form";
+	if (!(PARAM_STYLES.query as { styles: string[] }).styles.includes(style))
+		return {};
+	const literal = styleLiteral(
+		style,
+		declared.explode,
+		declared.allowReserved === true,
+	);
+	return literal === undefined ? {} : { literal };
+}
+
+/**
+ * The properties a form's schema names, and whether it admits no others
+ * (`additionalProperties: false`): only those of the schema itself, through `$ref`s.
+ */
+function formProperties(
+	cx: Ctx,
+	written: Value | undefined,
+): [Map<string, Value>, boolean] {
+	let s = written;
+	for (let r = str(s, "$ref"); r !== undefined; r = str(s, "$ref"))
+		s = cx.tryLocate(r)?.value;
+	const named = get(s, "properties");
+	const props = new Map(named instanceof JsonObject ? named.entries : []);
+	return [props, get(s, "additionalProperties") === false];
+}
+
+/** A Parameter's or Encoding Object's style, explode and allowReserved, each where given. */
+function styleFields(
+	owner: JsonObject,
+	at: string,
+): { style?: string; explode?: boolean; allowReserved?: boolean } {
+	const style = owner.get("style");
+	if (style !== undefined && typeof style !== "string")
+		throw new DiagError(child(at, "style"), "style must be a string");
+	const out: { style?: string; explode?: boolean; allowReserved?: boolean } =
+		{};
+	if (style !== undefined) out.style = style;
+	if (owner.get("explode") !== undefined)
+		out.explode = booleanAt(owner, at, "explode");
+	if (owner.get("allowReserved") !== undefined)
+		out.allowReserved = booleanAt(owner, at, "allowReserved");
+	return out;
+}
+
+/**
+ * The name a call gives a style: the style, with `-exploded` or `-unexploded` where
+ * explode is not its default (true for form and cookie), and `+reserved` for
+ * allowReserved. deepObject has no explode (3.2: no effect; 3.0 and 3.1 define it only
+ * exploded); spaceDelimited and pipeDelimited exploded are undefined, so none.
+ */
+function styleLiteral(
+	style: string,
+	explode: boolean | undefined,
+	reserved: boolean,
+): string | undefined {
+	const exploding = style === "form" || style === "cookie";
+	const e = explode ?? exploding;
+	if ((style === "spaceDelimited" || style === "pipeDelimited") && e)
+		return undefined;
+	const name =
+		style === "deepObject" || e === exploding
+			? style
+			: `${style}-${e ? "exploded" : "unexploded"}`;
+	return reserved ? `${name}+reserved` : name;
+}
+
+/**
+ * The styles of fields that differ from their default: one literal when every field has
+ * it, or is a scalar it writes as the default does, and `shorthand` allows one (each
+ * field the call can send is among `fields`); by name otherwise; undefined for none.
+ */
+function styleGroup(fields: StyledField[], shorthand: boolean): Ty | undefined {
+	const styled = fields.filter((f) => f.literal !== undefined);
+	const first = styled[0]?.literal;
+	if (first === undefined) return undefined;
+	if (
+		shorthand &&
+		fields.every(
+			(f) =>
+				f.literal === first ||
+				(f.literal === undefined && f.scalar && SAME_FOR_SCALARS.has(first)),
+		)
+	)
+		return lit(JSON.stringify(first));
+	return object(
+		styled.map((f) => prop(f.name, lit(JSON.stringify(f.literal)))),
+	);
+}
+
+/**
+ * Whether a schema admits only scalars, no object or array, as its `type`, `enum`,
+ * `const`, `$ref` and composition say; any other schema may be an object or array.
+ * `seen` holds the schemas it is within, so a cycle is not followed again.
+ */
+function scalarOnly(cx: Ctx, s: Value | undefined, seen: Set<Value>): boolean {
+	if (!(s instanceof JsonObject) || seen.has(s)) return false;
+	seen.add(s);
+	try {
+		return scalarSchema(cx, s, seen);
+	} finally {
+		seen.delete(s);
+	}
+}
+
+function scalarSchema(cx: Ctx, s: JsonObject, seen: Set<Value>): boolean {
+	const r = s.str("$ref");
+	if (r !== undefined) {
+		const target = cx.tryLocate(r);
+		if (
+			target !== undefined &&
+			cx.withBase(target.base, () => scalarOnly(cx, target.value, seen))
+		)
+			return true;
+		// OpenAPI 3.0 ignores the keywords beside a $ref.
+		if (!cx.refSiblings) return false;
+	}
+	const type = s.get("type");
+	const types =
+		typeof type === "string" ? [type] : Array.isArray(type) ? type : undefined;
+	if (
+		types !== undefined &&
+		!types.includes("object") &&
+		!types.includes("array")
+	)
+		return true;
+	const values = s.get("enum");
+	if (Array.isArray(values) && values.every((v) => !isComposite(v)))
+		return true;
+	if (s.get("const") !== undefined && !isComposite(s.get("const") as Value))
+		return true;
+	const all = s.get("allOf");
+	if (Array.isArray(all) && all.some((m) => scalarOnly(cx, m, seen)))
+		return true;
+	return ["anyOf", "oneOf"].some((k) => {
+		const members = s.get(k);
+		return (
+			Array.isArray(members) &&
+			members.length > 0 &&
+			members.every((m) => scalarOnly(cx, m, seen))
+		);
+	});
+}
+
+/** Whether a JSON value is an object or array. */
+function isComposite(v: Value): boolean {
+	return v instanceof JsonObject || Array.isArray(v);
 }
 
 /** Lower-cases ASCII letters only, so non-ASCII names never match a reserved header. */

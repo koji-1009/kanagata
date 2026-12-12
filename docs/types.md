@@ -18,6 +18,34 @@
 - A `requestBody` on DELETE is kept, in 3.0 too, although OpenAPI 3.0 has consumers ignore a body where HTTP leaves its meaning open (3.0.4 names DELETE): fetch sends it, 3.1 permits it (while advising against it), and APIs require one (GitHub's, in its 3.0 description as in its 3.1 one), whose calls could not be made without it.
 - A response with an empty `content`, like one without `content`, has no `content` in its type: `304: {}`.
 
+## Styles
+
+A path's operation whose parameters or form fields declare a serialization other than OpenAPI's defaults has it in its type, for the call to name (see [client.md](client.md#styles)); the client follows the defaults for the others.
+
+```ts
+get: {
+  parameters: { query?: { created?: { gte?: number } | number; limit?: number } };
+  style: { query: "deepObject" };
+  responses: …;
+};
+post: {
+  requestBody?: {
+    content: { "application/x-www-form-urlencoded": { metadata?: { [key: string]: string } } };
+    style: { "application/x-www-form-urlencoded": { metadata: "deepObject" } };
+  };
+  responses: …;
+};
+```
+
+- A parameter's `style`, `explode` and `allowReserved` are read against its location's defaults: `form`, exploded, in a query and a cookie; `simple`, not exploded, in a path and a header; `allowReserved` false. One whose declaration writes the values its schema admits as the default does is left out: a scalar is written alike by every query style, and by `simple` exploded or not, so it has a style only for `label`, `matrix`, `cookie` and `allowReserved`. A schema admits only scalars where its `type` (or `enum`, `const`, `$ref`, `allOf`, or every member of `anyOf` / `oneOf`) says so; any other may be an object or array. A parameter defined by `content` has none.
+- A style is named as its literal says: the style, `-exploded` or `-unexploded` where `explode` is not its default (true for `form` and `cookie`, false for the others), and `+reserved` for `allowReserved`. `deepObject` has no explode: OpenAPI 3.2 says it has no effect, and 3.0 and 3.1 define only the exploded one.
+- `allowReserved` is read in a query in 3.0 and 3.1, as they say; in 3.2 wherever the style percent-encodes (a query, a path, a cookie in the `form` style), not in a header or the `cookie` style.
+- A style OpenAPI does not define for the location (`matrix` in a query, `deepObject` in a path, `cookie` before 3.2), and a combination its style table marks n/a (`spaceDelimited` or `pipeDelimited` exploded), is read as the location's default.
+- A form body's fields: an `application/x-www-form-urlencoded` media type's, and a `multipart/form-data` one's in 3.1 and 3.2 (3.0 ignores `style` there). A field whose Encoding Object has `style`, `explode` or `allowReserved` is serialized as a query parameter of that style, `form` where `style` is left out; one without them by its content type, an object as JSON. So such a field has a style, `form` too, unless it is a scalar (a scalar is written alike either way, but with `allowReserved` in a URL-encoded body). `allowReserved` has no effect in multipart. The styles are `requestBody.style`, by media type.
+- One style stands for a whole location (`query: "deepObject"`) where every parameter in it has that style, or is a scalar the style writes as the default does (under `form`, `form-unexploded`, `spaceDelimited`, `pipeDelimited` or `deepObject`); for a form body, also only where its schema names every field (`additionalProperties: false`, the encodings all among its properties). Otherwise the styles are by name.
+- `webhooks` and callbacks have no styles: the client does not call them.
+- A `style` that is not a string, and an `explode` or `allowReserved` that is not a boolean, is an error.
+
 ## Webhooks
 
 A webhook (`webhooks`, 3.1 and 3.2) is a request the API sends to a receiver the API consumer implements, and the responses the API expects back. `webhooks` is read in 3.1 and 3.2 documents only: it is no field of OpenAPI 3.0. A webhook's types are a path operation's with the directions swapped:

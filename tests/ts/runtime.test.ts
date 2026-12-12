@@ -53,6 +53,7 @@ interface LooseInit extends RequestOptions {
 	body?: unknown;
 	contentType?: string;
 	parseAs?: ParseAs;
+	style?: Record<string, string | Record<string, string>>;
 }
 interface LooseResult {
 	status: number;
@@ -206,7 +207,7 @@ test("a missing path parameter throws PathParameterError, a TypeError", async ()
 test("a path parameter that would change the path throws PathParameterError, a TypeError", async () => {
 	const rec = recorder();
 	// The URL parser resolves `.` and `..` segments (encoded or not), and `""` empties one.
-	for (const name of [".", "..", "", []]) {
+	for (const name of [".", "..", "", [], { x: null }]) {
 		await assert.rejects(
 			client(rec).get("/files/{name}/meta", { path: { name } }),
 			(e) => {
@@ -727,6 +728,299 @@ test("objectFormat json sends query objects as JSON too", async () => {
 		new URL(rec.request(0).url).search,
 		"?filter=%7B%22q%22%3A%22x%22%7D",
 	);
+});
+
+test("a query parameter's style is the one the call names, as OpenAPI's style table writes it", async () => {
+	const rec = recorder();
+	await client(rec).get("/q", {
+		query: {
+			created: { gte: 1, lt: 5, skip: null },
+			expand: ["a", null, "b"],
+			items: [{ price: "p", qty: 2, at: new Date("2026-11-10T00:00:00Z") }],
+			one: "x",
+			limit: 3,
+			tags: ["x", "y z", null],
+			words: ["a", "b"],
+			pipes: ["a", "b"],
+			point: { R: 100, G: 200, B: null },
+			spaced: { R: 1, G: 2 },
+			nested: [{ k: 1 }],
+			formula: "a/b?c=d&e#f[g]+h%20i%",
+			empty: [],
+			none: {},
+			skip: undefined,
+			absent: null,
+		},
+		style: {
+			query: {
+				absent: "pipeDelimited",
+				created: "deepObject",
+				expand: "deepObject",
+				items: "deepObject",
+				one: "deepObject",
+				tags: "form-unexploded",
+				words: "spaceDelimited",
+				pipes: "pipeDelimited",
+				point: "form-unexploded",
+				spaced: "spaceDelimited",
+				nested: "form-unexploded",
+				formula: "form+reserved",
+				empty: "deepObject",
+				none: "form-unexploded",
+				skip: "deepObject",
+			},
+		},
+	});
+	assert.equal(
+		new URL(rec.request(0).url).search,
+		"?" +
+			[
+				"created%5Bgte%5D=1&created%5Blt%5D=5",
+				// Arrays under deepObject are indexed, as Stripe reads them; OpenAPI leaves them undefined.
+				"expand%5B0%5D=a&expand%5B2%5D=b",
+				"items%5B0%5D%5Bprice%5D=p&items%5B0%5D%5Bqty%5D=2&items%5B0%5D%5Bat%5D=2026-11-10T00%3A00%3A00.000Z",
+				"one=x",
+				"limit=3",
+				"tags=x,y%20z",
+				"words=a%20b",
+				"pipes=a%7Cb",
+				"point=R,100,G,200",
+				"spaced=R%201%20G%202",
+				"nested=%7B%22k%22%3A1%7D",
+				// Reserved expansion keeps reserved characters and percent-encoded triples, but not
+				// those the query's own syntax needs: # [ ] & = +.
+				"formula=a/b?c%3Dd%26e%23f%5Bg%5D%2Bh%20i%25",
+			].join("&"),
+	);
+});
+
+test("a style for a whole location applies to each of its parameters; the others follow arrayFormat and objectFormat", async () => {
+	const rec = recorder();
+	await client(rec).get("/q", {
+		query: { created: { gte: 1 }, limit: 3, expand: ["a"] },
+		style: { query: "deepObject" },
+	});
+	await client(rec, { objectFormat: "json", arrayFormat: "comma" }).get("/q", {
+		query: { a: { x: 1 }, b: { x: 1 }, c: [1, 2], d: [1, 2] },
+		style: { query: { a: "deepObject", c: "deepObject" } },
+		objectFormat: "json",
+	});
+	await client(rec).get("/q", {
+		query: { constructor: { x: 1 } },
+		style: { query: { a: "deepObject" } },
+	});
+	assert.deepEqual(
+		rec.requests.map((r) => new URL(r.url).search),
+		[
+			"?created%5Bgte%5D=1&limit=3&expand%5B0%5D=a",
+			"?a%5Bx%5D=1&b=%7B%22x%22%3A1%7D&c%5B0%5D=1&c%5B1%5D=2&d=1,2",
+			// A name is looked up among the call's own: `constructor` has no style.
+			"?x=1",
+		],
+	);
+});
+
+test("a style cannot serialize a Blob", async () => {
+	const rec = recorder();
+	for (const value of [
+		new Blob(["x"]),
+		[new Blob(["x"])],
+		{ f: new Blob(["x"]) },
+	])
+		await assert.rejects(
+			client(rec).get("/q", {
+				query: { f: value },
+				style: { query: { f: "form-unexploded" } },
+			}),
+			{
+				name: "TypeError",
+				message: "a Blob cannot be serialized in a style: f",
+			},
+		);
+	await assert.rejects(
+		client(rec).get("/q", {
+			query: { f: { g: new Blob(["x"]) } },
+			style: { query: "deepObject" },
+		}),
+		{
+			name: "TypeError",
+			message: "a Blob cannot be serialized in a style: f[g]",
+		},
+	);
+	assert.equal(rec.requests.length, 0);
+});
+
+test("path, header and cookie parameters in the styles the call names", async () => {
+	const rec = recorder();
+	await client(rec).get(
+		"/p/{s}/{l}{le}{la}/{m}{m2}{me}{ma}{mo}{mx}/{se}/{sa}/{r}/{lo}",
+		{
+			path: {
+				s: ["a", "b"],
+				l: ["a", "b"],
+				le: { x: 1, y: 2 },
+				la: ["a", "b"],
+				m: "v",
+				m2: "",
+				me: ["a", "b"],
+				mo: { x: 1, y: 2 },
+				mx: { x: 1, y: 2 },
+				se: { x: 1, y: "a b" },
+				r: "a:b@c d",
+				lo: { x: 1 },
+				ma: ["a", "b"],
+				sa: ["a", "b"],
+			},
+			header: { "x-point": { x: 1, y: 2 }, "x-plain": { x: 1, y: 2 } },
+			cookie: {
+				s: "a%20b",
+				ids: ["1", null, "2"],
+				p: { x: 1, y: 2 },
+				u: ["1", "2"],
+				uo: { x: 1, y: 2 },
+				fu: { x: 1, y: "a b" },
+				fr: "a/b:c d",
+				empty: [],
+			},
+			style: {
+				path: {
+					l: "label",
+					le: "label-exploded",
+					la: "label-exploded",
+					m: "matrix",
+					m2: "matrix",
+					me: "matrix-exploded",
+					mo: "matrix",
+					mx: "matrix-exploded",
+					se: "simple-exploded",
+					r: "simple+reserved",
+					lo: "label",
+					ma: "matrix",
+					sa: "simple-exploded",
+				},
+				header: { "x-point": "simple-exploded" },
+				cookie: {
+					s: "cookie",
+					ids: "cookie",
+					p: "cookie",
+					u: "cookie-unexploded",
+					uo: "cookie-unexploded",
+					fu: "form-unexploded",
+					fr: "form+reserved",
+					empty: "cookie",
+				},
+			},
+		},
+	);
+	const req = rec.request(0);
+	assert.equal(
+		new URL(req.url).pathname,
+		"/v1/p/a,b/.a,b.x=1.y=2.a.b/;m=v;m2;me=a;me=b;ma=a,b;mo=x,1,y,2;x=1;y=2/x=1,y=a%20b/a,b/a:b@c%20d/.x,1",
+	);
+	assert.equal(req.headers.get("x-point"), "x=1,y=2");
+	assert.equal(req.headers.get("x-plain"), "x,1,y,2");
+	assert.equal(
+		req.headers.get("cookie"),
+		// The cookie style (OpenAPI 3.2) joins pairs with "; " and encodes nothing.
+		"s=a%20b; ids=1; ids=2; x=1; y=2; u=1,2; uo=x,1,y,2; fu=x,1,y,a%20b; fr=a/b:c%20d",
+	);
+	await assert.rejects(
+		client(rec).get("/p/{l}", {
+			path: { l: [] },
+			style: { path: { l: "label" } },
+		}),
+		{
+			name: "PathParameterError",
+			message: "path parameter l would change the path: []",
+		},
+	);
+});
+
+test("a URL-encoded body's fields in the styles the call names; the others by their type", async () => {
+	const rec = recorder();
+	const contentType = "application/x-www-form-urlencoded";
+	await client(rec).post("/f", {
+		body: {
+			amount: 1,
+			metadata: { k: "v" },
+			expand: ["a", "b"],
+			items: [{ price: "p" }],
+			note: "a/b c",
+			list: ["x", "y"],
+			point: { R: 1 },
+			other: { a: 1 },
+		},
+		contentType,
+		style: {
+			body: {
+				metadata: "deepObject",
+				expand: "deepObject",
+				items: "deepObject",
+				note: "form+reserved",
+				list: "form",
+				point: "form",
+			},
+		},
+	});
+	await client(rec).post("/f", {
+		body: { amount: 1, metadata: { k: "v" } },
+		contentType,
+		style: { body: "deepObject" },
+	});
+	assert.deepEqual(await Promise.all(rec.requests.map((r) => r.text())), [
+		"amount=1&metadata%5Bk%5D=v&expand%5B0%5D=a&expand%5B1%5D=b&items%5B0%5D%5Bprice%5D=p&note=a/b%20c&list=x&list=y&R=1&other=%7B%22a%22%3A1%7D",
+		"amount=1&metadata%5Bk%5D=v",
+	]);
+});
+
+test("a multipart/form-data body's fields in the styles the call names: its name-value pairs as fields, not percent-encoded", async () => {
+	const rec = recorder();
+	await client(rec).post("/f", {
+		body: {
+			tags: ["a b", "c"],
+			meta: { k: 1, j: 2 },
+			deep: { k: "v w" },
+			pipes: ["a", "b"],
+			note: "a/b c",
+			file: new Blob(["img"], { type: "image/png" }),
+			title: "x",
+		},
+		contentType: "multipart/form-data",
+		style: {
+			body: {
+				tags: "form-unexploded",
+				meta: "form",
+				deep: "deepObject",
+				pipes: "pipeDelimited",
+				note: "form+reserved",
+			},
+		},
+	});
+	await client(rec).post("/f", {
+		body: { file: new Blob(["img"]), deep: { k: "v" } },
+		contentType: "multipart/form-data",
+		style: { body: "deepObject" },
+	});
+	const form = await rec.request(0).formData();
+	assert.deepEqual(
+		[...form.entries()].map(([k, v]) => [
+			k,
+			typeof v === "string" ? v : "Blob",
+		]),
+		[
+			["tags", "a b,c"],
+			["k", "1"],
+			["j", "2"],
+			["deep[k]", "v w"],
+			["pipes", "a|b"],
+			["note", "a/b c"],
+			["file", "Blob"],
+			["title", "x"],
+		],
+	);
+	const second = await rec.request(1).formData();
+	assert.ok(second.get("file") instanceof Blob);
+	assert.equal(second.get("deep[k]"), "v");
 });
 
 test("contentType: an object body becomes FormData for multipart", async () => {

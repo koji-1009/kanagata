@@ -23,6 +23,8 @@ import type * as Missing from "../spec/object-required-optional/expected";
 import type * as OneOfRequired from "../spec/oneof-required/expected";
 import type * as Cookies from "../spec/params-header-cookie/expected";
 import type * as Querystring from "../spec/params-querystring/expected";
+import type * as Styles from "../spec/params-style/expected";
+import type * as Styles32 from "../spec/params-style-32/expected";
 import type * as Derived from "../spec/read-write-allof/expected";
 import type * as ReadWrite from "../spec/read-write-only/expected";
 import type * as RefSiblings from "../spec/ref-siblings-31/expected";
@@ -591,6 +593,142 @@ export async function unionAcrossServers(
 	await s.post(path, { baseUrl: "https://uploads.example.com" });
 	// @ts-expect-error /assets must be given its server
 	await s.post(path);
+}
+
+export async function declaredStyles(): Promise<void> {
+	const s = createClient<Styles.paths>({ baseUrl: "https://api.test" });
+	// A call names the styles its operation declares, as the generator writes them.
+	await s.get("/charges", {
+		query: { created: { gte: 1 }, expand: ["a"] },
+		style: { query: "deepObject" },
+	});
+	await s.get("/charges", { style: { query: "deepObject" } });
+	// @ts-expect-error the declared styles must be named, a parameter given or not
+	await s.get("/charges");
+	// @ts-expect-error the declared styles must be named
+	await s.get("/charges", { query: { created: 1 } });
+	// @ts-expect-error a style is the declared one
+	await s.get("/charges", { style: { query: "form" } });
+	// @ts-expect-error a typo is still rejected beside it
+	await s.get("/charges", { style: { query: "deepObject" }, qurey: {} });
+	await s.get("/vaults", {
+		style: {
+			query: {
+				metadata: "deepObject",
+				tags: "form-unexploded",
+				words: "spaceDelimited",
+				formula: "form+reserved",
+			},
+		},
+	});
+	await s.get("/vaults", {
+		style: {
+			// @ts-expect-error every declared style is named
+			query: { metadata: "deepObject" },
+		},
+	});
+	await s.get("/items/{id}/{range}/{point}", {
+		path: { id: "1", range: "r", point: { x: 1 } },
+		style: {
+			path: { range: "label", point: "matrix-exploded" },
+			header: { "X-Point": "simple-exploded" },
+			cookie: { prefs: "form-unexploded" },
+		},
+	});
+	// An operation that declares none takes none.
+	await s.get("/plain", { query: { ids: ["a"] } });
+	// @ts-expect-error an operation that declares no style takes none
+	await s.get("/plain", { style: { query: "deepObject" } });
+
+	// A form body's styles go with its media type.
+	await s.post("/charges", {
+		contentType: "application/x-www-form-urlencoded",
+		body: { metadata: { k: "v" } },
+		style: { body: "deepObject" },
+	});
+	// @ts-expect-error the form's declared styles must be named
+	await s.post("/charges", {
+		contentType: "application/x-www-form-urlencoded",
+		body: { metadata: { k: "v" } },
+	});
+	// A URLSearchParams is sent as it is; a multipart body here (3.0) has no styles.
+	await s.post("/charges", { body: new URLSearchParams("a=1") });
+	await s.post("/charges", {
+		contentType: "multipart/form-data",
+		body: { expand: ["a"] },
+	});
+	await s.post("/charges");
+
+	const s32 = createClient<Styles32.paths>({ baseUrl: "https://api.test" });
+	await s32.post("/customers", {
+		contentType: "application/x-www-form-urlencoded",
+		body: { name: "n" },
+		style: {
+			body: { metadata: "deepObject", items: "form", note: "form+reserved" },
+		},
+	});
+	await s32.post("/customers", {
+		contentType: "multipart/form-data",
+		body: { tags: ["a"] },
+		style: { body: { tags: "form-unexploded" } },
+	});
+	await s32.get("/files/{path}", {
+		path: { path: "a/b" },
+		style: {
+			path: { path: "simple+reserved" },
+			query: "deepObject",
+			cookie: {
+				session: "cookie",
+				prefs: "cookie-unexploded",
+				theme: "form+reserved",
+			},
+		},
+	});
+}
+
+interface StyledUnionPaths {
+	"/a": {
+		get: {
+			parameters: { query?: { x?: { k?: string } } };
+			style: { query: "deepObject" };
+			responses: { 204: Record<never, never> };
+		};
+	};
+	"/b": {
+		get: {
+			parameters: { query?: { y?: string[] } };
+			style: { query: "deepObject" };
+			responses: { 204: Record<never, never> };
+		};
+	};
+	"/c": {
+		get: {
+			parameters: { query?: { x?: { k?: string }; y?: string[] } };
+			style: { query: { x: "deepObject" } };
+			responses: { 204: Record<never, never> };
+		};
+	};
+}
+
+export async function unionOfStyledPaths(
+	same: "/a" | "/b",
+	other: "/a" | "/c",
+	plain: "/charges" | "/plain",
+): Promise<void> {
+	const u = createClient<StyledUnionPaths>({ baseUrl: "https://api.test" });
+	// Paths that declare the same styles share a call.
+	await u.get(same, { style: { query: "deepObject" } });
+	// Paths that declare different styles cannot: the styles of one would be sent for the
+	// other (here /c's y would go as deepObject).
+	// @ts-expect-error no style serves both
+	await u.get(other, { style: { query: "deepObject" } });
+	// @ts-expect-error no style serves both
+	await u.get(other, { style: { query: { x: "deepObject" } } });
+	const s = createClient<Styles.paths>({ baseUrl: "https://api.test" });
+	// @ts-expect-error no style serves both
+	await s.get(plain, { style: { query: "deepObject" } });
+	// @ts-expect-error no style serves both
+	await s.get(plain);
 }
 
 interface UnionPaths {

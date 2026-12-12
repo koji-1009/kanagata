@@ -1,0 +1,11 @@
+{
+  "openapi": "3.0.3",
+  "paths": {
+    "/r": {
+      "get": {
+        "parameters": [{ "name": "q", "in": "query", "style": 1, "schema": { "type": "object" } }],
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  }
+}
