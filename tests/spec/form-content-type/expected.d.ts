@@ -45,6 +45,7 @@ export interface paths {
             objs?: Objs;
             ranged?: string;
             upper?: Record<string, unknown>;
+            bad?: Record<string, unknown>;
           };
         };
         style: {
@@ -58,6 +59,7 @@ export interface paths {
             styled: "deepObject";
             maybe: "application/json";
             ranged: `text/${string}` | `${string}/${string}`;
+            bad: "form";
           };
         };
       };

@@ -25,7 +25,8 @@
                   "maybe": { "type": ["array", "null"], "items": { "type": "string" } },
                   "objs": { "$ref": "#/components/schemas/Objs" },
                   "ranged": { "type": "string" },
-                  "upper": { "type": "object" }
+                  "upper": { "type": "object" },
+                  "bad": { "type": "object" }
                 },
                 "required": ["sdp"]
               },
@@ -44,7 +45,8 @@
                 "maybe": { "contentType": "application/json" },
                 "objs": { "contentType": "application/json" },
                 "ranged": { "contentType": "Text/*; charset=utf-8, */*" },
-                "upper": { "contentType": "Application/JSON" }
+                "upper": { "contentType": "Application/JSON" },
+                "bad": { "style": "matrix", "contentType": "application/xml" }
               }
             }
           }

@@ -700,6 +700,7 @@ export async function declaredContentTypes(): Promise<void> {
 			styled: "deepObject",
 			maybe: "application/json",
 			ranged: "text/markdown",
+			bad: "form",
 		},
 	} as const;
 	await f.post("/calls", {
