@@ -80,7 +80,7 @@ const events = await api.get("/events", { parseAs: "stream" }); // events.data: 
 ```
 
 - `api.get`, `api.post`, … take the path template and the operation's parameters and body; a method of `additionalOperations` (3.2) goes through `api.request("COPY", …)`.
-- Parameters and form fields are serialized by OpenAPI's defaults. Where an operation declares another `style`, `explode` or `allowReserved`, the call names it, as the types require (`style: { query: "deepObject" }`), and the client serializes each one so.
+- Parameters and form fields are serialized by OpenAPI's defaults. Where an operation declares another `style`, `explode` or `allowReserved`, or a form field another content type, the call names it, as the types require (`style: { query: "deepObject" }`, `style: { body: { sdp: "application/sdp" } }`), and the client serializes each one so.
 - The result is `{ status, ok, data, response }`, a union over the statuses fetch returns: each one the operation documents, the others of a range (`4XX`) or `default`, and without `default`, the undocumented ones, whose `data` is `unknown`. Comparing `status` narrows `data` to that status's body; `ok` narrows to the 2xx results, which include an undocumented 2xx unless `2XX` or `default` covers it. HTTP error statuses never throw.
 - `kanagata init` copies the client's source into your project to edit as you like.
 
@@ -95,7 +95,7 @@ Config, call options, results, typing a wrapper, how requests are built, and err
 - In 3.0, `nullable: true` adds `null` to the `type` next to it, as OpenAPI 3.0.3 and 3.0.4 say, so it takes no effect without `type`, next to `$ref`, or past an `enum` without `null`. Many documents mean "this schema or null" instead; `--loose-nullable` reads them that way.
 - In 3.1 and 3.2, bytes are `contentMediaType` / `contentEncoding`, and `format: binary` is a `string`, as OpenAPI 3.1 says; many 3.1 documents still mean bytes by it, and `--binary-format` reads them that way.
 - A sequential media type (`application/jsonl`, `text/event-stream`, `multipart/mixed`) is the array of its values, which the client reads and sends.
-- An operation's `style` holds the serialization its parameters and form fields declare where it differs from OpenAPI's defaults: the client has no document at run time, so a call names it.
+- An operation's `style` holds the serialization its parameters and form fields declare where it differs from OpenAPI's defaults (a style, a form field's content type): the client has no document at run time, so a call names it.
 
 Every rule, with `$ref` resolution and media types: [docs/types.md](docs/types.md).
 
@@ -103,6 +103,8 @@ Every rule, with `$ref` resolution and media types: [docs/types.md](docs/types.m
 
 - Runtime validation (use `onData`), middleware (wrap `config.fetch`), per-operation functions, framework bindings, mocks.
 - Serializing a parameter by its `content` media type: such a parameter (other than `application/x-www-form-urlencoded`) is typed `string`, and the call passes the serialized text.
+- An Encoding Object's `headers`, and its own `encoding`, `prefixEncoding` and `itemEncoding` (3.2) for the parts inside a part: a part is sent with its `Content-Type` only.
+- A form field's default content type that its value does not show: `application/octet-stream` for a field without `type` (3.1, 3.2) or a string with `contentEncoding` (3.0: `format: byte`), with `Content-Transfer-Encoding` in multipart; such a field is sent by its value ([docs/client.md](docs/client.md#details)).
 - An operation's `security` (and the document's `securitySchemes`) and a response's `links`, which are not read: set credentials in `headers` or `config.fetch`.
 - Fetching `$ref`s over the network; finding another file by its `$self` (3.2), since files are read by where they are; Swagger 2.0.
 - Pathological inputs: looping `$ref`s outside schemas (a parameter that is a `$ref` to itself), nesting thousands of levels deep, or exponential expansion may crash (exit code 3) or not finish. A schema that reaches itself without an object, array or tuple in between (`A: { $ref: A }`) is an error ([docs/types.md](docs/types.md#ref)).

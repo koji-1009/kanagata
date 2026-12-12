@@ -17,6 +17,7 @@ import type * as ArrayLength from "../spec/array-length/expected";
 import type * as Basic from "../spec/basic/expected";
 import type * as Api from "../spec/client/expected";
 import type * as Composition from "../spec/composition-with-type/expected";
+import type * as FormTypes from "../spec/form-content-type/expected";
 import type * as Methods32 from "../spec/methods-32/expected";
 import type * as NumericRanges from "../spec/numeric-ranges/expected";
 import type * as Missing from "../spec/object-required-optional/expected";
@@ -683,6 +684,71 @@ export async function declaredStyles(): Promise<void> {
 				theme: "form+reserved",
 			},
 		},
+	});
+}
+
+export async function declaredContentTypes(): Promise<void> {
+	const f = createClient<FormTypes.paths>({ baseUrl: "https://api.test" });
+	const style = {
+		body: {
+			sdp: "application/sdp",
+			meta: "application/json; charset=utf-8",
+			doc: "text/csv",
+			any: "text/markdown",
+			rows: "application/xml",
+			wild: "application/x-anything",
+			styled: "deepObject",
+			maybe: "application/json",
+			ranged: "text/markdown",
+		},
+	} as const;
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		// Under a range that covers JSON types, the value or its text; null is left out.
+		body: { sdp: "v=0", wild: "x", maybe: null, ranged: "# a" },
+		style,
+	});
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0" },
+		// @ts-expect-error a range names a media type, not a style
+		style: { body: { ...style.body, wild: "deepObject" } },
+	});
+	// A field that declares a content type other than JSON is the text of that type.
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0", doc: "a,b", rows: ["<r/>"], meta: { k: 1 } },
+		style,
+	});
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		// @ts-expect-error doc is sent as CSV or XML text, which the call writes
+		body: { sdp: "v=0", doc: { k: 1 } },
+		style,
+	});
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0" },
+		// @ts-expect-error a content type the field does not declare
+		style: { body: { ...style.body, doc: "application/json" } },
+	});
+	// @ts-expect-error the declared content types must be named
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0" },
+	});
+	// A FormData carries its own.
+	await f.post("/calls", { body: new FormData() });
+	// A JSON type keeps the field's type; another multipart type names its own.
+	await f.put("/calls", {
+		contentType: "application/x-www-form-urlencoded",
+		body: { id: "a" },
+		style: { body: { id: "application/json" } },
+	});
+	await f.put("/calls", {
+		contentType: "multipart/mixed",
+		body: { a: "<a/>" },
+		style: { body: { a: "application/xml" } },
 	});
 }
 

@@ -8,8 +8,8 @@ import {
 	METHODS,
 } from "./client.ts";
 import { get, JsonObject, str, stringsIn, type Value } from "./json.ts";
-import { type Ctx, child, DiagError } from "./pointer.ts";
-import { doc, docText, schema } from "./schema.ts";
+import { type Ctx, child, DiagError, type Located } from "./pointer.ts";
+import { binaryAt, doc, docText, schema } from "./schema.ts";
 import { render } from "./template.ts";
 import {
 	array,
@@ -25,6 +25,7 @@ import {
 	type Ty,
 	tuple,
 	UNKNOWN,
+	union,
 	type View,
 } from "./ty.ts";
 
@@ -546,6 +547,8 @@ function collectParam(
 interface StyledField {
 	name: string;
 	literal?: string;
+	/** The content types a form field declares, which the call names one of (see `fieldMedia`). */
+	media?: Ty;
 	scalar: boolean;
 }
 
@@ -607,10 +610,12 @@ function paramStyle(
 }
 
 /**
- * The styles of a URL-encoded request body's fields, by media type, and of a
- * multipart/form-data one's in 3.1 and later (3.0 ignores them there): a field whose
- * Encoding Object has style, explode or allowReserved is serialized as a query parameter
- * of that style, which is `form` when left out; one without them, by its content type.
+ * The styles and content types of a form body's fields, by media type, as its Encoding
+ * Objects declare them. A field whose Encoding Object has style, explode or allowReserved
+ * is serialized as a query parameter of that style, `form` when left out: in a URL-encoded
+ * body, and in a multipart/form-data one in 3.1 and later (3.0 ignores them there). Any
+ * other field of a URL-encoded or multipart body is serialized by its content type
+ * (`fieldMedia`).
  */
 function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 	// A request body has content, which `content` has read.
@@ -619,8 +624,9 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 	const out: Prop[] = [];
 	for (const [mt, raw] of objectAt(declared, base, "content").entries) {
 		const form = essence(mt) === "application/x-www-form-urlencoded";
-		if (!form && !(essence(mt) === "multipart/form-data" && cx.refSiblings))
-			continue;
+		if (!form && !essence(mt).startsWith("multipart/")) continue;
+		const styled =
+			form || (essence(mt) === "multipart/form-data" && cx.refSiblings);
 		const mAt = child(base, mt);
 		const style = mediaType(cx, raw, mAt, (m) => {
 			const encoding = m.get("encoding");
@@ -628,23 +634,41 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 			const eAt = child(mAt, "encoding");
 			const named = objectAt(encoding, eAt, "encoding").entries;
 			const [props, closed] = formProperties(cx, m.get("schema"));
-			const fields: StyledField[] = [];
-			for (const [name, schema] of props) {
-				const enc = named.find(([n]) => n === name)?.[1];
+			const field = (name: string, schema: Value | undefined): StyledField => {
 				const scalar = scalarOnly(cx, schema, new Set());
-				fields.push({ name, scalar, ...fieldStyle(enc, child(eAt, name)) });
-			}
-			for (const [name, enc] of named)
-				if (!props.has(name))
-					fields.push({
-						name,
-						scalar: false,
-						...fieldStyle(enc, child(eAt, name)),
-					});
-			// Without the reserved expansion of a URL, a field's style says nothing of a scalar.
-			for (const f of fields)
-				if (f.scalar && (!form || !f.literal?.endsWith("+reserved")))
-					delete f.literal;
+				const enc = named.find(([n]) => n === name)?.[1];
+				if (enc === undefined) return { name, scalar };
+				const eNameAt = child(eAt, name);
+				const e = objectAt(enc, eNameAt, "an encoding");
+				const declared = styleFields(e, eNameAt);
+				const contentType = e.get("contentType");
+				if (contentType !== undefined && typeof contentType !== "string")
+					throw new DiagError(
+						child(eNameAt, "contentType"),
+						"contentType must be a string",
+					);
+				if (
+					styled &&
+					(declared.style !== undefined ||
+						declared.explode !== undefined ||
+						declared.allowReserved !== undefined)
+				) {
+					const literal = fieldStyle(declared);
+					// Without the reserved expansion of a URL, a style says nothing of a scalar.
+					return literal === undefined ||
+						(scalar && (!form || !literal.endsWith("+reserved")))
+						? { name, scalar }
+						: { name, scalar, literal };
+				}
+				const media =
+					contentType === undefined
+						? undefined
+						: fieldMedia(cx, contentType, schema);
+				return media === undefined ? { name, scalar } : { name, scalar, media };
+			};
+			const fields = [...props].map(([name, schema]) => field(name, schema));
+			for (const [name] of named)
+				if (!props.has(name)) fields.push(field(name, undefined));
 			return styleGroup(fields, closed && named.every(([n]) => props.has(n)));
 		});
 		if (style !== undefined) out.push(prop(mt, style));
@@ -652,25 +676,78 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 	return out;
 }
 
-/** The style an Encoding Object declares, if it declares one (style, explode or allowReserved). */
-function fieldStyle(enc: Value | undefined, at: string): { literal?: string } {
-	if (enc === undefined) return {};
-	const declared = styleFields(objectAt(enc, at, "an encoding"), at);
-	if (
-		declared.style === undefined &&
-		declared.explode === undefined &&
-		declared.allowReserved === undefined
-	)
-		return {};
+/**
+ * The content types a field's Encoding Object declares, as the call names one: a list
+ * (`image/png, image/jpeg`) is its media types, a range (`text/*`, with parameters or
+ * not) any media type it covers. None where the field may be bytes, which a Blob's own
+ * type says, or where the one type declared is the default for every value the schema
+ * admits (OpenAPI's: `text/plain` for a scalar, `application/json` for an object or
+ * array; an array field's items each).
+ */
+function fieldMedia(
+	cx: Ctx,
+	declared: string,
+	schema: Value | undefined,
+): Ty | undefined {
+	if (schema !== undefined && binaryAt(cx, schema, "part")) return undefined;
+	const types = declared
+		.split(",")
+		.map((t) => t.trim())
+		.filter((t) => t !== "");
+	const [only] = types;
+	if (types.length === 1) {
+		const lower = (only as string).toLowerCase();
+		const defaultFor = (item: Value | undefined) =>
+			(lower === "text/plain" && scalarOnly(cx, item, new Set())) ||
+			(lower === "application/json" && jsonOnly(cx, item, new Set()));
+		if (eachItem(cx, schema, defaultFor)) return undefined;
+	}
+	return union(
+		types.map((t) => {
+			const range = /^([^/;\s]+)\/\*\s*(?:;.*)?$/.exec(t);
+			if (range === null) return lit(JSON.stringify(t));
+			const top = (range[1] as string).toLowerCase();
+			return render([
+				top === "*" ? { any: true } : { set: [top] },
+				{ set: ["/"] },
+				{ any: true },
+			]);
+		}),
+	);
+}
+
+/**
+ * Asks of the values a form field's encoding applies to each: an array schema's items
+ * (through `$ref`s, against their own documents; `type` naming `array` among others too),
+ * any other schema itself.
+ */
+function eachItem(
+	cx: Ctx,
+	written: Value | undefined,
+	ask: (item: Value | undefined) => boolean,
+): boolean {
+	const r = str(written, "$ref");
+	if (r !== undefined) {
+		// The body's content, converted before, has resolved it.
+		const target = cx.tryLocate(r) as Located;
+		return cx.withBase(target.base, () => eachItem(cx, target.value, ask));
+	}
+	const type = get(written, "type");
+	const array =
+		type === "array" || (Array.isArray(type) && type.includes("array"));
+	return ask(array ? get(written, "items") : written);
+}
+
+/** The style an Encoding Object declares with style, explode or allowReserved, as the call names it. */
+function fieldStyle(declared: {
+	style?: string;
+	explode?: boolean;
+	allowReserved?: boolean;
+}): string | undefined {
 	const style = declared.style ?? "form";
 	if (!(PARAM_STYLES.query as { styles: string[] }).styles.includes(style))
-		return {};
-	const literal = styleLiteral(
-		style,
-		declared.explode,
-		declared.allowReserved === true,
-	);
-	return literal === undefined ? {} : { literal };
+		return undefined;
+	return styleLiteral(style, declared.explode, declared.allowReserved === true);
 }
 
 /**
@@ -735,20 +812,26 @@ function styleLiteral(
  * field the call can send is among `fields`); by name otherwise; undefined for none.
  */
 function styleGroup(fields: StyledField[], shorthand: boolean): Ty | undefined {
-	const styled = fields.filter((f) => f.literal !== undefined);
-	const first = styled[0]?.literal;
-	if (first === undefined) return undefined;
+	const named = fields.filter(
+		(f) => f.literal !== undefined || f.media !== undefined,
+	);
+	if (named.length === 0) return undefined;
+	const first = named[0]?.literal;
 	if (
 		shorthand &&
+		first !== undefined &&
 		fields.every(
 			(f) =>
 				f.literal === first ||
-				(f.literal === undefined && f.scalar && SAME_FOR_SCALARS.has(first)),
+				(f.literal === undefined &&
+					f.media === undefined &&
+					f.scalar &&
+					SAME_FOR_SCALARS.has(first)),
 		)
 	)
 		return lit(JSON.stringify(first));
 	return object(
-		styled.map((f) => prop(f.name, lit(JSON.stringify(f.literal)))),
+		named.map((f) => prop(f.name, f.media ?? lit(JSON.stringify(f.literal)))),
 	);
 }
 
@@ -758,50 +841,71 @@ function styleGroup(fields: StyledField[], shorthand: boolean): Ty | undefined {
  * `seen` holds the schemas it is within, so a cycle is not followed again.
  */
 function scalarOnly(cx: Ctx, s: Value | undefined, seen: Set<Value>): boolean {
+	return onlyKind(cx, s, false, seen);
+}
+
+/** Whether a schema admits only objects and arrays (and null), as `scalarOnly` reads it. */
+function jsonOnly(cx: Ctx, s: Value | undefined, seen: Set<Value>): boolean {
+	return onlyKind(cx, s, true, seen);
+}
+
+/** Whether a schema admits only objects and arrays (`json`), or only scalars. */
+function onlyKind(
+	cx: Ctx,
+	s: Value | undefined,
+	json: boolean,
+	seen: Set<Value>,
+): boolean {
 	if (!(s instanceof JsonObject) || seen.has(s)) return false;
 	seen.add(s);
 	try {
-		return scalarSchema(cx, s, seen);
+		return kindSchema(cx, s, json, seen);
 	} finally {
 		seen.delete(s);
 	}
 }
 
-function scalarSchema(cx: Ctx, s: JsonObject, seen: Set<Value>): boolean {
+function kindSchema(
+	cx: Ctx,
+	s: JsonObject,
+	json: boolean,
+	seen: Set<Value>,
+): boolean {
 	const r = s.str("$ref");
 	if (r !== undefined) {
 		const target = cx.tryLocate(r);
 		if (
 			target !== undefined &&
-			cx.withBase(target.base, () => scalarOnly(cx, target.value, seen))
+			cx.withBase(target.base, () => onlyKind(cx, target.value, json, seen))
 		)
 			return true;
 		// OpenAPI 3.0 ignores the keywords beside a $ref.
 		if (!cx.refSiblings) return false;
 	}
+	// A value of the kind asked: null is left out of a form, so it is either.
+	const ofKind = (v: Value) => v === null || isComposite(v) === json;
 	const type = s.get("type");
 	const types =
 		typeof type === "string" ? [type] : Array.isArray(type) ? type : undefined;
 	if (
-		types !== undefined &&
-		!types.includes("object") &&
-		!types.includes("array")
+		types?.every(
+			(t) => t === "null" || (t === "object" || t === "array") === json,
+		)
 	)
 		return true;
 	const values = s.get("enum");
-	if (Array.isArray(values) && values.every((v) => !isComposite(v)))
-		return true;
-	if (s.get("const") !== undefined && !isComposite(s.get("const") as Value))
+	if (Array.isArray(values) && values.every(ofKind)) return true;
+	if (s.get("const") !== undefined && ofKind(s.get("const") as Value))
 		return true;
 	const all = s.get("allOf");
-	if (Array.isArray(all) && all.some((m) => scalarOnly(cx, m, seen)))
+	if (Array.isArray(all) && all.some((m) => onlyKind(cx, m, json, seen)))
 		return true;
 	return ["anyOf", "oneOf"].some((k) => {
 		const members = s.get(k);
 		return (
 			Array.isArray(members) &&
 			members.length > 0 &&
-			members.every((m) => scalarOnly(cx, m, seen))
+			members.every((m) => onlyKind(cx, m, json, seen))
 		);
 	});
 }

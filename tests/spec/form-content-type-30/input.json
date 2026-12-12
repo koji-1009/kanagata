@@ -1,0 +1,36 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Content types", "version": "1" },
+  "paths": {
+    "/files": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "meta": { "type": "object" },
+                  "file": { "type": "string", "format": "binary" },
+                  "tags": { "type": "array", "items": { "type": "string" } }
+                }
+              },
+              "encoding": {
+                "meta": { "contentType": "application/xml", "style": "form" },
+                "file": { "contentType": "image/png" },
+                "tags": { "contentType": "text/plain" }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": { "type": "object", "properties": { "meta": { "type": "object" } } },
+              "encoding": {
+                "meta": { "contentType": "application/xml", "style": "deepObject" }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  }
+}
