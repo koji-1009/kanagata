@@ -1094,6 +1094,91 @@ test("contentType: an object body becomes FormData for multipart", async () => {
 	assert.equal((await rec.request(1).formData()).get("caption"), "mine");
 });
 
+test("a multipart field that is an object is a JSON part with content-type application/json, OpenAPI's default", async () => {
+	const rec = recorder();
+	await client(rec).post("/f", {
+		body: {
+			'a"b\r\nc': "x\ny\rz",
+			meta: { k: 1 },
+			rows: [[1], { k: 2 }, "s", null],
+			when: new Date("2026-11-10T00:00:00Z"),
+			named: new File(["f"], "a\nb\rc.txt", { type: "text/plain" }),
+			unnamed: new File(["e"], ""),
+			bytes: new Blob(["b"]),
+			tags: "deep",
+		},
+		contentType: "multipart/form-data",
+		style: { body: { tags: "deepObject" } },
+	});
+	const req = rec.request(0);
+	const boundary = /^multipart\/form-data; boundary=(.+)$/.exec(
+		req.headers.get("content-type") ?? "",
+	)?.[1];
+	assert.ok(boundary);
+	const part = (headers: string, content: string) =>
+		`--${boundary}\r\n${headers}\r\n\r\n${content}\r\n`;
+	// FormData cannot give a field a content-type, so this body is written as fetch writes
+	// a FormData (the HTML standard's encoding): line breaks of names and values as CRLF,
+	// `"`, CR and LF in names and filenames percent-encoded, a file's type or
+	// application/octet-stream, no filename for a File without a name.
+	assert.equal(
+		await req.clone().text(),
+		[
+			part(
+				'Content-Disposition: form-data; name="a%22b%0D%0Ac"',
+				"x\r\ny\r\nz",
+			),
+			part(
+				'Content-Disposition: form-data; name="meta"\r\nContent-Type: application/json',
+				'{"k":1}',
+			),
+			part(
+				'Content-Disposition: form-data; name="rows"\r\nContent-Type: application/json',
+				"[1]",
+			),
+			part(
+				'Content-Disposition: form-data; name="rows"\r\nContent-Type: application/json',
+				'{"k":2}',
+			),
+			part('Content-Disposition: form-data; name="rows"', "s"),
+			part(
+				'Content-Disposition: form-data; name="when"',
+				"2026-11-10T00:00:00.000Z",
+			),
+			part(
+				'Content-Disposition: form-data; name="named"; filename="a%0Ab%0Dc.txt"\r\nContent-Type: text/plain',
+				"f",
+			),
+			part(
+				'Content-Disposition: form-data; name="unnamed"\r\nContent-Type: application/octet-stream',
+				"e",
+			),
+			part(
+				'Content-Disposition: form-data; name="bytes"; filename="blob"\r\nContent-Type: application/octet-stream',
+				"b",
+			),
+			// A field in a style is its pairs, which are text.
+			part('Content-Disposition: form-data; name="tags"', "deep"),
+			`--${boundary}--\r\n`,
+		].join(""),
+	);
+	// It parses as the fields it holds.
+	const form = await rec.request(0).formData();
+	assert.equal(form.get("meta"), '{"k":1}');
+	assert.equal(form.get('a"b\r\nc'), "x\r\ny\r\nz");
+
+	// Without such a field, the body is a FormData, as before.
+	await client(rec).post("/f", {
+		body: { caption: "hi", n: 1 },
+		contentType: "multipart/form-data",
+	});
+	assert.match(
+		await rec.request(1).text(),
+		/^------formdata-undici-/,
+		"fetch's own FormData encoding",
+	);
+});
+
 test("contentType: an object body for another multipart type is sent as its named parts", async () => {
 	const rec = recorder();
 	await client(rec).post("/f", {
@@ -1109,6 +1194,13 @@ test("contentType: an object body for another multipart type is sent as its name
 	const type = req.headers.get("content-type") ?? "";
 	const boundary = /^multipart\/mixed; boundary=(.+)$/.exec(type)?.[1];
 	assert.ok(boundary, type);
+	const sent = await req.clone().text();
+	assert.ok(
+		sent.includes(
+			'Content-Disposition: form-data; name="meta"\r\nContent-Type: application/json\r\n\r\n{"k":1}\r\n',
+		),
+		sent,
+	);
 	// The parts are those of multipart/form-data: named, by the same field rules.
 	const parts = await new Response(await req.blob(), {
 		headers: { "content-type": `multipart/form-data; boundary=${boundary}` },

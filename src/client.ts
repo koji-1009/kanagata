@@ -719,7 +719,7 @@ async function encodeBody(
 		Array.isArray(value)
 	) {
 		// OpenAPI 3.2: other multipart types have unnamed parts, an array's items in order.
-		const boundary = `kanagata-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+		const boundary = newBoundary();
 		headers.set("content-type", `${contentType}; boundary=${boundary}`);
 		return new Blob([
 			...value.flatMap((item) => [`--${boundary}\r\n`, ...part(item), "\r\n"]),
@@ -727,24 +727,30 @@ async function encodeBody(
 		]);
 	}
 	if (type?.startsWith("multipart/") && !raw) {
-		const form = new FormData();
+		const parts: FormPart[] = [];
 		// Fields have styles in multipart/form-data only (OpenAPI 3.1 and later).
 		formFields(
 			fields(type),
-			(name, field) => form.append(name, field),
+			(...part) => parts.push(part),
 			type === "multipart/form-data" ? style : undefined,
 		);
 		headers.delete("content-type");
-		// fetch sets content-type with the boundary.
-		if (type === "multipart/form-data") return form;
-		// fetch writes only multipart/form-data; its parts are named by the object's
-		// properties, which other multipart types allow (OpenAPI 3.1.1, "Encoding
-		// multipart Media Types"). The named type is sent as written, with the boundary.
-		const encoded = new Response(form);
-		const formType = encoded.headers.get("content-type") as string;
-		const boundary = formType.slice("multipart/form-data".length);
-		headers.set("content-type", `${contentType}${boundary}`);
-		return encoded.blob();
+		if (
+			type === "multipart/form-data" &&
+			parts.every(([, , partType]) => partType === undefined)
+		) {
+			// fetch sets content-type with the boundary.
+			const form = new FormData();
+			for (const [name, field] of parts) form.append(name, field);
+			return form;
+		}
+		// A FormData cannot give a field a content-type, and fetch writes only
+		// multipart/form-data; other multipart types allow parts named by the object's
+		// properties (OpenAPI 3.1.1, "Encoding multipart Media Types"). The named type is
+		// sent as written, with the boundary.
+		const boundary = newBoundary();
+		headers.set("content-type", `${contentType}; boundary=${boundary}`);
+		return formBody(parts, boundary);
 	}
 	if (type === "application/x-www-form-urlencoded" && !raw) {
 		set(contentType);
@@ -1177,12 +1183,15 @@ function scalar(value: unknown): string {
  */
 function formFields(
 	body: unknown,
-	add: (name: string, value: string | Blob) => void,
+	add: (...part: FormPart) => void,
 	style?: StyleEntry,
 ): void {
 	const one = (name: string, value: unknown) => {
 		if (value == null) return;
-		add(name, value instanceof Blob ? value : scalar(value));
+		if (value instanceof Blob) add(name, value);
+		// An object (or an array in an array) is JSON, which its part says.
+		else if (isList(value)) add(name, scalar(value), "application/json");
+		else add(name, scalar(value));
 	};
 	for (const [name, value] of Object.entries(body as Record<string, unknown>)) {
 		const d = value instanceof Blob ? undefined : styleOf(style, name);
@@ -1192,6 +1201,49 @@ function formFields(
 		else if (Array.isArray(value)) for (const item of value) one(name, item);
 		else one(name, value);
 	}
+}
+
+/** A named part of a form: its name, its value, and the content-type a field that is not text has. */
+type FormPart = [name: string, value: string | Blob, type?: string];
+
+/** A multipart boundary no part's content is likely to hold. */
+function newBoundary(): string {
+	return `kanagata-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+
+/** Line breaks as CRLF, as the HTML standard writes a form's names and values. */
+function crlf(s: string): string {
+	return s.replace(/\r\n|\r|\n/g, "\r\n");
+}
+
+/** A name or filename in Content-Disposition, `"`, CR and LF percent-encoded, as the HTML standard writes them. */
+function dispositionValue(s: string): string {
+	return s.replace(/"/g, "%22").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+}
+
+/**
+ * A body of named parts, written as fetch writes a FormData (the HTML standard's
+ * multipart/form-data encoding): names and text values with CRLF line breaks; a file
+ * with the File's name (none for an empty one) or `blob`, and its type or
+ * application/octet-stream; and the content-type a field has.
+ */
+function formBody(parts: FormPart[], boundary: string): Blob {
+	const chunks: (string | Blob)[] = [];
+	for (const [name, value, type] of parts) {
+		let head = `--${boundary}\r\nContent-Disposition: form-data; name="${dispositionValue(crlf(name))}"`;
+		if (value instanceof Blob) {
+			const file = value instanceof File ? value.name : "blob";
+			if (file !== "") head += `; filename="${dispositionValue(file)}"`;
+			head += `\r\nContent-Type: ${value.type || "application/octet-stream"}`;
+		} else if (type !== undefined) head += `\r\nContent-Type: ${type}`;
+		chunks.push(
+			`${head}\r\n\r\n`,
+			value instanceof Blob ? value : crlf(value),
+			"\r\n",
+		);
+	}
+	chunks.push(`--${boundary}--\r\n`);
+	return new Blob(chunks);
 }
 
 /** A cookie parameter's style, OpenAPI's default: form, exploded. */
