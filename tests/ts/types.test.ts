@@ -3,7 +3,6 @@
 
 import {
 	type ArgsOf,
-	type Client,
 	createClient,
 	type NotStatusResult,
 	type ParseAs,
@@ -40,6 +39,9 @@ type Equal<A, B> =
 		: false;
 /** The type argument is the assertion: its `extends true` constraint is what tsc checks. */
 function expectType<_T extends true>(): void {}
+
+/** The client for P: the client does not export its type, so a caller names it this way. */
+type Client<P> = ReturnType<typeof createClient<P>>;
 
 declare const basic: Client<Basic.paths>;
 declare const api: Client<Api.paths>;

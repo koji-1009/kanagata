@@ -5,15 +5,16 @@ import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 
 import {
-	type ClientConfig,
 	createClient,
-	type DataCall,
-	type Method,
 	type ParseAs,
 	PathParameterError,
-	type RequestOptions,
 	ResponseBodyError,
 } from "../../src/client.ts";
+
+// The client exports none of these; they are the shapes createClient takes and gives.
+type ClientConfig = Parameters<typeof createClient>[0];
+type DataCall = Parameters<NonNullable<ClientConfig["onData"]>>[1];
+type ClientMethod = Exclude<keyof ReturnType<typeof createClient>, "request">;
 
 interface Recorder {
 	requests: Request[];
@@ -43,7 +44,9 @@ function recorder(
 
 // The runtime does not depend on the schema type, so these tests call it through the
 // untyped shape it has at runtime: any path, any init. Types are tested in types.test.ts.
-interface LooseInit extends RequestOptions {
+interface LooseInit extends Omit<RequestInit, "method" | "body"> {
+	arrayFormat?: string;
+	objectFormat?: string;
 	baseUrl?: string;
 	path?: Record<string, unknown>;
 	query?: Record<string, unknown>;
@@ -64,7 +67,7 @@ interface LooseResult {
 	response: Response;
 }
 type LooseClient = Record<
-	Exclude<Method, "trace">,
+	ClientMethod,
 	(path: string, init?: LooseInit) => Promise<LooseResult>
 > & {
 	request: (
