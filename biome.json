@@ -22,9 +22,37 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"preset": "recommended"
+			"preset": "recommended",
+			"suspicious": {
+				"noImportCycles": {
+					"level": "error",
+					"options": { "ignoreTypes": false }
+				}
+			}
 		}
 	},
+	"overrides": [
+		{
+			"includes": ["src/client.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["**"],
+										"message": "src/client.ts imports nothing: kanagata init copies it alone, and an app bundles only it."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	],
 	"javascript": {
 		"formatter": {
 			"quoteStyle": "double"

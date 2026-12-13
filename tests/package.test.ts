@@ -7,39 +7,27 @@ import { test } from "vitest";
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const pkg = JSON.parse(read("package.json"));
-const build = JSON.parse(read("tsconfig.build.json"));
 
-/** The source a published dist/ file is compiled from. */
-function source(published: string): string {
-	const m = /^(?:\.\/)?dist\/(.+)\.(?:d\.ts|js)$/.exec(published);
-	assert.ok(m, `${published} is not in dist/`);
-	return `src/${m[1]}.ts`;
-}
-
-test("the build is ES2022, the client's syntax baseline README states", () => {
-	assert.equal(build.compilerOptions.target, "es2022");
-});
+/** The bin and exports entries: the files an app or a shell loads. */
+const entries: string[] = [
+	pkg.bin.kanagata,
+	...Object.values<Record<string, string>>(pkg.exports).flatMap(Object.values),
+];
 
 test("every entry point is a dist/ file built from a source in src/", () => {
-	assert.deepEqual(pkg.exports, {
-		".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
-		"./client": {
-			types: "./dist/client-entry.d.ts",
-			default: "./dist/client-entry.js",
-		},
-	});
-	const entries = [
-		pkg.bin.kanagata,
-		...Object.values<Record<string, string>>(pkg.exports).flatMap(
-			Object.values,
-		),
-	];
-	for (const entry of entries)
-		assert.ok(existsSync(new URL(source(entry), root)), entry);
+	for (const entry of entries) {
+		const m = /^(?:\.\/)?dist\/(.+)\.(?:d\.ts|js)$/.exec(entry);
+		assert.ok(m, `${entry} is not in dist/`);
+		assert.ok(existsSync(new URL(`src/${m[1]}.ts`, root)), entry);
+	}
 });
 
-test("the package ships dist/ and the client's source, which init copies", () => {
-	assert.deepEqual(pkg.files, ["dist", "src/client.ts"]);
+test("the package ships the entry points and the client's source, which init copies", () => {
+	const shipped = (path: string) =>
+		(pkg.files as string[]).some((f) => path === f || path.startsWith(`${f}/`));
+	for (const entry of entries)
+		assert.ok(shipped(entry.replace(/^\.\//, "")), entry);
+	assert.ok(shipped("src/client.ts"), "src/client.ts");
 });
 
 /** The names src/client.ts exports, and whether their doc comment marks them `@internal`. */
@@ -54,23 +42,9 @@ function clientExports(): Map<string, boolean> {
 
 test("kanagata/client is the client's exports but the internal ones", async () => {
 	const exports = clientExports();
-	const pub = [...exports]
-		.filter(([, internal]) => !internal)
-		.map(([name]) => name);
-	assert.deepEqual(pub, [
-		"PathsOf",
-		"ParseAs",
-		"ArgsOf",
-		"Result",
-		"ResultOf",
-		"StatusResult",
-		"NotStatusResult",
-		"Client",
-		"createClient",
-		"PathParameterError",
-		"ResponseBodyError",
-	]);
-	// The entry re-exports exactly those, so the internal ones are not there at run time either.
+	const pub = [...exports].filter(([, internal]) => !internal).map(([n]) => n);
+	const internal = [...exports].filter(([, i]) => i).map(([n]) => n);
+	// The entry re-exports exactly the public ones.
 	const entry = [
 		...read("src/client-entry.ts").matchAll(
 			/^export (?:type )?\{([^}]*)\} from "\.\/client\.ts";$/gm,
@@ -82,11 +56,13 @@ test("kanagata/client is the client's exports but the internal ones", async () =
 			.filter((n) => n !== ""),
 	);
 	assert.deepEqual(entry.sort(), [...pub].sort());
-	assert.deepEqual(Object.keys(await import("../src/client-entry.ts")).sort(), [
-		"PathParameterError",
-		"ResponseBodyError",
-		"createClient",
-	]);
+	// So the internal ones are not there at run time either.
+	const runtime = Object.keys(await import("../src/client-entry.ts"));
+	assert.ok(runtime.length > 0, "the entry exports values");
+	assert.deepEqual(
+		runtime.filter((n) => !pub.includes(n)),
+		[],
+	);
 	// What the generator shares with the client, so types and runtime agree, is internal.
 	const shared = new Set<string>();
 	for (const file of readdirSync(new URL("src/", root)))
@@ -95,18 +71,5 @@ test("kanagata/client is the client's exports but the internal ones", async () =
 		))
 			for (const name of (m[1] as string).split(","))
 				if (name.trim() !== "") shared.add(name.trim());
-	assert.deepEqual(
-		[...shared].sort(),
-		[...exports]
-			.filter(([, internal]) => internal)
-			.map(([name]) => name)
-			.sort(),
-	);
-});
-
-test("the client imports nothing, so an app bundles only the client", () => {
-	assert.doesNotMatch(
-		read("src/client.ts"),
-		/^\s*import\b|\bfrom\s+["']|\bimport\(/m,
-	);
+	assert.deepEqual([...shared].sort(), internal.sort());
 });

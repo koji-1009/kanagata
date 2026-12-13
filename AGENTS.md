@@ -10,7 +10,7 @@ kanagata makes two things from an OpenAPI 3.0 / 3.1 / 3.2 document, and only the
 - `kanagata/client` (`src/client.ts`, through `src/client-entry.ts`): one function over `fetch`, typed by those types; `kanagata init` copies it into a project.
 
 Do not add what README lists under "Not supported"; point to it when asked.
-The only runtime dependency is `yaml`, used only by the CLI. `src/client.ts` imports nothing, so an app bundles only the client (`tests/package.test.ts`).
+The only runtime dependency is `yaml`, used only by the CLI. `src/client.ts` imports nothing, so an app bundles only the client (Biome rejects an import there: `biome.json`).
 The exports of `src/index.ts` and `src/client-entry.ts` (`kanagata/client`) are public API under semver; `src/client.ts` also exports, marked `@internal`, what the generator shares with it.
 
 ## Layout
@@ -108,10 +108,9 @@ pnpm build      # dist/
 | `src/client-entry.ts`                        | `kanagata/client`: the client's exports but the internal ones                                                                                                                                   |
 | `tests/spec/<name>/`                         | the specification: hand-written `input.json` / `input.yaml` → `expected.d.ts`, `expected.warn`                                                                                                  |
 | `tests/errors/<name>/`                       | inputs the CLI rejects: `expected.err`, `expected.code`                                                                                                                                         |
-| `tests/unit/imports.test.ts`                 | the modules of `src/` import one another one way: no import cycle, types included                                                                                                               |
 | `tests/unit/`                                | what spec cases cannot show: `generate`, `ty`, patterns, JSON syntax errors                                                                                                                     |
 | `tests/ts/`                                  | client: `runtime.test.ts`, `types.test.ts` (checked by `tsc -p tests/ts`)                                                                                                                       |
-| `tests/package.test.ts`                      | what is published: build mapping, entry points, files, the client's imports                                                                                                                     |
+| `tests/package.test.ts`                      | what is published: entry points built from `src/`, files, the client's public and internal exports                                                                                              |
 | `scripts/`                                   | real-spec checks                                                                                                                                                                                |
 
 ## Rules
@@ -122,7 +121,7 @@ pnpm build      # dist/
 4. **100% coverage with behaviour tests.** Remove a branch no input reaches instead of testing it artificially.
 5. **Real documents only.** Write code for documents as APIs publish them, not for pathological inputs. Show a pattern in a real document before calling it a defect. Unsupported or malformed input that real documents have is a located error (exit code 2) or a warning.
 6. **README and `docs/` are the contract.** A user-observable change (output, warnings, CLI, client) updates them in the same change: the full rules in `docs/cli.md`, `docs/client.md` or `docs/types.md`, and README where its summary changes.
-7. **Biome** formats and lints (`pnpm format`); a `biome-ignore` needs a reason that holds.
+7. **Biome** formats and lints (`pnpm format`); a `biome-ignore` needs a reason that holds. Modules import one another one way: Biome rejects an import cycle, type imports included (`noImportCycles`).
 8. **Plain, not clever.** No guessing, no rescuing malformed schemas, no warnings for authors' mistakes. The specification's letter is the default; where documents broadly mean something else (`nullable` in 3.0), an option reads them that way and `docs/` states the convention.
 
 ## Commits
