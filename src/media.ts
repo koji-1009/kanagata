@@ -9,8 +9,8 @@ import {
 } from "./client.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
-import { booleanAt, documented, objectAt, refDescription } from "./fields.ts";
-import { doc } from "./jsdoc.ts";
+import { booleanAt, objectAt } from "./fields.ts";
+import { doc, documented, refDescription } from "./jsdoc.ts";
 import { child, type JsonObject, type Value } from "./json.ts";
 import { schema } from "./schema.ts";
 import {

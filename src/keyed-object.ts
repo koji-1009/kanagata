@@ -4,14 +4,9 @@
 import { inter, union } from "./algebra.ts";
 import { counted } from "./counted.ts";
 import { child, type Value } from "./json.ts";
+import { keyAdmits, keyLiterals, keyTerms, templateOf } from "./key-types.ts";
 import { forbid, valueKeys } from "./keys.ts";
 import { type Draft, kept, keyValue, nameAll, named } from "./object-draft.ts";
-import {
-	keyAdmits,
-	keyLiterals,
-	keyTerms,
-	templateOf,
-} from "./property-names.ts";
 import {
 	keyTotal,
 	MANY_KEYED,
@@ -54,7 +49,7 @@ function outside(d: Draft, admits: (key: string) => boolean): string[] {
 function closedOver(d: Draft, admits: (key: string) => boolean): Ty {
 	const props = kept(d);
 	const none = props.every((p) => p.optional && p.ty.kind === "never");
-	const t = counted(d.cx, d.v, d.at, none ? [] : props);
+	const t = counted(d, none ? [] : props);
 	return t.kind === "map" ? t : forbid(t, outside(d, admits));
 }
 

@@ -1,7 +1,29 @@
-// JSDoc text from `description` and `deprecated`.
+// JSDoc text from `description` and `deprecated`; properties with their JSDoc.
 
 import type { Reader } from "./ctx.ts";
 import { JsonObject, type Value } from "./json.ts";
+import type { Prop, Ty } from "./ty.ts";
+
+/** A property with optional documentation. */
+export function documented(
+	key: string,
+	ty: Ty,
+	optional: boolean,
+	d: string | undefined,
+): Prop {
+	return d === undefined
+		? { key, ty, optional }
+		: { key, ty, optional, doc: d };
+}
+
+/**
+ * The `description` next to a `$ref` to a parameter, request body or header, which
+ * replaces the referenced one's in 3.1 and 3.2; 3.0 ignores a Reference Object's other fields.
+ */
+export function refDescription(cx: Reader, raw: Value): string | undefined {
+	if (!cx.version.refSiblings || !(raw instanceof JsonObject)) return undefined;
+	return raw.get("$ref") === undefined ? undefined : raw.str("description");
+}
 
 /**
  * JSDoc text from an object's `description` and `deprecated`; `description` may be one

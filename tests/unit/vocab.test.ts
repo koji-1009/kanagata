@@ -32,6 +32,7 @@ const READERS = [
 	"keyed-object.ts",
 	"counted.ts",
 	"property-names.ts",
+	"key-types.ts",
 	"evaluated.ts",
 	"unevaluated.ts",
 	"contained.ts",

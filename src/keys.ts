@@ -9,8 +9,7 @@ import { inter } from "./algebra.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { neverProp, type Ty } from "./ty.ts";
-import { additional } from "./unevaluated.ts";
-import { branches, members } from "./vocab.ts";
+import { additional, branches, members } from "./vocab.ts";
 
 /**
  * The keys a closed object admits (`additionalProperties: false`, no

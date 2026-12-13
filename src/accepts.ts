@@ -4,13 +4,14 @@
 import type { Reader } from "./ctx.ts";
 import {
 	get,
+	isWholeText,
 	JsonNumber,
 	JsonObject,
 	jsonKind,
 	stringsIn,
 	type Value,
 } from "./json.ts";
-import { equalValues, isWholeText, literal, valueIdentity } from "./literal.ts";
+import { equalValues, literal, valueIdentity } from "./literal.ts";
 import { admitting, count } from "./number.ts";
 import { regex } from "./regex.ts";
 import { assertions, lone, onlyOf, saysNothing } from "./vocab.ts";

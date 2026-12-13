@@ -194,7 +194,7 @@ function referenceParts(
 	const target = (to: string, t: Ty) => {
 		const [met] = admitted([v], [t]) as [Ty];
 		return cx.refs.onlyTarget(v) === undefined
-			? passingTarget(cx, v, cx.docs.locate(to, cx.refs.base, at), met)
+			? passingTarget(cx, v, cx.refs.locate(to, at), met)
 			: met;
 	};
 	const r = v.str("$ref");
@@ -203,9 +203,8 @@ function referenceParts(
 	// one of that name in the outermost resource the value was reached through.
 	const dr = v.str("$dynamicRef");
 	if (dr !== undefined) {
-		const { base, scope } = cx.refs;
-		const found = cx.docs.locate(dr, base, at);
-		const to = cx.docs.dynamicAnchorOf(found, scope) ?? dr;
+		const found = cx.refs.locate(dr, at);
+		const to = cx.docs.dynamicAnchorOf(found, cx.refs.scope) ?? dr;
 		out.push(target(to, referenced(cx, v, to, at)));
 	}
 	return out;

@@ -3,12 +3,12 @@
 
 import { inter, union } from "./algebra.ts";
 import { child } from "./json.ts";
+import { seqCount } from "./lang.ts";
 import { matchesAll } from "./machine.ts";
 import { type Draft, nameAll } from "./object-draft.ts";
 import {
 	admits,
 	includes,
-	keyCount,
 	patternType,
 	strings,
 	type Template,
@@ -96,7 +96,7 @@ const textOf = (key: Ty) => (key as { text: string }).text;
 export function keyTotal(keys: readonly Ty[]): number {
 	const each = new Map(keys.map((k) => [textOf(k), k]));
 	let n = 0;
-	for (const k of each.values()) n += keyCount(k as { seq: Segment[] });
+	for (const k of each.values()) n += seqCount((k as { seq: Segment[] }).seq);
 	return n;
 }
 

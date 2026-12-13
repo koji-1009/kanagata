@@ -17,6 +17,9 @@ export interface Hoisted {
 	where: string;
 }
 
+/** Where the components' schemas are, as a reference to one starts. */
+export const SCHEMA_PREFIX = "#/components/schemas/";
+
 /** Schema keywords a component may have next to `$ref` and still be another name for its target. */
 const ALIAS_KEYS = new Set([...REFS, "description", "title"]);
 
@@ -76,6 +79,20 @@ export class Components {
 		this.#hoistedNames.add(key);
 		this.hoisted.push({ key, value, base: target.base, where: target.where });
 		return key;
+	}
+
+	/** The schema a reference's key names: a component, or one hoisted from another file. */
+	schema(key: string): Value | undefined {
+		if (!this.keys.has(key))
+			return (this.hoisted.find((h) => h.key === key) as Hoisted).value;
+		const raw = get(
+			get(get(this.#docs.root, "components"), "schemas"),
+			key,
+		) as Value;
+		return this.#schemaObjects.read(
+			raw,
+			child(SCHEMA_PREFIX.slice(0, -1), key),
+		);
 	}
 
 	/** Whether a schema a reference reaches is hoisted. */

@@ -54,7 +54,7 @@ pnpm build      # dist/
 | `src/ids.ts`                                 | the schema resources (`$id`) and anchors of a document, by absolute URI                                                                      |
 | `src/uri.ts`                                 | URI references: whether a string is one, percent-encoding, a document's base URI (`$self`)                                                   |
 | `src/resolver.ts`                            | `Resolver`: base URI and dynamic scope; `$ref` / `$dynamicRef` look-through from there                                                       |
-| `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files                                  |
+| `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files; the schema a key names          |
 | `src/diag.ts`                                | `DiagError`; `Diagnostics`: the warnings and notes a conversion raises                                                                       |
 | `src/vocab.ts`                               | the schema keywords kanagata reads, each classified once; the lists readers ask for derive from it                                           |
 | `src/schema.ts`                              | JSON Schema → `Ty`: the entry point, members, the type of each kind                                                                          |
@@ -63,7 +63,7 @@ pnpm build      # dist/
 | `src/array.ts`                               | array types: items, counts, `contains`; the arrays of components where arrays meet                                                           |
 | `src/rejected.ts`                            | the literals a schema's keywords reject and its `not: { enum }` leaves out, taken out of its type                                            |
 | `src/binary.ts`                              | where a schema says bytes: a binary string as a body or a part                                                                               |
-| `src/jsdoc.ts`                               | JSDoc text from `description` and `deprecated`                                                                                               |
+| `src/jsdoc.ts`                               | JSDoc text from `description` and `deprecated`; properties with their JSDoc                                                                  |
 | `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say                                                                      |
 | `src/passing.ts`                             | how values of other kinds pass a member that constrains some kinds only                                                                      |
 | `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`                                                              |
@@ -72,6 +72,7 @@ pnpm build      # dist/
 | `src/keyed-object.ts`                        | the object type `propertyNames` keys by the strings it admits                                                                                |
 | `src/counted.ts`                             | `minProperties` / `maxProperties`: the properties of a closed object counted                                                                 |
 | `src/property-names.ts`                      | `propertyNames`: the keys it admits, as a type of keys; what else it says that TypeScript can                                                |
+| `src/key-types.ts`                           | types of keys: their members, the keys they name, whether a key is admitted; the keys a `propertyNames` leaves out                           |
 | `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                                                   |
 | `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them                                                                |
 | `src/accepts.ts`                             | whether a schema admits a JSON value, where its keywords decide; the values a schema lists                                                   |
@@ -83,10 +84,9 @@ pnpm build      # dist/
 | `src/operation.ts`                           | paths, webhooks and operations → `Ty`                                                                                                        |
 | `src/media.ts`                               | `content` of bodies and responses, parameter and header types, response headers → `Ty`                                                       |
 | `src/style.ts`                               | the styles parameters and form fields are serialized in; multipart fields' and parts' content types                                          |
-| `src/fields.ts`                              | OpenAPI fields read as their kind or a located error; properties with their JSDoc                                                            |
+| `src/fields.ts`                              | OpenAPI fields read as their kind or a located error                                                                                         |
 | `src/ty.ts`                                  | the type IR: its forms, the types every stage builds, size limits, what a type's structure says                                              |
-| `src/algebra.ts`                             | `union` and `inter`, normalized                                                                                                              |
-| `src/narrow.ts`                              | the members of an intersection narrowed: sets of values by kinds, unions by the other members' kinds                                         |
+| `src/algebra.ts`                             | `union` and `inter`, normalized: an intersection's sets of values narrowed by kinds, its unions by the other members' kinds                  |
 | `src/distinct.ts`                            | the distinct members of a union or intersection: types TypeScript reads as one are one                                                       |
 | `src/value-kinds.ts`                         | the kinds of JSON value a type admits                                                                                                        |
 | `src/literal.ts`                             | JSON values as types: a value's exact type, keys equal for equal values                                                                      |

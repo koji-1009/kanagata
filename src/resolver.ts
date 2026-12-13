@@ -106,8 +106,18 @@ export class Resolver {
 	}
 
 	/** What a schema's references reach from here (see `Documents.reached`). */
-	#reached(s: Value): readonly Located[] {
+	reached(s: Value): readonly Located[] {
 		return this.#docs.reached(s, this.base, this.scope);
+	}
+
+	/** What a `$ref` reaches from here (see `Documents.locate`). */
+	locate(r: string, at: string): Located {
+		return this.#docs.locate(r, this.base, at);
+	}
+
+	/** What a `$ref` reaches from here, or undefined where it is not found (see `Documents.tryLocate`). */
+	tryLocate(r: string): Located | undefined {
+		return this.#docs.tryLocate(r, this.base);
 	}
 
 	/**
@@ -116,7 +126,7 @@ export class Resolver {
 	 * any other schema.
 	 */
 	onlyTarget(s: Value): Located | undefined {
-		const targets = this.#reached(s);
+		const targets = this.reached(s);
 		// Only an object reaches a target.
 		return targets.length === 1 &&
 			(!this.#version.readsSiblings(s) || refsAndAnnotations(s as JsonObject))
@@ -139,7 +149,7 @@ export class Resolver {
 		seen: Set<string>,
 		f: (target: Located) => T,
 	): readonly T[] {
-		const targets = this.#reached(s);
+		const targets = this.reached(s);
 		if (targets.length === 0) return NO_RESULTS;
 		const out: T[] = [];
 		for (const target of targets) {
@@ -172,7 +182,7 @@ export class Resolver {
 		f: (target: Located, seen: ReadonlySet<string>) => T,
 		...again: [A] | []
 	): readonly (T | A)[] {
-		const targets = this.#reached(s);
+		const targets = this.reached(s);
 		if (targets.length === 0) return NO_RESULTS;
 		const out: (T | A)[] = [];
 		for (const target of targets)

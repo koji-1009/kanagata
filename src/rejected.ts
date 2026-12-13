@@ -10,7 +10,6 @@ import { equalValues } from "./literal.ts";
 import { excluded, refuted } from "./not.ts";
 import { admitting } from "./number.ts";
 import { booleansListed } from "./oneof.ts";
-import { componentSchema } from "./reference.ts";
 import type { Ty } from "./ty.ts";
 import { ofKinds, type ValueKind } from "./value-kinds.ts";
 
@@ -117,7 +116,7 @@ export function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 	// listing it (`string` for "a", a reference) stays in that member: `not` is ignored
 	// where it leaves out nothing, and for those values where it leaves out others.
 	const kindsOf = (key: string) => {
-		const s = componentSchema(cx, key);
+		const s = cx.components.schema(key);
 		return s instanceof JsonObject ? typeKinds(cx, s) : undefined;
 	};
 	for (const src of sources) {

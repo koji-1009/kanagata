@@ -2,7 +2,7 @@
 // them evaluate (evaluated.ts).
 //
 // Where nothing next to them evaluates, they are `additionalProperties` / `items`
-// (`unevaluated`). Next to an applicator, a key the schema names that nothing evaluates is
+// (`unevaluated`, in vocab.ts). Next to an applicator, a key the schema names that nothing evaluates is
 // absent or as the keyword says, and the items past those evaluated are as it says, in
 // each case of what evaluates them. With `unevaluatedItems: false` it can say which items
 // match a `contains` beside it, and then how many (contained.ts).
@@ -36,37 +36,7 @@ import {
 	type Ty,
 	UNKNOWN,
 } from "./ty.ts";
-import { EVALUATING } from "./vocab.ts";
-
-/**
- * `unevaluatedProperties` / `unevaluatedItems` where nothing next to them evaluates: then
- * they are `additionalProperties` / `items`. undefined where they are not that.
- */
-export function unevaluated(v: JsonObject, key: string): Value | undefined {
-	const x = v.get(key);
-	if (x === undefined) return undefined;
-	const evaluating = key === "unevaluatedItems" ? EVALUATING_ITEMS : EVALUATING;
-	return evaluating.every((k) => v.get(k) === undefined) ? x : undefined;
-}
-
-/**
- * What the keys without a property schema are, and the keyword that says it:
- * `additionalProperties`, or else `unevaluatedProperties` where it is that (`unevaluated`);
- * undefined without either.
- */
-export function additional(
-	v: JsonObject,
-): { key: string; value: Value } | undefined {
-	const ap = v.get("additionalProperties");
-	if (ap !== undefined) return { key: "additionalProperties", value: ap };
-	const up = unevaluated(v, "unevaluatedProperties");
-	return up === undefined
-		? undefined
-		: { key: "unevaluatedProperties", value: up };
-}
-
-/** The keywords next to `unevaluatedItems` that evaluate for it: `contains` evaluates the items it matches. */
-const EVALUATING_ITEMS = [...EVALUATING, "contains"];
+import { unevaluated } from "./vocab.ts";
 
 /**
  * `unevaluatedProperties` / `unevaluatedItems` next to an applicator: a key the schema

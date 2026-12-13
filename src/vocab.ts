@@ -322,6 +322,36 @@ export const EVALUATING: readonly string[] = keywords(
 			(w.conditional !== true || k === "if")),
 );
 
+/** The keywords next to `unevaluatedItems` that evaluate for it: `contains` evaluates the items it matches. */
+const EVALUATING_ITEMS = [...EVALUATING, "contains"];
+
+/**
+ * `unevaluatedProperties` / `unevaluatedItems` where nothing next to them evaluates: then
+ * they are `additionalProperties` / `items`. undefined where they are not that.
+ */
+export function unevaluated(v: JsonObject, key: string): Value | undefined {
+	const x = v.get(key);
+	if (x === undefined) return undefined;
+	const evaluating = key === "unevaluatedItems" ? EVALUATING_ITEMS : EVALUATING;
+	return evaluating.every((k) => v.get(k) === undefined) ? x : undefined;
+}
+
+/**
+ * What the keys without a property schema are, and the keyword that says it:
+ * `additionalProperties`, or else `unevaluatedProperties` where it is that (`unevaluated`);
+ * undefined without either.
+ */
+export function additional(
+	v: JsonObject,
+): { key: string; value: Value } | undefined {
+	const ap = v.get("additionalProperties");
+	if (ap !== undefined) return { key: "additionalProperties", value: ap };
+	const up = unevaluated(v, "unevaluatedProperties");
+	return up === undefined
+		? undefined
+		: { key: "unevaluatedProperties", value: up };
+}
+
 /** The keywords kanagata reads that hold schemas but `if` / `then` / `else`, by what they hold. */
 export const SUBSCHEMAS: ReadonlyMap<string, Holds> = new Map(
 	KEYWORDS.flatMap(([k, w]): [string, Holds][] =>

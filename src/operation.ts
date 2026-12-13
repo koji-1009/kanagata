@@ -4,14 +4,8 @@
 import { METHODS } from "./client.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
-import {
-	arrayAt,
-	booleanAt,
-	documented,
-	objectAt,
-	refDescription,
-} from "./fields.ts";
-import { doc, docText } from "./jsdoc.ts";
+import { arrayAt, booleanAt, objectAt } from "./fields.ts";
+import { doc, docText, documented, refDescription } from "./jsdoc.ts";
 import { child, get, JsonObject, str, stringsIn, type Value } from "./json.ts";
 import { content, headers, paramType } from "./media.ts";
 import {
@@ -22,6 +16,7 @@ import {
 } from "./style.ts";
 import { render } from "./template.ts";
 import {
+	ANY,
 	object,
 	opRef,
 	type Prop,
@@ -373,8 +368,7 @@ function operation(
 		// fetch sends no body with GET or HEAD, so the call cannot be the request a
 		// required body asks for. A 3.0 callback's is ignored, as OpenAPI 3.0 says.
 		const r = str(rawBody, "$ref");
-		const body =
-			r === undefined ? rawBody : cx.docs.tryLocate(r, cx.refs.base)?.value;
+		const body = r === undefined ? rawBody : cx.refs.tryLocate(r)?.value;
 		if (get(body, "required") === true)
 			cx.diags.warn(
 				child(at, "requestBody"),
@@ -473,11 +467,11 @@ function serverUrl(url: string, variables: Value | undefined): Ty {
 	// The text, and each variable's values or any text; a relative URL starts with
 	// whatever leads to where it ends.
 	return render([
-		...(absolute ? [] : [{ any: true as const }, { set: ["/"] }]),
+		...(absolute ? [] : [ANY, { set: ["/"] }]),
 		...end.split(/\{([^}]*)\}/).flatMap((p, j): Segment[] => {
 			if (j % 2 === 0) return p === "" ? [] : [{ set: [p] }];
 			const vs = stringsIn(get(get(variables, p), "enum"));
-			return [vs.length === 0 ? { any: true } : { set: vs }];
+			return [vs.length === 0 ? ANY : { set: vs }];
 		}),
 	]);
 }

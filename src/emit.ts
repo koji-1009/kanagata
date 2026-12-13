@@ -17,11 +17,10 @@ import {
 	type Keyed,
 	MAX_ITEMS,
 	type Prop,
+	type TupleTy,
 	type Ty,
 	tupleShape,
 } from "./ty.ts";
-
-type Tuple = Extract<Ty, { kind: "tuple" }>;
 
 /** A member of the union a tuple is written as. */
 interface Member {
@@ -137,7 +136,7 @@ class Out {
 	}
 
 	/** A tuple's members (see `members`), parenthesized where they bind looser than `ctx`. */
-	private tuple(t: Tuple, ctx: Prec): void {
+	private tuple(t: TupleTy, ctx: Prec): void {
 		const members = this.members(t);
 		const paren =
 			members.length > 1
@@ -161,7 +160,7 @@ class Out {
 	 * `const` that lists them) is an array of their types, which admits every array it
 	 * does, and more.
 	 */
-	private members(t: Tuple): Member[] {
+	private members(t: TupleTy): Member[] {
 		if (t.items.length > MAX_ITEMS) {
 			const all = t.rest === undefined ? t.items : [...t.items, t.rest];
 			const text = this.text(array(union(all)), Prec.Union);

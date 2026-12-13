@@ -1,16 +1,15 @@
 // `propertyNames`: the keys it admits, as a type of keys, and what else it says that
-// TypeScript can.
+// TypeScript can. What a type of keys says is in key-types.ts.
 
-import { accepts } from "./accepts.ts";
 import { inter, union } from "./algebra.ts";
-import type { Ctx, Reader } from "./ctx.ts";
-import { child, JsonObject, type Value } from "./json.ts";
+import type { Ctx } from "./ctx.ts";
+import { child, JsonObject } from "./json.ts";
+import { keyTerms, namesLeftOut, templateOf } from "./key-types.ts";
 import { count } from "./number.ts";
 import { widen } from "./passing.ts";
 import { schema } from "./schema.ts";
 import { meet, strings, type Template, valueType } from "./template.ts";
-import { admitsText, NEVER, STRING, type Ty } from "./ty.ts";
-import { asserted } from "./vocab.ts";
+import { NEVER, STRING, type Ty } from "./ty.ts";
 
 /**
  * The keys an object's `propertyNames` admits: every key is a string it must admit, so
@@ -36,35 +35,6 @@ export function propertyKeys(
 		cx.withRaw(undefined, () => schema(cx, names, child(at, "propertyNames"))),
 	);
 	return meetKeys(inter([STRING, values]));
-}
-
-/**
- * The keys a `propertyNames` of any string but some leaves out: `{ not: { enum: [id, type] } }`
- * or `{ not: { const: id } }`, with `type: string` at most beside it. undefined for any other.
- */
-export function namesLeftOut(names: Value): string[] | undefined {
-	if (!(names instanceof JsonObject)) return undefined;
-	const keys = asserted(names);
-	const n = names.get("not");
-	if (
-		!keys.includes("not") ||
-		!keys.every((k) => k === "not" || k === "type") ||
-		(keys.includes("type") && names.get("type") !== "string") ||
-		!(n instanceof JsonObject)
-	)
-		return undefined;
-	const [only, ...more] = asserted(n);
-	const listed =
-		more.length > 0
-			? undefined
-			: only === "const"
-				? [n.get("const")]
-				: only === "enum"
-					? n.get("enum")
-					: undefined;
-	return Array.isArray(listed) && listed.every((x) => typeof x === "string")
-		? listed
-		: undefined;
 }
 
 /**
@@ -146,44 +116,4 @@ function meetKeys(keys: Ty): Ty | undefined {
 		met = next;
 	}
 	return union(met.map((t) => t.key));
-}
-
-/** The members of a type of keys: none for `never`. */
-export function keyTerms(keys: Ty): Ty[] {
-	return keys.kind === "union"
-		? keys.items
-		: keys.kind === "never"
-			? []
-			: [keys];
-}
-
-/** The keys a type of keys names one by one. */
-export function keyLiterals(keys: Ty | undefined): string[] {
-	return (keys === undefined ? [] : keyTerms(keys)).flatMap((k) =>
-		k.kind === "lit" ? [JSON.parse(k.text) as string] : [],
-	);
-}
-
-/**
- * Whether a `propertyNames` admits a key: as its keywords decide for the string, or, where
- * they say what that cannot decide, as the type of its keys says (`admitsText`).
- */
-export function keyAdmits(
-	cx: Reader,
-	names: Value,
-	keys: Ty,
-): (key: string) => boolean {
-	return (key) =>
-		(names instanceof JsonObject ? accepts(cx, names, key) : undefined) ??
-		admitsText(keys, key);
-}
-
-/** The template a template literal type of keys is, as `object` compares templates: its segments. */
-export function templateOf(t: Extract<Ty, { kind: "template" }>): Template {
-	return { seq: t.seq, key: t };
-}
-
-/** Whether the keys `propertyNames` admits (`propertyKeys`) say which keys the object has, as the object type reads them. */
-export function readsKeys(keys: Ty | undefined): boolean {
-	return keys !== undefined && keys.kind !== "string";
 }

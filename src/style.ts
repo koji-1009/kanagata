@@ -10,7 +10,16 @@ import { arrayAt, booleanAt, objectAt } from "./fields.ts";
 import { child, get, JsonObject, str, type Value } from "./json.ts";
 import { essence, mediaType } from "./media.ts";
 import { render } from "./template.ts";
-import { lit, NULL, object, type Prop, prop, type Ty, tuple } from "./ty.ts";
+import {
+	ANY,
+	lit,
+	NULL,
+	object,
+	type Prop,
+	prop,
+	type Ty,
+	tuple,
+} from "./ty.ts";
 
 /**
  * A parameter or form field and the style it is serialized in, where that differs from
@@ -236,7 +245,7 @@ function partSchemas(
 	const r = str(s, "$ref");
 	if (r !== undefined) {
 		// The body's content, converted before, has resolved it.
-		const target = cx.docs.tryLocate(r, cx.refs.base) as Located;
+		const target = cx.refs.tryLocate(r) as Located;
 		return cx.refs.withBase(target.base, () => partSchemas(cx, target.value));
 	}
 	const located = (value: Value): PartSchema => ({ value, base: cx.refs.base });
@@ -284,11 +293,7 @@ function fieldMedia(
 			const range = /^([^/;\s]+)\/\*\s*(?:;.*)?$/.exec(t);
 			if (range === null) return lit(JSON.stringify(t));
 			const top = (range[1] as string).toLowerCase();
-			return render([
-				top === "*" ? { any: true } : { set: [top] },
-				{ set: ["/"] },
-				{ any: true },
-			]);
+			return render([top === "*" ? ANY : { set: [top] }, { set: ["/"] }, ANY]);
 		}),
 	);
 }
@@ -306,7 +311,7 @@ function eachItem(
 	const r = str(written, "$ref");
 	if (r !== undefined) {
 		// The body's content, converted before, has resolved it.
-		const target = cx.docs.tryLocate(r, cx.refs.base) as Located;
+		const target = cx.refs.tryLocate(r) as Located;
 		return cx.refs.withBase(target.base, () => eachItem(cx, target.value, ask));
 	}
 	const type = get(written, "type");
@@ -342,7 +347,7 @@ function formProperties(
 ): [Map<string, Value>, boolean] {
 	let s = written;
 	for (let r = str(s, "$ref"); r !== undefined; r = str(s, "$ref"))
-		s = cx.docs.tryLocate(r, cx.refs.base)?.value;
+		s = cx.refs.tryLocate(r)?.value;
 	const named = get(s, "properties");
 	const props = new Map(named instanceof JsonObject ? named.entries : []);
 	return [props, get(s, "additionalProperties") === false];
@@ -462,7 +467,7 @@ function kindSchema(
 ): boolean {
 	const r = s.str("$ref");
 	if (r !== undefined) {
-		const target = cx.docs.tryLocate(r, cx.refs.base);
+		const target = cx.refs.tryLocate(r);
 		if (
 			target !== undefined &&
 			cx.refs.withBase(target.base, () =>

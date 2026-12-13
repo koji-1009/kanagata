@@ -3,6 +3,7 @@
 import {
 	type JsonNumber,
 	JsonObject,
+	numberKey,
 	parse,
 	toJson,
 	type Value,
@@ -28,24 +29,6 @@ export function valueKey(m: Ty): string {
 }
 
 const numberKeys = new WeakMap<Ty, string>();
-
-function numberKey(text: string): string {
-	const [, sign, int, frac = "", exp = "0"] =
-		/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text) as RegExpExecArray;
-	let digits = `${int}${frac}`.replace(/^0+/, "");
-	let e = Number(exp) - frac.length;
-	if (digits === "") return "#0";
-	while (digits.endsWith("0")) {
-		digits = digits.slice(0, -1);
-		e++;
-	}
-	return `#${sign}${digits}e${e}`;
-}
-
-/** Whether a number's text is a whole number by its exact value (`1e400` is, `1e-400` is not). */
-export function isWholeText(text: string): boolean {
-	return !numberKey(text).includes("e-");
-}
 
 /**
  * The object types `literal` made: of one value each. Another object type of the same

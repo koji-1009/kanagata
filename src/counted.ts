@@ -1,9 +1,9 @@
 // `minProperties` / `maxProperties`: the properties of a closed object counted.
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
-import { child, type JsonObject } from "./json.ts";
+import { child } from "./json.ts";
 import { count } from "./number.ts";
+import type { Draft } from "./object-draft.ts";
 import { MAX_WRITTEN, manyNote, NEVER, type Prop, type Ty } from "./ty.ts";
 
 /**
@@ -11,13 +11,8 @@ import { MAX_WRITTEN, manyNote, NEVER, type Prop, type Ty } from "./ty.ts";
  * of them (a union over which), `maxProperties` leaves out the others. An open object's
  * other keys count too (`closed` false), so its properties have no fewest.
  */
-export function counted(
-	cx: Ctx,
-	v: JsonObject,
-	at: string,
-	props: Prop[],
-	closed = true,
-): Ty {
+export function counted(d: Draft, props: Prop[], closed = true): Ty {
+	const { cx, v, at } = d;
 	if (props.length === 0) return { kind: "map", props: [], index: NEVER };
 	const optional = props.filter((p) => p.optional).map((p) => p.key);
 	const required = props.length - optional.length;

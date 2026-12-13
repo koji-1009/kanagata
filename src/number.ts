@@ -6,8 +6,7 @@
 // literals a schema lists are checked against its keywords for their kind (`admitting`).
 
 import type { Reader } from "./ctx.ts";
-import { JsonNumber, type JsonObject } from "./json.ts";
-import { isWholeText } from "./literal.ts";
+import { isWholeText, JsonNumber, type JsonObject } from "./json.ts";
 import { regex } from "./regex.ts";
 import {
 	INTEGER,

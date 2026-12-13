@@ -11,7 +11,6 @@ import { JsonObject, jsonKind, type Value } from "./json.ts";
 import { count, numeric } from "./number.ts";
 import { valueType } from "./template.ts";
 import { lit, NEVER, STRING, type Ty } from "./ty.ts";
-import { unevaluated } from "./unevaluated.ts";
 import { isValueKind, KIND_TY, type ValueKind } from "./value-kinds.ts";
 import {
 	assertions,
@@ -20,6 +19,7 @@ import {
 	members,
 	SAYING,
 	TYPING,
+	unevaluated,
 } from "./vocab.ts";
 
 /** The kinds of JSON value, `integer` among the numbers, in the order types are written. */

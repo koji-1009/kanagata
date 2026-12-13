@@ -1,13 +1,12 @@
 // What TypeScript resolves as it resolves a declared type: the references it reaches outside
 // object types, and the declared types those reach in turn. The printer writes `lazy` and
-// `repeated` where a type reaches the one being declared (see `runs` and `row` in emit.ts).
+// `repeated` where a type reaches the one being declared (see `runs` in spell.ts and `row` in
+// emit.ts).
 
-import type { Ty, View } from "./ty.ts";
+import type { RefTy, Ty, View } from "./ty.ts";
 
 /** The declared name of a view of a component schema. */
 export type Namer = (schema: string, view: View) => string;
-
-type RefTy = Extract<Ty, { kind: "ref" }>;
 
 /**
  * The references TypeScript may resolve as it resolves a type: those it is a union or

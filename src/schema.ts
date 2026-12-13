@@ -21,6 +21,7 @@ import type { Ctx } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import { type Evaluation, evaluation } from "./evaluated.ts";
 import { child, JsonObject, type Value } from "./json.ts";
+import { readsKeys } from "./key-types.ts";
 import { leftOutGroup } from "./keys.ts";
 import {
 	contextKinds,
@@ -34,7 +35,7 @@ import { numeric } from "./number.ts";
 import { object } from "./object.ts";
 import { parts } from "./parts.ts";
 import { passed } from "./passing.ts";
-import { propertyKeys, readsKeys } from "./property-names.ts";
+import { propertyKeys } from "./property-names.ts";
 import {
 	BLOB,
 	BOOLEAN,

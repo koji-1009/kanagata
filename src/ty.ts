@@ -26,6 +26,9 @@ export type View = "read" | "write";
 /** Part of a template literal type: one of a finite set of strings, or any text. */
 export type Segment = { set: string[] } | { any: true };
 
+/** Any text, as a segment. */
+export const ANY: Segment = { any: true };
+
 /**
  * Whether a template literal type's segments admit a string, from segment `i` and its
  * position `at`: a set by one of its strings there, any text by any run of it.

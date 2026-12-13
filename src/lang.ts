@@ -2,10 +2,7 @@
 // where templates say exactly those (`lang`), or with more (`wideLang`).
 
 import { NoType, type Re } from "./regex.ts";
-import { MAX_VALUES, type Segment } from "./ty.ts";
-
-/** Any text. */
-export const ANY: Segment = { any: true };
+import { ANY, MAX_VALUES, type Segment } from "./ty.ts";
 
 /** A template: its segments, one after the other. */
 export type Seq = Segment[];
@@ -13,8 +10,8 @@ export type Seq = Segment[];
 /** Strings: the union of some templates. */
 export type Lang = Seq[];
 
-/** How many strings of fixed length a template's sets make. */
-export function count(seq: Seq): number {
+/** How many strings of fixed length a template's sets make, any text aside. */
+export function seqCount(seq: Seq): number {
 	let n = 1;
 	for (const s of seq) if ("set" in s) n *= s.set.length;
 	return n;
@@ -23,7 +20,7 @@ export function count(seq: Seq): number {
 /** How many strings of fixed length some templates' sets make. */
 export function size(lang: Lang): number {
 	let n = 0;
-	for (const seq of lang) n += count(seq);
+	for (const seq of lang) n += seqCount(seq);
 	return n;
 }
 

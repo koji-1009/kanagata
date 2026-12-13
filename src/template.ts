@@ -6,9 +6,10 @@
 // (`.`, `+`, a negated class, lookarounds, …) is no type. The strings are read in lang.ts.
 
 import { union } from "./algebra.ts";
-import { ANY, count, lang, type Seq, size, wideLang } from "./lang.ts";
+import { lang, type Seq, size, wideLang } from "./lang.ts";
 import { NoType, Parser, regex } from "./regex.ts";
 import {
+	ANY,
 	inTemplate,
 	lit,
 	MAX_VALUES,
@@ -126,9 +127,6 @@ export function includes(outer: Template, inner: Template): boolean {
 export function admits(t: Template, key: string): boolean {
 	return inTemplate(t.seq, key);
 }
-
-/** How many strings a template's sets make, any text aside: the index signatures it keys. */
-export const keyCount = (t: { readonly seq: Seq }): number => count(t.seq);
 
 /** The strings of a template without any text; undefined for one with it. */
 export function strings(t: Template): string[] | undefined {

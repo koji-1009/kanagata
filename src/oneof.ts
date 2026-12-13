@@ -245,7 +245,7 @@ function keysOnly(
 	const keys = allowed ? reached() : undefined;
 	// Annotations alone admit every value, not only objects.
 	const object =
-		cx.docs.reached(s, cx.refs.base, cx.refs.scope).length > 0 ||
+		cx.refs.reached(s).length > 0 ||
 		["required", "type", "properties"].some((k) => s.get(k) !== undefined);
 	if (keys === undefined || !object) return undefined;
 	const own = stringsIn(s.get("required"));

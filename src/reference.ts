@@ -2,17 +2,15 @@
 // written out where it does not; the `$ref`s of schemas read but not converted.
 
 import { binaryAt } from "./binary.ts";
-import type { Hoisted } from "./components.ts";
+import { SCHEMA_PREFIX } from "./components.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import type { Located } from "./documents.ts";
-import { child, get, JsonObject, unescapeToken, type Value } from "./json.ts";
+import { child, JsonObject, unescapeToken, type Value } from "./json.ts";
 import { leftOutGroup, leftOutKeys, namedKeys } from "./keys.ts";
 import { schema } from "./schema.ts";
 import { ref, type Ty } from "./ty.ts";
 import { CONDITIONAL, DATA, REFS, SUBSCHEMAS } from "./vocab.ts";
-
-export const SCHEMA_PREFIX = "#/components/schemas/";
 
 /**
  * What a `$ref` or `$dynamicRef` of `v` refers to: the same value, the keywords of `v`
@@ -45,7 +43,7 @@ function leftOutTarget(
 	group: ReadonlySet<string>,
 ): Ty | undefined {
 	if (group.size === 0) return undefined;
-	const target = cx.docs.locate(r, cx.refs.base, at);
+	const target = cx.refs.locate(r, at);
 	const { value, uri, where } = target;
 	const named = cx.refs.inTarget(target, () => namedKeys(cx, value));
 	const own = cx.refs.inTarget(target, () => leftOutKeys(cx, value));
@@ -65,7 +63,7 @@ function leftOutTarget(
  * in another file, under a key of its own; any other target is expanded inline.
  */
 function reference(cx: Ctx, r: string, at: string): Ty {
-	const locate = () => cx.docs.locate(r, cx.refs.base, at);
+	const locate = () => cx.refs.locate(r, at);
 	// Strings read for keys are what the target admits, not a named type (see `propertyKeys`).
 	if (cx.readingKeys) {
 		const located = locate();
@@ -188,17 +186,6 @@ function expand(cx: Ctx, located: Located, key: string | undefined): Ty {
 	}
 }
 
-/** The schema a reference's key names: a component, or one hoisted from another file. */
-export function componentSchema(cx: Reader, key: string): Value | undefined {
-	if (!cx.components.keys.has(key))
-		return (cx.components.hoisted.find((h) => h.key === key) as Hoisted).value;
-	const raw = get(
-		get(get(cx.docs.root, "components"), "schemas"),
-		key,
-	) as Value;
-	return cx.schemaObjects.read(raw, child(SCHEMA_PREFIX.slice(0, -1), key));
-}
-
 /**
  * Resolves the `$ref`s and `$dynamicRef`s of a schema kanagata reads but does not convert
  * (a `not` or an `if` / `then` / `else` it ignores, `contains`), in it and in the schemas
@@ -213,7 +200,7 @@ export function resolveRefs(
 ): void {
 	if (!(v instanceof JsonObject)) return;
 	const follow = (r: string): void => {
-		const target = cx.docs.locate(r, cx.refs.base, at);
+		const target = cx.refs.locate(r, at);
 		if (seen.has(target.uri) || cx.components.key(target.value) !== undefined)
 			return;
 		seen.add(target.uri);

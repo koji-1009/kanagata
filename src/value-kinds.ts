@@ -1,6 +1,6 @@
 // The kinds of JSON value a type admits, where its form says so.
 
-import { isWholeText } from "./literal.ts";
+import { isWholeText } from "./json.ts";
 import {
 	BOOLEAN,
 	INTEGER,

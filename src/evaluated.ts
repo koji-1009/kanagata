@@ -9,11 +9,12 @@
 import { inter } from "./algebra.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { child, JsonObject, type Value } from "./json.ts";
+import { keyLiterals } from "./key-types.ts";
 import { dependencies, leftOutGroup, requiredKeys } from "./keys.ts";
 import { refuted } from "./not.ts";
 import { count, matches } from "./number.ts";
 import { oneOfMembers } from "./oneof.ts";
-import { keyLiterals, propertyKeys } from "./property-names.ts";
+import { propertyKeys } from "./property-names.ts";
 import type { Place } from "./resolver.ts";
 import { membersIn } from "./schema.ts";
 import { MAX_COMBINATIONS, present, type Ty, UNKNOWN } from "./ty.ts";

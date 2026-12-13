@@ -12,6 +12,7 @@ import { counted } from "./counted.ts";
 import type { Ctx } from "./ctx.ts";
 import { schemaDoc } from "./jsdoc.ts";
 import { child, JsonObject, stringsIn, type Value } from "./json.ts";
+import { namesLeftOut } from "./key-types.ts";
 import { keyedObject } from "./keyed-object.ts";
 import { closedKeys } from "./keys.ts";
 import { count, matches } from "./number.ts";
@@ -22,7 +23,6 @@ import {
 	type PropDraft,
 	taken,
 } from "./object-draft.ts";
-import { namesLeftOut } from "./property-names.ts";
 import { type Reading, schema } from "./schema.ts";
 import {
 	signature,
@@ -31,7 +31,7 @@ import {
 	within,
 } from "./signatures.ts";
 import { type Keyed, NEVER, present, RECORD, type Ty, UNKNOWN } from "./ty.ts";
-import { additional as additionalKeys } from "./unevaluated.ts";
+import { additional as additionalKeys } from "./vocab.ts";
 
 /** The object type of a schema, whose conversion reads `read`. */
 export function object(
@@ -175,9 +175,7 @@ function patternObject(d: Draft): Ty {
 	if (additional === undefined) {
 		// maxProperties says how many of its properties at most are present.
 		if (byPattern.length === 0)
-			return props.length === 0
-				? RECORD
-				: counted(d.cx, d.v, d.at, props, false);
+			return props.length === 0 ? RECORD : counted(d, props, false);
 		// Without properties, other keys have any value, as for an object without either.
 		return props.length === 0
 			? { kind: "map", props, keyed: byPattern, index: UNKNOWN }
@@ -190,7 +188,7 @@ function patternObject(d: Draft): Ty {
 		byPattern.length === 0 &&
 		unwritten.length === 0
 	)
-		return counted(d.cx, d.v, d.at, kept(d));
+		return counted(d, kept(d));
 	const index =
 		additional.kind === "never" && unwritten.length === 0
 			? undefined

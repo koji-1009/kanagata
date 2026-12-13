@@ -2,6 +2,7 @@
 
 import { listed } from "./accepts.ts";
 import { inter, union } from "./algebra.ts";
+import { SCHEMA_PREFIX } from "./components.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { child, escapeToken, JsonObject, type Value } from "./json.ts";
 import { hasArrayKeywords, valueKinds } from "./kinds.ts";
@@ -9,7 +10,7 @@ import { literal, valueIdentity } from "./literal.ts";
 import { notContained, refuted } from "./not.ts";
 import { containsBounds, count } from "./number.ts";
 import { widen } from "./passing.ts";
-import { resolveRefs, SCHEMA_PREFIX } from "./reference.ts";
+import { resolveRefs } from "./reference.ts";
 import { once, schema } from "./schema.ts";
 import {
 	array as arrayTy,
@@ -23,8 +24,7 @@ import {
 	UNKNOWN,
 	writtenItems,
 } from "./ty.ts";
-import { unevaluated } from "./unevaluated.ts";
-import { members } from "./vocab.ts";
+import { members, unevaluated } from "./vocab.ts";
 
 /**
  * An array, or a tuple where `prefixItems`, `minItems` or `maxItems` say more: the first
