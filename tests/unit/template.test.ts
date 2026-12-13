@@ -1,8 +1,7 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the strings are TypeScript template literal types as printed, not JavaScript templates.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { inter } from "../../src/algebra.ts";
-import { matchesAll } from "../../src/machine.ts";
+import { matchesAll } from "../../src/pattern/machine.ts";
 import {
 	admits,
 	includes,
@@ -13,8 +12,9 @@ import {
 	templates,
 	tooManyStrings,
 	wideForSize,
-} from "../../src/template.ts";
-import { lit, NEVER, type Ty } from "../../src/ty.ts";
+} from "../../src/pattern/template.ts";
+import { inter } from "../../src/ty/algebra.ts";
+import { lit, NEVER, type Ty } from "../../src/ty/ty.ts";
 
 /** The type a pattern is, as printed: `string`, string literals and templates joined by ` | `. */
 function printed(pattern: string): string | undefined {

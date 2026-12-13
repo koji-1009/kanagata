@@ -11,7 +11,7 @@ import {
 	str,
 	unescapeToken,
 	type Value,
-} from "../../src/json.ts";
+} from "../../src/input/json.ts";
 
 const n = (text: string) => new JsonNumber(text);
 const obj = (...entries: [string, Value][]) => new JsonObject(entries);

@@ -51,6 +51,124 @@
 					}
 				}
 			}
+		},
+		{
+			"includes": ["src/input/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["../**"],
+										"message": "src/input/ reads documents and imports only itself (AGENTS.md, Layout)."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/ty/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["../**", "!../input/**"],
+										"message": "src/ty/ imports only itself and src/input/ (AGENTS.md, Layout)."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/pattern/**", "src/emit/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"../**",
+											"!../input/**",
+											"!../ty/**",
+											"!../pattern/**"
+										],
+										"message": "src/pattern/ and src/emit/ import only src/input/, src/ty/ and src/pattern/ (AGENTS.md, Layout)."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/schema/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"../**",
+											"!../input/**",
+											"!../ty/**",
+											"!../pattern/**",
+											"!../client.ts"
+										],
+										"message": "src/schema/ imports only src/input/, src/ty/, src/pattern/ and src/client.ts (AGENTS.md, Layout)."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/openapi/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"../**",
+											"!../input/**",
+											"!../ty/**",
+											"!../pattern/**",
+											"!../schema/**",
+											"!../client.ts"
+										],
+										"message": "src/openapi/ imports only src/input/, src/ty/, src/pattern/, src/schema/ and src/client.ts (AGENTS.md, Layout)."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
 		}
 	],
 	"javascript": {

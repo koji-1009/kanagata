@@ -1,7 +1,18 @@
 // Generate TypeScript declarations from OpenAPI 3.0 / 3.1 / 3.2 (JSON or YAML).
 
-import { leavingOut, refsMet } from "./algebra.ts";
-import type { Hoisted } from "./components.ts";
+import { type Decl, render } from "./emit/emit.ts";
+import { inputNames, typeNames } from "./emit/ident.ts";
+import type { Hoisted } from "./input/components.ts";
+import { type Diag, DiagError } from "./input/diag.ts";
+import { GenerateError } from "./input/error.ts";
+import { child, get, JsonObject, parse, type Value } from "./input/json.ts";
+import { decodes } from "./input/uri.ts";
+import { parseYaml } from "./input/yaml.ts";
+import { paths } from "./openapi/operation.ts";
+import { Ctx } from "./schema/ctx.ts";
+import { schemaDoc } from "./schema/jsdoc.ts";
+import { readDialect, schema } from "./schema/schema.ts";
+import { leavingOut, refsMet } from "./ty/algebra.ts";
 import {
 	type Component,
 	type Converted,
@@ -9,16 +20,7 @@ import {
 	presentIn,
 	refKinds,
 	rejectBareCycles,
-} from "./converted.ts";
-import { Ctx } from "./ctx.ts";
-import { type Diag, DiagError } from "./diag.ts";
-import { type Decl, render } from "./emit.ts";
-import { GenerateError } from "./error.ts";
-import { inputNames, typeNames } from "./ident.ts";
-import { schemaDoc } from "./jsdoc.ts";
-import { child, get, JsonObject, parse, type Value } from "./json.ts";
-import { paths } from "./operation.ts";
-import { readDialect, schema } from "./schema.ts";
+} from "./ty/converted.ts";
 import {
 	COMBINATIONS_LEFT_OUT,
 	type Prop,
@@ -26,12 +28,10 @@ import {
 	ref,
 	type Ty,
 	type View,
-} from "./ty.ts";
-import { decodes } from "./uri.ts";
-import { parseYaml } from "./yaml.ts";
+} from "./ty/ty.ts";
 
-export type { Diag } from "./diag.ts";
-export { GenerateError } from "./error.ts";
+export type { Diag } from "./input/diag.ts";
+export { GenerateError } from "./input/error.ts";
 
 /**
  * Generated declarations, the warnings raised on the way, and notes of the parts typed
