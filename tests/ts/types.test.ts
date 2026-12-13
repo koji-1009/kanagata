@@ -793,6 +793,13 @@ export async function positionalContentTypes(): Promise<void> {
 	});
 	// @ts-expect-error the content types must be named
 	await p.post("/page", { contentType: "multipart/related", body: [] });
+	// A readonly array body (as const) is a body too.
+	const parts = [{ k: 1 }, "<p/>"] as const;
+	await p.post("/page", { contentType: "multipart/mixed", body: parts, style });
+	await p.post("/page", {
+		contentType: "multipart/byteranges",
+		body: [{ start: 1 }] as const,
+	});
 	// An array part is one part: under a text type, its text.
 	const lists = {
 		body: { prefixEncoding: ["text/csv", "application/x-ndjson"] },

@@ -97,13 +97,16 @@ type RawBinary =
 
 /**
  * A body of schema type T: any raw binary body where a Blob is (binary media types are
- * Blob), and never undefined, which is no body.
+ * Blob), an array body readonly too (`as const`), and never undefined, which is no body.
  */
 type BodyOf<T> = unknown extends T
 	? NonNullable<unknown> | null
 	: Blob extends T
-		? T | RawBinary
-		: T;
+		? ReadonlyArray<T> | RawBinary
+		: ReadonlyArray<T>;
+
+/** T, an array or tuple in it taken readonly too: the client only reads a body. */
+type ReadonlyArray<T> = T extends readonly unknown[] ? Readonly<T> : T;
 
 /**
  * How a body of media type K is passed. contentType picks the media type and so the
