@@ -12,7 +12,6 @@ import { DiagError } from "./diag.ts";
 import { booleanAt, objectAt } from "./fields.ts";
 import { doc, documented, refDescription } from "./jsdoc.ts";
 import { child, type JsonObject, type Value } from "./json.ts";
-import { schema } from "./schema.ts";
 import {
 	array,
 	BLOB,
@@ -40,7 +39,7 @@ export function paramType(
 	kind: "parameter" | "header",
 ): Ty {
 	const s = p.get("schema");
-	if (s !== undefined) return schema(cx, s, child(at, "schema"));
+	if (s !== undefined) return cx.schema(s, child(at, "schema"));
 	const media = p.get("content");
 	if (media === undefined)
 		throw new DiagError(at, `a ${kind} must have schema or content`);
@@ -54,7 +53,7 @@ export function paramType(
 	const [[mt, raw]] = entries as [[string, Value]];
 	const mAt = child(cAt, mt);
 	return mediaType(cx, raw, mAt, (m) => {
-		const ty = schema(cx, m.get("schema") as Value, child(mAt, "schema"));
+		const ty = cx.schema(m.get("schema") as Value, child(mAt, "schema"));
 		const urlEncoded = essence(mt) === "application/x-www-form-urlencoded";
 		return kind === "parameter" && !urlEncoded ? STRING : ty;
 	});
@@ -158,13 +157,13 @@ export function content(
 				item === undefined
 					? value
 					: cx.withRaw(pos === "parts" ? "item" : undefined, () =>
-							schema(cx, item, child(mAt, "itemSchema")),
+							cx.schema(item, child(mAt, "itemSchema")),
 						);
 			if (item !== undefined) items.push(prop(mt, itemTy));
 			const s = m.get("schema");
 			// A sequential media type's values are an array, of items itemSchema types.
 			if (s === undefined) return sequential ? array(itemTy) : UNKNOWN;
-			return cx.withRaw(pos, () => schema(cx, s, child(mAt, "schema")));
+			return cx.withRaw(pos, () => cx.schema(s, child(mAt, "schema")));
 		});
 		// OpenAPI 3.2 applies the schema to a sequential media type's values as an array.
 		// Before 3.2 it says nothing of them, so the content is the array the client reads

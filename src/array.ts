@@ -6,12 +6,11 @@ import { SCHEMA_PREFIX } from "./components.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { child, escapeToken, JsonObject, type Value } from "./json.ts";
 import { hasArrayKeywords, valueKinds } from "./kinds.ts";
+import { once } from "./lazy.ts";
 import { literal, valueIdentity } from "./literal.ts";
 import { notContained, refuted } from "./not.ts";
 import { containsBounds, count } from "./number.ts";
 import { widen } from "./passing.ts";
-import { resolveRefs } from "./reference.ts";
-import { once, schema } from "./schema.ts";
 import {
 	array as arrayTy,
 	MANY_ITEMS,
@@ -24,6 +23,7 @@ import {
 	UNKNOWN,
 	writtenItems,
 } from "./ty.ts";
+import { resolveRefs } from "./unconverted.ts";
 import { members, unevaluated } from "./vocab.ts";
 
 /**
@@ -53,7 +53,7 @@ export function array(cx: Ctx, v: JsonObject, at: string): Ty {
 			? UNKNOWN
 			: items === false && Array.isArray(prefix)
 				? undefined
-				: cx.withRaw(part, () => schema(cx, items, child(at, key)));
+				: cx.withRaw(part, () => cx.schema(items, child(at, key)));
 	const minItems = count(v, "minItems") ?? 0;
 	const maxItems = atMost(
 		count(v, "maxItems"),
@@ -108,7 +108,7 @@ export function array(cx: Ctx, v: JsonObject, at: string): Ty {
 }
 
 function list(cx: Ctx, items: Value[], at: string): Ty[] {
-	return items.map((item, i) => schema(cx, item, child(at, String(i))));
+	return items.map((item, i) => cx.schema(item, child(at, String(i))));
 }
 
 /** The lesser of two bounds, either of which may be none. */
@@ -229,7 +229,7 @@ function matchedOne(
 		);
 		return "many";
 	}
-	const m = schema(cx, contains, child(at, "contains"));
+	const m = cx.schema(contains, child(at, "contains"));
 	const out: Ty[] = [];
 	for (let length = from; length <= n; length++)
 		for (let i = 0; i < length; i++) {
@@ -291,7 +291,7 @@ function arrayOf(cx: Ctx, name: string, at: string): Arrays | undefined {
 	try {
 		return arraysIn(
 			cx,
-			cx.refs.inTarget(located, () => schema(cx, value, where)),
+			cx.refs.inTarget(located, () => cx.schema(value, where)),
 			at,
 		);
 	} finally {

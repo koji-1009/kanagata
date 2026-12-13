@@ -18,8 +18,8 @@ import {
 } from "./kinds.ts";
 import { excluded, refuted } from "./not.ts";
 import { apart, shared } from "./oneof.ts";
-import { NEVER, type Ty, UNKNOWN } from "./ty.ts";
-import { KIND_TY, type ValueKind } from "./value-kinds.ts";
+import { NEVER, type Ty, UNKNOWN, unionMembers, type ValueKind } from "./ty.ts";
+import { KIND_TY } from "./value-kinds.ts";
 
 /**
  * The values of a kind that a member `typelessKinds` reads admits: every one for `true`
@@ -97,7 +97,7 @@ function ownPassed(
 		parts.push(
 			union([
 				inter([inner(cond as Value), inner(m.get("then") ?? true)]),
-				...(not.kind === "union" ? not.items : [not]).map((x) =>
+				...unionMembers(not).map((x) =>
 					inter([x, inner(m.get("else") ?? true)]),
 				),
 			]),
@@ -107,7 +107,7 @@ function ownPassed(
 	const out = excluded(cx, m)?.map((x) => x.ty);
 	if (out === undefined) return t;
 	return union(
-		(t.kind === "union" ? t.items : [t]).filter(
+		unionMembers(t).filter(
 			(x) =>
 				!out.some(
 					(o) =>

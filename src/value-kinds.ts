@@ -11,17 +11,8 @@ import {
 	STRING,
 	type Ty,
 	UNKNOWN,
+	type ValueKind,
 } from "./ty.ts";
-
-/** A kind of JSON value; `integer` is the whole numbers among `number`. */
-export type ValueKind =
-	| "string"
-	| "number"
-	| "integer"
-	| "boolean"
-	| "null"
-	| "object"
-	| "array";
 
 /** The type for each kind of value, which `type` names. */
 export const KIND_TY: Readonly<Record<ValueKind, Ty>> = {

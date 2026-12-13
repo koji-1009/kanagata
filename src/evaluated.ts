@@ -7,16 +7,16 @@
 // items (`itemCases`). unevaluated.ts types the keywords from them.
 
 import { inter } from "./algebra.ts";
-import type { Ctx, Reader } from "./ctx.ts";
+import type { Ctx } from "./ctx.ts";
 import { child, JsonObject, type Value } from "./json.ts";
 import { keyLiterals } from "./key-types.ts";
 import { dependencies, leftOutGroup, requiredKeys } from "./keys.ts";
+import { later, once } from "./lazy.ts";
 import { refuted } from "./not.ts";
 import { count, matches } from "./number.ts";
 import { oneOfMembers } from "./oneof.ts";
 import { propertyKeys } from "./property-names.ts";
 import type { Place } from "./resolver.ts";
-import { membersIn } from "./schema.ts";
 import { MAX_COMBINATIONS, present, type Ty, UNKNOWN } from "./ty.ts";
 
 /**
@@ -98,16 +98,6 @@ function evaluatesAny(e: Evaluated): boolean {
 	);
 }
 
-/** `f`, run where it is read now (see `Resolver.place`) when first asked, and remembered. */
-export function later<T>(cx: Reader, f: () => T): () => T {
-	const place = cx.refs.place;
-	let value: T | undefined;
-	return () => {
-		value ??= cx.refs.inPlace(place, f);
-		return value;
-	};
-}
-
 /**
  * What a schema evaluates for its own `unevaluated*` (`evaluates`) and the cases of what
  * evaluates its items (`itemCases`), each read once, when first asked: its type's parts and
@@ -118,11 +108,20 @@ export interface Evaluation {
 	readonly cases: () => ReturnType<typeof itemCases>;
 }
 
-/** The keys the conversion of a schema reads for its parts (see `Reading` in schema.ts). */
-interface Keys {
+/**
+ * What the conversion of a schema reads for several of its parts, each once, when first
+ * asked: the keys left out of this view for its group (`leftOutGroup`), the keys its
+ * `propertyNames` admits (`propertyKeys`), and what it evaluates for its own
+ * `unevaluated*` (`Evaluation`).
+ */
+export interface Reading {
 	readonly left: () => ReadonlySet<string>;
 	readonly keys: () => Ty | undefined;
+	readonly evaluation: Evaluation;
 }
+
+/** The keys the conversion of a schema reads for its parts. */
+type Keys = Omit<Reading, "evaluation">;
 
 /** `Evaluation` of the schema `v` at `at`, whose conversion reads `own`. */
 export function evaluation(
@@ -131,19 +130,8 @@ export function evaluation(
 	at: string,
 	own: Keys,
 ): Evaluation {
-	let ev: Evaluated | undefined;
-	let cases: { read: ReturnType<typeof itemCases> } | undefined;
-	const evaluated = () => {
-		ev ??= evaluates(cx, v, at, own, new Set());
-		return ev;
-	};
-	return {
-		evaluated,
-		cases: () => {
-			cases ??= { read: itemCases(evaluated()) };
-			return cases.read;
-		},
-	};
+	const evaluated = once(() => evaluates(cx, v, at, own, new Set()));
+	return { evaluated, cases: once(() => itemCases(evaluated())) };
 }
 
 /**
@@ -218,7 +206,7 @@ function evaluates(
 		const members = s.get(key);
 		if (!Array.isArray(members)) continue;
 		const tys = later(cx, () =>
-			membersIn(cx, s, members, group, child(at, key)),
+			cx.membersIn(s, members, group, child(at, key)),
 		);
 		// A oneOf member that admits no value the others do not (`oneOfMembers`) matches
 		// nowhere; its members' types are read here for that only.
@@ -227,7 +215,7 @@ function evaluates(
 				oneOfMembers(
 					cx,
 					members,
-					membersIn(cx, s, members, group, child(at, key)),
+					cx.membersIn(s, members, group, child(at, key)),
 					group,
 					s.get("properties"),
 					around,
@@ -250,7 +238,7 @@ function evaluates(
 		const tys = later(
 			cx,
 			() =>
-				membersIn(cx, s, [cond, then, otherwise], group, at, [
+				cx.membersIn(s, [cond, then, otherwise], group, at, [
 					"if",
 					"then",
 					"else",

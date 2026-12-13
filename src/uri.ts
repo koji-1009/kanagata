@@ -8,6 +8,11 @@ export function withoutFragment(url: URL): string {
 	return url.href.slice(0, url.href.length - url.hash.length).replace(/#$/, "");
 }
 
+/** A URI reference (`$id`, `$self`) resolved against a base URI, without its fragment. */
+export function resolveId(id: string, base: string): string {
+	return withoutFragment(new URL(id, base));
+}
+
 /** A percent-encoded path segment, decoded. */
 export function decodePath(segment: string): string {
 	return decodeURIComponent(segment);
@@ -32,7 +37,7 @@ export function selfBase(doc: Value, url: string): string | undefined {
 	if (self === undefined) return url;
 	if (typeof self !== "string" || notUriReference(self, url) !== undefined)
 		return undefined;
-	return withoutFragment(new URL(self, url));
+	return resolveId(self, url);
 }
 
 /** Whether a URI's percent-encoding decodes, as UTF-8. */

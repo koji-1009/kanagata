@@ -15,6 +15,7 @@ import type { SchemaObjects } from "./schema-object.ts";
 import {
 	decodePath,
 	notUriReference,
+	resolveId,
 	selfBase,
 	withoutFragment,
 } from "./uri.ts";
@@ -274,7 +275,7 @@ export class Documents {
 		for (const raw of fragment.slice(1).split("/")) {
 			const id = str(cur, "$id");
 			if (id !== undefined && notUriReference(id, base) === undefined)
-				base = withoutFragment(new URL(id, base));
+				base = resolveId(id, base);
 			const token = unescapeToken(raw);
 			cur = Array.isArray(cur) ? cur[Number(token)] : get(cur, token);
 		}

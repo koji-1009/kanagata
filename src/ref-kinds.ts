@@ -2,8 +2,15 @@
 // converted: the intersections and unions around them built again.
 
 import { asFinal, inter, isDeferred, meetsNowhere, union } from "./algebra.ts";
-import { NEVER, type Prop, type RefTy, type Ty } from "./ty.ts";
-import { memberKinds, type ValueKind } from "./value-kinds.ts";
+import {
+	NEVER,
+	type Prop,
+	type RefTy,
+	type Ty,
+	unionMembers,
+	type ValueKind,
+} from "./ty.ts";
+import { memberKinds } from "./value-kinds.ts";
 
 /**
  * What a reference's component is: its type, the kinds of value it admits and its
@@ -156,7 +163,7 @@ function refKindedParts(
  * with an object type, and two other kinds, as `never`. undefined where none is.
  */
 function writtenOut(items: Ty[], components: Components): Ty[] | undefined {
-	const rows = items.map((t) => (t.kind === "union" ? t.items : [t]));
+	const rows = items.map(unionMembers);
 	const kinds = rows.map((ms) => ms.flatMap((m) => memberKinds(m) ?? []));
 	const apart = (k: ValueKind, o: ValueKind) =>
 		(k === "object" && o !== "object" && o !== "null") ||

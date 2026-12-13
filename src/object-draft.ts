@@ -35,7 +35,7 @@ export interface Draft {
 	readonly patterns: readonly (readonly [string, Ty])[];
 	/**
 	 * Keys no value is admitted for: absent, which an open object says; a closed one has no
-	 * such key anyway (see `shut`).
+	 * such key anyway (see `kept`).
 	 */
 	readonly absent: Set<string>;
 	/** The patterns whose keys template literal types say, by template (see `sortPatterns`). */

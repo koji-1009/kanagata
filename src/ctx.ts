@@ -3,11 +3,14 @@
 import { Components } from "./components.ts";
 import { Diagnostics } from "./diag.ts";
 import { Documents, type Location } from "./documents.ts";
-import type { JsonObject, Value } from "./json.ts";
+import { child, type JsonObject, type Value } from "./json.ts";
 import { Resolver } from "./resolver.ts";
 import { SchemaObjects } from "./schema-object.ts";
-import type { View } from "./ty.ts";
+import type { Ty, View } from "./ty.ts";
 import { Version } from "./version.ts";
+
+/** Converts a schema (`schema` in schema.ts, which a conversion is given). */
+export type Convert = (cx: Ctx, written: Value, at: string) => Ty;
 
 /** How a document is read beyond what its version says (see `Options`). */
 export interface ReadOptions {
@@ -82,13 +85,16 @@ export class Ctx {
 	readonly diags = new Diagnostics();
 	/** `$ref`s being expanded inline, for cycle detection. */
 	readonly #stack: string[] = [];
+	readonly #convert: Convert;
 
 	constructor(
 		root: Value,
 		schemas: ReadonlySet<string>,
 		location: Location | undefined,
 		options: ReadOptions,
+		convert: Convert,
 	) {
+		this.#convert = convert;
 		this.version = new Version(root);
 		this.options = options;
 		this.schemaObjects = new SchemaObjects(this.version);
@@ -99,6 +105,38 @@ export class Ctx {
 			this.docs,
 			this.version,
 			this.schemaObjects,
+		);
+	}
+
+	/**
+	 * Converts a schema. The modules that convert the schemas in a schema call this, not
+	 * schema.ts, which calls them: so they depend on it one way.
+	 */
+	schema(written: Value, at: string): Ty {
+		return this.#convert(this, written, at);
+	}
+
+	/** Members, converted knowing the keys the group leaves out of this view (see `leftOutTarget`). */
+	membersIn(
+		parent: JsonObject,
+		members: Value[],
+		group: ReadonlySet<string>,
+		at: string,
+		tokens: readonly string[] = members.map((_, i) => String(i)),
+	): Ty[] {
+		// Members are the same value, so they are where it is, and the parent's keywords apply to it too.
+		const here = this.here;
+		return this.withLeftOut(members, group, () =>
+			members.map((m, i) => {
+				const where = child(at, tokens[i] as string);
+				return this.withAround(parent, () =>
+					this.withRaw(here, () =>
+						this.diags.inMember(this.memberKey(where, group, parent), () =>
+							this.schema(m, where),
+						),
+					),
+				);
+			}),
 		);
 	}
 

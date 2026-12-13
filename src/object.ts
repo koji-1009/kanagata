@@ -10,6 +10,7 @@
 import { inter, union } from "./algebra.ts";
 import { counted } from "./counted.ts";
 import type { Ctx } from "./ctx.ts";
+import type { Reading } from "./evaluated.ts";
 import { schemaDoc } from "./jsdoc.ts";
 import { child, JsonObject, stringsIn, type Value } from "./json.ts";
 import { namesLeftOut } from "./key-types.ts";
@@ -23,7 +24,6 @@ import {
 	type PropDraft,
 	taken,
 } from "./object-draft.ts";
-import { type Reading, schema } from "./schema.ts";
 import {
 	signature,
 	signatureType,
@@ -117,7 +117,7 @@ function declaredProps(
 		if (left.has(key)) continue;
 		const p: PropDraft = {
 			key,
-			ty: cx.withRaw(part, () => schema(cx, s, child(base, key))),
+			ty: cx.withRaw(part, () => cx.schema(s, child(base, key))),
 			optional: !required.includes(key),
 		};
 		if (!p.optional) p.present = true;
@@ -139,7 +139,7 @@ function additionalType(
 	if (extra === undefined) return undefined;
 	if (extra.value === false) return NEVER;
 	if (extra.value === true) return UNKNOWN;
-	return cx.withRaw(part, () => schema(cx, extra.value, child(at, extra.key)));
+	return cx.withRaw(part, () => cx.schema(extra.value, child(at, extra.key)));
 }
 
 /** Each `patternProperties` pattern, with its type. */
@@ -156,7 +156,7 @@ function patternTypes(
 			[
 				key,
 				cx.withRaw(part, () =>
-					schema(cx, s, child(child(at, "patternProperties"), key)),
+					cx.schema(s, child(child(at, "patternProperties"), key)),
 				),
 			] as const,
 	);

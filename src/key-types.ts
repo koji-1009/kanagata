@@ -5,7 +5,7 @@ import { accepts } from "./accepts.ts";
 import type { Reader } from "./ctx.ts";
 import { JsonObject, type Value } from "./json.ts";
 import type { Template } from "./template.ts";
-import { admitsText, type Ty } from "./ty.ts";
+import { admitsText, type Ty, unionMembers } from "./ty.ts";
 import { asserted } from "./vocab.ts";
 
 /**
@@ -39,11 +39,7 @@ export function namesLeftOut(names: Value): string[] | undefined {
 
 /** The members of a type of keys: none for `never`. */
 export function keyTerms(keys: Ty): Ty[] {
-	return keys.kind === "union"
-		? keys.items
-		: keys.kind === "never"
-			? []
-			: [keys];
+	return keys.kind === "never" ? [] : unionMembers(keys);
 }
 
 /** The keys a type of keys names one by one. */

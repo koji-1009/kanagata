@@ -25,8 +25,9 @@ import {
 	STRING,
 	type Ty,
 	UNKNOWN,
+	type ValueKind,
 } from "./ty.ts";
-import { isValueKind, KIND_TY, type ValueKind } from "./value-kinds.ts";
+import { isValueKind, KIND_TY } from "./value-kinds.ts";
 import { REFS } from "./vocab.ts";
 
 /** The keywords of a schema that say which values are valid (see `idle`). */

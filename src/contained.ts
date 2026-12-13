@@ -5,19 +5,18 @@
 import { accepts, listed } from "./accepts.ts";
 import { inter } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
-import {
-	type BranchItems,
-	type Evaluated,
-	type Evaluation,
-	type Holder,
-	type ItemsCase,
-	type ItemsEvaluated,
-	later,
+import type {
+	BranchItems,
+	Evaluated,
+	Evaluation,
+	Holder,
+	ItemsCase,
+	ItemsEvaluated,
 } from "./evaluated.ts";
 import { child, type JsonObject, type Value } from "./json.ts";
+import { later } from "./lazy.ts";
 import { refuted } from "./not.ts";
 import { containsBounds } from "./number.ts";
-import { schema } from "./schema.ts";
 import { array as arrayTy, equal, NEVER, type Ty, UNKNOWN } from "./ty.ts";
 import { isAnnotation } from "./vocab.ts";
 
@@ -173,7 +172,7 @@ export function prefixMarks(
 		return prefix.map(() => true);
 	const item = containsTy(cx, h);
 	const marks = prefix.map((p, i): boolean | undefined => {
-		const ty = schema(cx, p, child(child(at, "prefixItems"), String(i)));
+		const ty = cx.schema(p, child(child(at, "prefixItems"), String(i)));
 		const met = inter([ty, item]);
 		if (met.kind === "never") return false;
 		// refuted reads every schema but an object and false (whose type meets nothing) as admitting all.
@@ -230,6 +229,6 @@ export function containsCount(
 /** The type of a holder's `contains`: an item it matches. */
 export function containsTy(cx: Ctx, h: Holder): Ty {
 	return cx.refs.inPlace(h.place, () =>
-		schema(cx, h.schema.get("contains") as Value, child(h.at, "contains")),
+		cx.schema(h.schema.get("contains") as Value, child(h.at, "contains")),
 	);
 }

@@ -12,7 +12,16 @@ import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
 import { jsonValueKey, literal, literalValue } from "./literal.ts";
 import { refuted } from "./not.ts";
-import { absent, NEVER, type Prop, type Ty, UNKNOWN } from "./ty.ts";
+import {
+	absent,
+	NEVER,
+	type Prop,
+	type Ty,
+	UNKNOWN,
+	unionMembers,
+	type ValueKind,
+} from "./ty.ts";
+import { meets } from "./value-kinds.ts";
 import { isAnnotation, lone, REFS, refsAndAnnotations } from "./vocab.ts";
 
 /**
@@ -26,11 +35,10 @@ import { isAnnotation, lone, REFS, refsAndAnnotations } from "./vocab.ts";
  * are not counted.
  */
 export function shared(cx: Reader, schemas: Value[], tys: Ty[]): Ty[] {
-	const listed = (t: Ty): Ty[] => (t.kind === "union" ? t.items : [t]);
 	// A value by its value (`1` is `1.0`, `{ a, b }` is `{ b, a }`), so that each is counted once per member.
 	const key = jsonValueKey;
-	const values = tys.flatMap(listed);
-	const members = tys.map((t) => booleansListed(listed(t), values));
+	const values = tys.flatMap(unionMembers);
+	const members = tys.map((t) => booleansListed(unionMembers(t), values));
 	// The members that list each value, and of those listed by two, the members whose
 	// schema admits it.
 	const count = (admitted: (i: number, m: Ty) => boolean) => {
@@ -142,14 +150,13 @@ function saidKinds(
 	)[0];
 }
 
-/** Whether no value is of kinds `a` and of kinds `b` both (an integer is a number). */
+/** Whether no value is of kinds `a` and of kinds `b` both (see `meets`). */
 function apartKinds(
 	a: readonly string[] | undefined,
 	b: readonly string[] | undefined,
 ): boolean {
 	if (a === undefined || b === undefined) return false;
-	const of = (x: string) => (x === "integer" ? "number" : x);
-	return !a.some((x) => b.some((y) => of(x) === of(y)));
+	return !a.some((x) => b.some((y) => meets(x as ValueKind, y as ValueKind)));
 }
 
 /** `members`, `boolean` among them as `true` and `false` where `values` has one of them: TypeScript can leave either out. */

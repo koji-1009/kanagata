@@ -17,6 +17,8 @@ import {
 	type RefTy,
 	type Ty,
 	UNKNOWN,
+	unionMembers,
+	type ValueKind,
 } from "./ty.ts";
 import {
 	KIND_TY,
@@ -26,7 +28,6 @@ import {
 	meets,
 	memberKinds,
 	ofKinds,
-	type ValueKind,
 	valueKind,
 } from "./value-kinds.ts";
 
@@ -98,10 +99,7 @@ export function inter(items: Ty[]): Ty {
 		arrayish.reduce((n, t) => n * memberCount(t), 1) <= MAX_COMBINATIONS
 	) {
 		const combos = arrayish.reduce<Ty[][]>(
-			(acc, t) =>
-				acc.flatMap((c) =>
-					(t.kind === "union" ? t.items : [t]).map((m) => [...c, m]),
-				),
+			(acc, t) => acc.flatMap((c) => unionMembers(t).map((m) => [...c, m])),
 			[[]],
 		);
 		return inter([
@@ -181,7 +179,7 @@ export function inter(items: Ty[]): Ty {
  * admits nothing.
  */
 export function meetsNowhere(items: Ty[], type?: (r: RefTy) => Ty): boolean {
-	const rows = items.map((t) => (t.kind === "union" ? t.items : [t]));
+	const rows = items.map(unionMembers);
 	const written = (m: Ty): Ty =>
 		m.kind === "ref" && type !== undefined ? type(m) : m;
 	if (!rows.some((ms) => ms.length > 1 || ms.some((m) => written(m) !== m)))
@@ -271,7 +269,7 @@ function meetByKind(items: Ty[]): Ty | undefined {
 	const rows: Map<ValueKind, Ty[]>[] = [];
 	for (const t of items) {
 		const row = new Map<ValueKind, Ty[]>();
-		for (const m of t.kind === "union" ? t.items : [t]) {
+		for (const m of unionMembers(t)) {
 			const k = memberKinds(m);
 			if (k?.length !== 1) return undefined;
 			const kind = k[0] as ValueKind;
@@ -471,7 +469,7 @@ function narrow(items: Ty[]): Ty[] {
 
 /** Whether a type admits some strings only, a template among them: `` `a${string}` ``, `` `a${string}` | "b" ``. */
 function isStrings(t: Ty): boolean {
-	const members = t.kind === "union" ? t.items : [t];
+	const members = unionMembers(t);
 	return (
 		members.some((m) => m.kind === "template") &&
 		members.every((m) => m.kind === "template" || valueKind(m) === "string")
@@ -508,7 +506,7 @@ function prune(items: Ty[]): Ty[] {
 
 /** The members of a type that lists values (literals, null, exact objects and tuples), if it is one. */
 function valuesOf(t: Ty): Ty[] | undefined {
-	const members = t.kind === "union" ? t.items : [t];
+	const members = unionMembers(t);
 	return members.every((m) => valueKind(m) !== undefined || m.kind === "null")
 		? members
 		: undefined;

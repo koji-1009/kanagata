@@ -6,12 +6,13 @@ import { inter, union } from "./algebra.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { child, JsonObject, parse, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
+import { once } from "./lazy.ts";
 import { equalValues } from "./literal.ts";
 import { excluded, refuted } from "./not.ts";
 import { admitting } from "./number.ts";
 import { booleansListed } from "./oneof.ts";
-import type { Ty } from "./ty.ts";
-import { ofKinds, type ValueKind } from "./value-kinds.ts";
+import { type Ty, unionMembers, type ValueKind } from "./ty.ts";
+import { ofKinds } from "./value-kinds.ts";
 
 export const NOT_IGNORED = "not cannot be expressed in TypeScript; ignored";
 const VALUE_KEPT =
@@ -36,14 +37,12 @@ const NO_TYS: readonly Ty[] = [];
  * type (`withoutRejected`).
  */
 export function objectsAdmitted(cx: Ctx, v: JsonObject): (x: Value) => boolean {
-	let schemas: JsonObject[] | undefined;
-	return (x) => {
-		if (!(x instanceof JsonObject)) return true;
-		schemas ??= [
-			...new Set([v, ...cx.around].flatMap((s) => withAllOf(cx, s))),
-		];
-		return schemas.every((s) => accepts(cx, s, x) !== false);
-	};
+	const schemas = once(() => [
+		...new Set([v, ...cx.around].flatMap((s) => withAllOf(cx, s))),
+	]);
+	return (x) =>
+		!(x instanceof JsonObject) ||
+		schemas().every((s) => accepts(cx, s, x) !== false);
 }
 
 /**
@@ -92,21 +91,20 @@ export function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 	// The literals are the members of the type, or of a union it is the intersection of
 	// (with a reference to an allOf member).
 	const parts = t.kind === "inter" ? t.items : [t];
-	const membersOf = (p: Ty) => (p.kind === "union" ? p.items : [p]);
 	// The keywords are read where there are literals to drop: the schema's, and those of
 	// its allOf members and the schemas they reach, which are the same value.
 	const literals = parts.some((p) =>
-		membersOf(p).some((m) => m.kind === "lit" || m.kind === "null"),
+		unionMembers(p).some((m) => m.kind === "lit" || m.kind === "null"),
 	);
 	const schemas = literals ? withAllOf(cx, v) : [];
 	const own = allAdmitting(schemas.map((s) => admitting(cx, s)));
-	const once = choicesAdmitting(cx, schemas);
-	const admits = (m: Ty) => own(m) && once(m);
+	const choices = choicesAdmitting(cx, schemas);
+	const admits = (m: Ty) => own(m) && choices(m);
 	const admitted = (p: Ty) =>
-		membersOf(p).every(admits) ? p : union(membersOf(p).filter(admits));
+		unionMembers(p).every(admits) ? p : union(unionMembers(p).filter(admits));
 	if (t.kind === "inter" && !t.items.every((p) => admitted(p) === p))
 		t = inter(t.items.map(admitted));
-	const members = booleansListed(membersOf(t), out);
+	const members = booleansListed(unionMembers(t), out);
 	// A member is left out where it is one of those values: an object type admits other
 	// objects than the one `not` lists, and `1.0` is `1`.
 	const listed = (m: Ty) => out.some((x) => equalValues(x, m));

@@ -26,7 +26,6 @@ import { child, type JsonObject, type Value } from "./json.ts";
 import { namedKeys } from "./keys.ts";
 import { containsBounds, matches } from "./number.ts";
 import { orOther } from "./passing.ts";
-import { schema } from "./schema.ts";
 import {
 	array as arrayTy,
 	MANY_ITEMS,
@@ -59,7 +58,7 @@ export function unevaluatedParts(
 	const ev = e.evaluated();
 	const parts: Ty[] = [];
 	if (asked(up) && !ev.all) {
-		const ty = schema(cx, up as Value, child(at, "unevaluatedProperties"));
+		const ty = cx.schema(up as Value, child(at, "unevaluatedProperties"));
 		// The schemas this one is a member of name keys of the same object, which it does not evaluate.
 		const keys = new Set(ev.keys);
 		for (const s of cx.around) for (const k of namedKeys(cx, s)) keys.add(k);
@@ -87,7 +86,7 @@ export function unevaluatedParts(
 			manyNote(MAX_CASES, "cases", "not typed"),
 		);
 	if (read !== undefined) {
-		const ty = schema(cx, ui as Value, child(at, "unevaluatedItems"));
+		const ty = cx.schema(ui as Value, child(at, "unevaluatedItems"));
 		parts.push(
 			orOther(
 				cx,

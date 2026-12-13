@@ -16,9 +16,10 @@ import {
 	type RefTy,
 	refs,
 	type Ty,
+	type ValueKind,
 	type View,
 } from "./ty.ts";
-import { kindsWith, type ValueKind } from "./value-kinds.ts";
+import { kindsWith } from "./value-kinds.ts";
 
 /** A component schema, or a schema from another file that got a key, converted in both views. */
 export interface Converted {
@@ -37,6 +38,14 @@ export interface Component extends Converted {
 	name: string;
 }
 
+/** The converted component of each key. */
+function byKey<C extends Converted>(
+	converted: readonly C[],
+): (key: string) => C {
+	const keyed = new Map(converted.map((c) => [c.key, c]));
+	return (key) => keyed.get(key) as C;
+}
+
 /**
  * Rejects a schema that reaches itself through unions, intersections and references
  * only (`Tree: { oneOf: [{ type: string }, { $ref: Tree }] }`): TypeScript rejects
@@ -45,7 +54,7 @@ export interface Component extends Converted {
  * leave out what breaks a cycle in the other (an `allOf` member that is `never` in one).
  */
 export function rejectBareCycles(converted: readonly Converted[]): void {
-	const byKey = new Map(converted.map((c) => [c.key, c]));
+	const component = byKey(converted);
 	const done = new Set<string>();
 	const path: string[] = [];
 	const visit = (key: string, view: View): void => {
@@ -57,14 +66,13 @@ export function rejectBareCycles(converted: readonly Converted[]): void {
 				.join(" → ");
 			const sent = view === "write" ? ", in what is sent to the API" : "";
 			throw new DiagError(
-				(byKey.get(key) as Converted).at,
+				component(key).at,
 				`circular reference without an object, array or tuple in between, which TypeScript rejects${sent}: ${cycle}`,
 			);
 		}
 		if (done.has(id)) return;
 		path.push(id);
-		for (const r of bareRefs((byKey.get(key) as Converted)[view]))
-			visit(r.schema, r.view);
+		for (const r of bareRefs(component(key)[view])) visit(r.schema, r.view);
 		path.pop();
 		done.add(id);
 	};
@@ -78,9 +86,8 @@ export function rejectBareCycles(converted: readonly Converted[]): void {
  * of them again through unions, intersections and references alone (`rejectBareCycles`).
  */
 export function refKinds(converted: readonly Converted[]): (t: Ty) => Ty {
-	const byKey = new Map(converted.map((c) => [c.key, c]));
-	const type = ({ schema, view }: RefTy): Ty =>
-		(byKey.get(schema) as Converted)[view];
+	const component = byKey(converted);
+	const type = ({ schema, view }: RefTy): Ty => component(schema)[view];
 	const known = new Map<string, ValueKind[] | undefined>();
 	const of = (r: RefTy): ValueKind[] | undefined => {
 		const id = `${r.view} ${r.schema}`;
@@ -108,7 +115,7 @@ export function refKinds(converted: readonly Converted[]): (t: Ty) => Ty {
 
 /** `presentKeys`, with references resolved to the components' types in their view. */
 export function presentIn(components: readonly Component[]): (t: Ty) => Ty {
-	const byKey = new Map(components.map((c) => [c.key, c]));
+	const component = byKey(components);
 	const known = new Map<string, boolean>();
 	const any = (t: Ty): boolean =>
 		admitsAny(t, ({ schema, view }) => {
@@ -117,8 +124,7 @@ export function presentIn(components: readonly Component[]): (t: Ty) => Ty {
 			if (seen !== undefined) return seen;
 			// A component that reaches itself is an object, array or tuple, not any value.
 			known.set(id, false);
-			const c = byKey.get(schema) as Component;
-			const result = any(view === "write" ? c.write : c.read);
+			const result = any(component(schema)[view]);
 			known.set(id, result);
 			return result;
 		});

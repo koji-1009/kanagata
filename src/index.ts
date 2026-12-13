@@ -108,6 +108,7 @@ export function generate(
 			looseNullable: options.looseNullable === true,
 			binaryFormat: options.binaryFormat === true,
 		},
+		schema,
 	);
 
 	// The default $schema of the document's schemas (3.1, 3.2).
@@ -129,8 +130,8 @@ export function generate(
 	const converted: Converted[] = schemas.map(([key, value]) => {
 		const at = child("#/components/schemas", key);
 		const [[read, write], met] = meeting(() => [
-			cx.inMode("read", () => schema(cx, value, at)),
-			cx.inMode("write", () => schema(cx, value, at)),
+			cx.inMode("read", () => cx.schema(value, at)),
+			cx.inMode("write", () => cx.schema(value, at)),
 		]);
 		return { key, value, at, read, write, met };
 	});
@@ -139,7 +140,7 @@ export function generate(
 		const { key, value, base, where } = hoisted[i] as Hoisted;
 		const view = (mode: View) =>
 			cx.refs.withBase(base, () =>
-				cx.inMode(mode, () => schema(cx, value, where)),
+				cx.inMode(mode, () => cx.schema(value, where)),
 			);
 		const [[read, write], met] = meeting(() => [view("read"), view("write")]);
 		converted.push({ key, value, at: where, read, write, met });

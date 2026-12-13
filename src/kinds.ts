@@ -10,8 +10,8 @@ import type { Ctx, Reader } from "./ctx.ts";
 import { JsonObject, jsonKind, type Value } from "./json.ts";
 import { count, numeric } from "./number.ts";
 import { valueType } from "./template.ts";
-import { lit, NEVER, STRING, type Ty } from "./ty.ts";
-import { isValueKind, KIND_TY, type ValueKind } from "./value-kinds.ts";
+import { lit, NEVER, STRING, type Ty, type ValueKind } from "./ty.ts";
+import { isValueKind, KIND_TY } from "./value-kinds.ts";
 import {
 	assertions,
 	branches,

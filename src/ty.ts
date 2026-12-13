@@ -3,7 +3,15 @@
 // algebra that builds unions and intersections is in algebra.ts; the kinds of value a
 // type admits, value-kinds.ts; JSON values as types, literal.ts.
 
-import type { ValueKind } from "./value-kinds.ts";
+/** A kind of JSON value; `integer` is the whole numbers among `number`. */
+export type ValueKind =
+	| "string"
+	| "number"
+	| "integer"
+	| "boolean"
+	| "null"
+	| "object"
+	| "array";
 
 export interface Prop {
 	readonly key: string;
@@ -49,7 +57,7 @@ export function inTemplate(seq: Segment[], s: string, i = 0, at = 0): boolean {
 /** Whether a type of some strings admits a string: a template by its segments, a literal by its text. */
 export function admitsText(t: Ty, s: string): boolean {
 	const text = JSON.stringify(s);
-	return (t.kind === "union" ? t.items : [t]).some((x) =>
+	return unionMembers(t).some((x) =>
 		x.kind === "template"
 			? inTemplate(x.seq, s)
 			: x.kind === "lit" && x.text === text,
@@ -127,6 +135,11 @@ export type Ty =
 export type RefTy = Extract<Ty, { kind: "ref" }>;
 
 export type TupleTy = Extract<Ty, { kind: "tuple" }>;
+
+/** The members of a union; a type that is no union is its one member. */
+export function unionMembers(t: Ty): Ty[] {
+	return t.kind === "union" ? t.items : [t];
+}
 
 export const UNKNOWN: Ty = { kind: "unknown" };
 export const NON_NULLISH: Ty = { kind: "nonNullish" };

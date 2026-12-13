@@ -1,7 +1,7 @@
 // The schema resources (`$id`) and anchors of the documents read, by absolute URI.
 
 import { JsonObject, type Value } from "./json.ts";
-import { notUriReference, withoutFragment } from "./uri.ts";
+import { notUriReference, resolveId } from "./uri.ts";
 import { DATA, NAME_MAPS } from "./vocab.ts";
 
 /** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
@@ -41,7 +41,7 @@ export function indexIds(
 		const id = v.str("$id");
 		// An $id that is not a URI cannot be referred to.
 		if (id !== undefined && notUriReference(id, base) === undefined) {
-			here = withoutFragment(new URL(id, base));
+			here = resolveId(id, base);
 			if (!ids.has(here)) ids.set(here, v);
 			if (!index.resources.has(v)) index.resources.set(v, here);
 		}

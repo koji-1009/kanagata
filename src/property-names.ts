@@ -7,7 +7,6 @@ import { child, JsonObject } from "./json.ts";
 import { keyTerms, namesLeftOut, templateOf } from "./key-types.ts";
 import { count } from "./number.ts";
 import { widen } from "./passing.ts";
-import { schema } from "./schema.ts";
 import { meet, strings, type Template, valueType } from "./template.ts";
 import { NEVER, STRING, type Ty } from "./ty.ts";
 
@@ -32,7 +31,7 @@ export function propertyKeys(
 	if (namesLeftOut(names) !== undefined) return STRING;
 	// Its references are written out: a key is one of the strings their targets admit.
 	const values = cx.withKeysRead(names, () =>
-		cx.withRaw(undefined, () => schema(cx, names, child(at, "propertyNames"))),
+		cx.withRaw(undefined, () => cx.schema(names, child(at, "propertyNames"))),
 	);
 	return meetKeys(inter([STRING, values]));
 }

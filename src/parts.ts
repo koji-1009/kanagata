@@ -5,6 +5,7 @@
 import { inter, leavingOut, union } from "./algebra.ts";
 import { arrayTargets, containsParts } from "./array.ts";
 import type { Ctx } from "./ctx.ts";
+import type { Reading } from "./evaluated.ts";
 import { child, JsonObject, type Value } from "./json.ts";
 import {
 	closedAmong,
@@ -19,11 +20,11 @@ import { literal } from "./literal.ts";
 import { excluded, refuted, refutedPast } from "./not.ts";
 import { boundsPast, count } from "./number.ts";
 import { oneOfMembers } from "./oneof.ts";
+import { own } from "./own.ts";
 import { anyKind, passing, passingTarget, widen } from "./passing.ts";
 import { propertyNamesParts } from "./property-names.ts";
-import { referenced, resolveRefs } from "./reference.ts";
+import { referenced } from "./reference.ts";
 import { NOT_IGNORED, objectsAdmitted, withoutRejected } from "./rejected.ts";
-import { membersIn, own, type Reading } from "./schema.ts";
 import { wideForSize } from "./template.ts";
 import {
 	absent,
@@ -38,9 +39,12 @@ import {
 	present,
 	type Ty,
 	UNKNOWN,
+	unionMembers,
+	type ValueKind,
 } from "./ty.ts";
+import { resolveRefs } from "./unconverted.ts";
 import { unevaluatedParts } from "./unevaluated.ts";
-import { KIND_TY, type ValueKind } from "./value-kinds.ts";
+import { KIND_TY } from "./value-kinds.ts";
 import { CONDITIONAL } from "./vocab.ts";
 
 /**
@@ -231,7 +235,7 @@ function allOfParts(
 ): Ty[] {
 	const allOf = v.get("allOf");
 	if (!Array.isArray(allOf)) return [];
-	const members = membersIn(cx, v, allOf, group, child(at, "allOf"));
+	const members = cx.membersIn(v, allOf, group, child(at, "allOf"));
 	return passing(cx, v, allOf, admitted(allOf, members));
 }
 
@@ -258,7 +262,7 @@ function choiceParts(
 			closedAmong(
 				cx,
 				members,
-				admitted(members, membersIn(cx, v, members, group, child(at, key))),
+				admitted(members, cx.membersIn(v, members, group, child(at, key))),
 			),
 		);
 		if (key === "anyOf") {
@@ -296,8 +300,7 @@ function dependentParts(
 ): Ty[] {
 	const ds = v.get("dependentSchemas");
 	if (!(ds instanceof JsonObject)) return [];
-	const tys = membersIn(
-		cx,
+	const tys = cx.membersIn(
 		v,
 		ds.entries.map(([, s]) => s),
 		group,
@@ -377,13 +380,15 @@ function conditionalParts(
 	if (said === undefined) cx.diags.elseRead(child(at, "if"));
 	const not = said ?? UNKNOWN;
 	const branches = [cond, v.get("then") ?? true, v.get("else") ?? true];
-	const [i, t, e] = membersIn(cx, v, branches, group, at, CONDITIONAL).map(
-		(ty, k) => anyKind(cx, v, branches[k] as Value, ty),
-	);
+	const [i, t, e] = cx
+		.membersIn(v, branches, group, at, CONDITIONAL)
+		.map((ty, k) => anyKind(cx, v, branches[k] as Value, ty));
 	// Each kind `if` does not admit meets `else` on its own, so that `else` reads as that kind.
-	const nots = not.kind === "union" ? not.items : [not];
 	return [
-		union([inter([i as Ty, t as Ty]), ...nots.map((n) => inter([n, e as Ty]))]),
+		union([
+			inter([i as Ty, t as Ty]),
+			...unionMembers(not).map((n) => inter([n, e as Ty])),
+		]),
 	];
 }
 

@@ -27,8 +27,9 @@ import {
 	tuple,
 	UNDEFINED,
 	UNKNOWN,
+	type ValueKind,
 } from "../../src/ty.ts";
-import { kindsWith, type ValueKind } from "../../src/value-kinds.ts";
+import { kindsWith } from "../../src/value-kinds.ts";
 
 const schemaRef = (schema: string) => ref(schema);
 
