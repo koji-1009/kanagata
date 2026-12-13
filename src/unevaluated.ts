@@ -14,8 +14,8 @@ import { dependencies, leftOutGroup, namedKeys, requiredKeys } from "./keys.ts";
 import { orOther } from "./kinds.ts";
 import { accepts, listed, refuted } from "./not.ts";
 import { containsBounds, count, matches } from "./number.ts";
-import { keyLiterals, propertyKeys } from "./object.ts";
 import { oneOfMembers } from "./oneof.ts";
+import { keyLiterals, propertyKeys } from "./property-names.ts";
 import type { Place } from "./resolver.ts";
 import { membersIn, schema } from "./schema.ts";
 import {

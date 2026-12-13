@@ -61,7 +61,8 @@ pnpm build      # dist/
 | `src/binary.ts`                              | where a schema says bytes: a binary string as a body or a part                                                |
 | `src/jsdoc.ts`                               | JSDoc text from `description` and `deprecated`                                                                |
 | `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say; how other kinds pass a member        |
-| `src/object.ts`                              | object types: properties, index signatures, the keys `propertyNames` admits, property counts                  |
+| `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`, property counts              |
+| `src/property-names.ts`                      | `propertyNames`: the keys it admits, as a type of keys; what else it says that TypeScript can                 |
 | `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                    |
 | `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them; whether it admits a literal    |
 | `src/oneof.ts`                               | `oneOf`: what each member leaves out of what another admits                                                   |

@@ -8,8 +8,9 @@
 //
 // Here are the entry point, the parts and the type of each kind; what the parts read is
 // beside it: reference.ts (`$ref`), array.ts and object.ts (array and object types),
-// kinds.ts (which kinds a schema is), keys.ts (keys), not.ts (`not` and `if`),
-// rejected.ts (the literals a schema rejects), oneof.ts, unevaluated.ts, number.ts.
+// property-names.ts (`propertyNames`), kinds.ts (which kinds a schema is), keys.ts (keys),
+// not.ts (`not` and `if`), rejected.ts (the literals a schema rejects), oneof.ts,
+// unevaluated.ts, number.ts.
 
 import { inter, leavingOut, union } from "./algebra.ts";
 import { array, arrayTargets, containsParts } from "./array.ts";
@@ -43,13 +44,13 @@ import {
 import { literal } from "./literal.ts";
 import { excluded, refuted, refutedPast } from "./not.ts";
 import { boundsPast, count, numeric } from "./number.ts";
+import { object } from "./object.ts";
+import { oneOfMembers } from "./oneof.ts";
 import {
-	object,
 	propertyKeys,
 	propertyNamesParts,
 	readsKeys,
-} from "./object.ts";
-import { oneOfMembers } from "./oneof.ts";
+} from "./property-names.ts";
 import { referenced, resolveRefs } from "./reference.ts";
 import { NOT_IGNORED, objectsAdmitted, withoutRejected } from "./rejected.ts";
 import { wideForSize } from "./template.ts";
