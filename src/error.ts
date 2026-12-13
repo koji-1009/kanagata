@@ -1,7 +1,5 @@
 // The one error type generation throws.
 
-import type { Diag } from "./pointer.ts";
-
 /**
  * A fatal input error. `kind` is `json` (not valid JSON), `yaml` (not valid YAML) or
  * `input` (the document cannot be converted: unsupported version, a `$ref` whose
@@ -13,12 +11,9 @@ export class GenerateError extends Error {
 	// Also the name of the internal subclasses, which are GenerateErrors to the caller.
 	override readonly name = "GenerateError";
 	readonly kind: "json" | "yaml" | "input";
-	/** The JSON Pointer and message, for `input` errors. */
-	readonly diag?: Diag;
 
-	constructor(kind: "json" | "yaml" | "input", message: string, diag?: Diag) {
+	constructor(kind: "json" | "yaml" | "input", message: string) {
 		super(message);
 		this.kind = kind;
-		if (diag !== undefined) this.diag = diag;
 	}
 }
