@@ -21,6 +21,7 @@ const READERS = [
 	"binary.ts",
 	"jsdoc.ts",
 	"kinds.ts",
+	"passing.ts",
 	"keys.ts",
 	"not.ts",
 	"accepts.ts",

@@ -23,9 +23,9 @@ import {
 } from "./evaluated.ts";
 import { child, type JsonObject, type Value } from "./json.ts";
 import { namedKeys } from "./keys.ts";
-import { orOther } from "./kinds.ts";
 import { refuted } from "./not.ts";
 import { containsBounds, matches } from "./number.ts";
+import { orOther } from "./passing.ts";
 import { schema } from "./schema.ts";
 import {
 	array as arrayTy,
