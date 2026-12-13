@@ -7,12 +7,13 @@
 // properties of a closed object (`counted`).
 
 import type { Ctx } from "./ctx.ts";
+import { schemaDoc } from "./jsdoc.ts";
 import { child, JsonObject, stringsIn, type Value } from "./json.ts";
 import { closedKeys, forbid, valueKeys } from "./keys.ts";
 import { widen } from "./kinds.ts";
 import { accepts } from "./not.ts";
 import { count, matches } from "./number.ts";
-import { type Reading, schema, schemaDoc } from "./schema.ts";
+import { type Reading, schema } from "./schema.ts";
 import {
 	admits,
 	includes,

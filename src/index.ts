@@ -7,9 +7,10 @@ import { decodes } from "./documents.ts";
 import { type Decl, render } from "./emit.ts";
 import { GenerateError } from "./error.ts";
 import { inputNames, typeNames } from "./ident.ts";
+import { schemaDoc } from "./jsdoc.ts";
 import { child, get, JsonObject, parse, type Value } from "./json.ts";
 import { paths } from "./operation.ts";
-import { readDialect, schema, schemaDoc } from "./schema.ts";
+import { readDialect, schema } from "./schema.ts";
 import {
 	admitsAny,
 	bareRefs,

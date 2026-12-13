@@ -1,5 +1,6 @@
 // Paths, webhooks and operations → `Ty`.
 
+import { binaryAt } from "./binary.ts";
 import {
 	isBinaryMedia,
 	isFormMedia,
@@ -10,8 +11,9 @@ import {
 import type { Ctx } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import type { Located } from "./documents.ts";
+import { doc, docText } from "./jsdoc.ts";
 import { child, get, JsonObject, str, stringsIn, type Value } from "./json.ts";
-import { binaryAt, doc, docText, schema } from "./schema.ts";
+import { schema } from "./schema.ts";
 import { render } from "./template.ts";
 import {
 	array,

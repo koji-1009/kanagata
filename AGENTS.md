@@ -54,7 +54,12 @@ pnpm build      # dist/
 | `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files    |
 | `src/diag.ts`                                | `DiagError`; `Diagnostics`: the warnings and notes a conversion raises                                         |
 | `src/vocab.ts`                               | the schema keywords kanagata reads, each classified once; the lists readers ask for derive from it             |
-| `src/schema.ts`                              | JSON Schema → `Ty`: entry points, the parts of a schema, references, the type of each kind                     |
+| `src/schema.ts`                              | JSON Schema → `Ty`: the entry point, the parts of a schema, the type of each kind                              |
+| `src/reference.ts`                           | `$ref` / `$dynamicRef` → `Ty`: a named type, or the target written out; references of schemas not converted    |
+| `src/array.ts`                               | array types: items, counts, `contains`; the arrays of components where arrays meet                             |
+| `src/rejected.ts`                            | the literals a schema's keywords reject and its `not: { enum }` leaves out, taken out of its type              |
+| `src/binary.ts`                              | where a schema says bytes: a binary string as a body or a part                                                 |
+| `src/jsdoc.ts`                               | JSDoc text from `description` and `deprecated`                                                                 |
 | `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say; how other kinds pass a member         |
 | `src/object.ts`                              | object types: properties, index signatures, the keys `propertyNames` admits, property counts                   |
 | `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                     |
