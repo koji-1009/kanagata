@@ -44,7 +44,7 @@ kanagata generates no code per operation. It translates the OpenAPI schema into 
 ## Install
 
 - The CLI needs Node 24 or later (`engines`). Its one dependency is [`yaml`](https://github.com/eemeli/yaml), which has none.
-- The client needs only the Fetch API (with `URL`, `FormData`, `Blob`, `File`, `ReadableStream`) and ES2022.
+- The client needs only the Fetch API (with `URL`, `FormData`, `Blob`, `File`, `ReadableStream`, `TextDecoder`) and ES2022.
 - The package is ES modules only.
 - A dev dependency is enough when the app is bundled. Put kanagata in `dependencies` when `kanagata/client` is loaded from `node_modules` at run time: a Node server installed without dev dependencies, or a library you publish. A library that publishes the generated types pins the version that generated them (`"kanagata": "1.2.3"`, not `^1.2.3`), so that its users' kanagata, which may be another version, does not read them.
 
