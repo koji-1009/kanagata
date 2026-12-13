@@ -4,17 +4,10 @@
 
 export type {
 	ArgsOf,
-	ArrayFormat,
 	Client,
-	ClientConfig,
-	DataCall,
-	FetchOptions,
-	Method,
 	NotStatusResult,
-	ObjectFormat,
 	ParseAs,
 	PathsOf,
-	RequestOptions,
 	Result,
 	ResultOf,
 	StatusResult,

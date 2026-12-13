@@ -44,6 +44,11 @@ function expectType<_T extends true>(): void {}
 declare const basic: Client<Basic.paths>;
 declare const api: Client<Api.paths>;
 
+// A library exports a client it made: its declaration names the client's type.
+export const exported = createClient<Api.paths>({
+	baseUrl: "https://api.test",
+});
+
 export async function paths(): Promise<void> {
 	// @ts-expect-error fetch rejects TRACE, so the client has no trace
 	basic.trace;

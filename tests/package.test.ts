@@ -58,20 +58,13 @@ test("kanagata/client is the client's exports but the internal ones", async () =
 		.filter(([, internal]) => !internal)
 		.map(([name]) => name);
 	assert.deepEqual(pub, [
-		"Method",
 		"PathsOf",
 		"ParseAs",
-		"ArrayFormat",
-		"ObjectFormat",
-		"FetchOptions",
-		"RequestOptions",
 		"ArgsOf",
 		"Result",
 		"ResultOf",
 		"StatusResult",
 		"NotStatusResult",
-		"ClientConfig",
-		"DataCall",
 		"Client",
 		"createClient",
 		"PathParameterError",

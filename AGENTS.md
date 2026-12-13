@@ -23,7 +23,7 @@ The exports of `src/index.ts` and `src/client-entry.ts` (`kanagata/client`) are 
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `tsconfig.json`                    | `src/` and tests as Node runs them; needs no build, so `pnpm test` works on a clean clone                        |
 | `tsconfig.build.json`              | compiles `src/` into `dist/`                                                                                     |
-| `tests/ts/tsconfig.json`           | the client and expected declarations, as a strict browser project, with and without `exactOptionalPropertyTypes` |
+| `tests/ts/tsconfig.json`           | the client and expected declarations, as a strict browser library, with and without `exactOptionalPropertyTypes` |
 | `scripts/real-specs.tsconfig.json` | the `test:real` output, and a call through the built `kanagata/client`                                           |
 | `vitest.config.ts`                 | the tests, at 100% coverage of `src/` (lines, functions, and both sides of every branch)                         |
 
