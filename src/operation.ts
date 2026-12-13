@@ -655,8 +655,7 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 				) {
 					const literal = fieldStyle(declared);
 					// Without the reserved expansion of a URL, a style says nothing of a scalar.
-					return literal === undefined ||
-						(scalar && (!form || !literal.endsWith("+reserved")))
+					return scalar && (!form || !literal.endsWith("+reserved"))
 						? { name, scalar }
 						: { name, scalar, literal };
 				}
@@ -743,11 +742,16 @@ function fieldStyle(declared: {
 	style?: string;
 	explode?: boolean;
 	allowReserved?: boolean;
-}): string | undefined {
+}): string {
 	const style = declared.style ?? "form";
+	// A style OpenAPI does not define for a query, or a combination it marks n/a, is not
+	// one: the field is serialized as a query parameter of the default style, form.
 	if (!(PARAM_STYLES.query as { styles: string[] }).styles.includes(style))
-		return undefined;
-	return styleLiteral(style, declared.explode, declared.allowReserved === true);
+		return "form";
+	return (
+		styleLiteral(style, declared.explode, declared.allowReserved === true) ??
+		"form"
+	);
 }
 
 /**
