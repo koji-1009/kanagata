@@ -1,0 +1,92 @@
+{
+  "openapi": "3.2.0",
+  "info": { "title": "Parts by position", "version": "1" },
+  "paths": {
+    "/page": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/mixed": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "object" },
+                  { "type": "string" },
+                  { "type": "string", "contentMediaType": "image/png" },
+                  { "type": "string" }
+                ],
+                "items": { "type": "string" }
+              },
+              "prefixEncoding": [
+                {},
+                { "contentType": "text/html" },
+                { "contentType": "image/*" },
+                { "contentType": "text/plain" }
+              ],
+              "itemEncoding": { "contentType": "text/css, text/javascript" }
+            },
+            "multipart/related": {
+              "itemSchema": { "type": "object" },
+              "itemEncoding": { "contentType": "application/xml" }
+            },
+            "multipart/alternative": {
+              "schema": { "$ref": "#/components/schemas/Alternatives" },
+              "prefixEncoding": [{ "contentType": "text/plain" }, { "contentType": "application/json" }],
+              "itemEncoding": { "contentType": "application/xml" }
+            },
+            "multipart/parallel": {
+              "schema": { "type": "array", "prefixItems": [{ "type": "string" }] },
+              "prefixEncoding": [{}]
+            },
+            "multipart/byteranges": {
+              "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Range" } },
+              "itemEncoding": { "contentType": "application/json" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      },
+      "put": {
+        "description": "Each part's schema in its own document, and both schema and itemSchema; form-data names its parts by headers, which are not read; an array part is one part.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/digest": {
+              "schema": { "$ref": "parts.json#/Parts" },
+              "prefixEncoding": [{ "contentType": "text/plain" }, { "contentType": "application/json" }],
+              "itemEncoding": { "contentType": "text/plain" }
+            },
+            "multipart/x-both": {
+              "schema": { "type": "array", "prefixItems": [{ "type": "string" }], "items": { "type": "object" } },
+              "itemSchema": { "type": ["string", "object"] },
+              "prefixEncoding": [{ "contentType": "text/plain" }],
+              "itemEncoding": { "contentType": "application/json" }
+            },
+            "multipart/form-data": {
+              "schema": { "type": "array", "items": { "type": "object" } },
+              "prefixEncoding": [{ "contentType": "application/xml" }]
+            },
+            "multipart/x-list": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "array", "items": { "type": "string" } },
+                  { "type": "array", "items": { "type": "string", "contentMediaType": "image/png" } }
+                ]
+              },
+              "prefixEncoding": [{ "contentType": "text/csv" }, { "contentType": "application/x-ndjson" }]
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Alternatives": { "type": "array", "prefixItems": [{ "type": "string" }], "items": { "type": "object" } },
+      "Range": { "type": "object", "properties": { "start": { "type": "integer" } } }
+    }
+  }
+}

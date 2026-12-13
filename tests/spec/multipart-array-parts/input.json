@@ -1,0 +1,40 @@
+{
+  "openapi": "3.2.0",
+  "info": { "title": "Parts of an array", "version": "1" },
+  "paths": {
+    "/parts": {
+      "post": {
+        "description": "A multipart body that is an array has its items as parts: bytes in one are a Blob, by position or by itemSchema. An item that is an array is one part, JSON, whose items are not parts.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/mixed": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "object" },
+                  { "type": "string", "contentMediaType": "image/png" },
+                  { "type": "array", "items": { "type": "string", "contentMediaType": "image/png" } }
+                ],
+                "items": { "$ref": "#/components/schemas/Png" }
+              }
+            },
+            "multipart/related": {
+              "itemSchema": { "type": "string", "contentMediaType": "image/png" }
+            },
+            "multipart/alternative": {
+              "schema": { "$ref": "#/components/schemas/Pngs" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Png": { "type": "string", "contentMediaType": "image/png" },
+      "Pngs": { "type": "array", "items": { "$ref": "#/components/schemas/Png" } }
+    }
+  }
+}

@@ -19,6 +19,7 @@ export interface paths {
           };
           "multipart/mixed": {
             a: "application/xml";
+            extra: "text/csv";
           };
         };
       };

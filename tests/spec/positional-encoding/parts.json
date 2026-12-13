@@ -1,0 +1,9 @@
+{
+  "Parts": {
+    "type": "array",
+    "prefixItems": [{ "$ref": "#/Num" }, { "$ref": "#/Obj" }],
+    "items": { "$ref": "#/Num" }
+  },
+  "Num": { "type": "number" },
+  "Obj": { "type": "object" }
+}

@@ -53,7 +53,10 @@ interface LooseInit extends RequestOptions {
 	body?: unknown;
 	contentType?: string;
 	parseAs?: ParseAs;
-	style?: Record<string, string | Record<string, string>>;
+	style?: Record<
+		string,
+		string | Record<string, string | readonly (string | null)[]>
+	>;
 }
 interface LooseResult {
 	status: number;
@@ -1256,6 +1259,56 @@ test("a form field in the content type the call names: its part says it, a JSON 
 			style: { body: { doc: "application/xml" } },
 		}),
 		{ message: "a Blob cannot be URL-encoded: doc" },
+	);
+});
+
+test("a part of a multipart array body in the content type the call names by position: prefixEncoding, then itemEncoding", async () => {
+	const rec = recorder();
+	await client(rec).post("/f", {
+		body: [
+			{ k: 1 },
+			"<p/>",
+			new Blob(["i"], { type: "image/png" }),
+			"a",
+			"b",
+			2,
+		],
+		contentType: "multipart/mixed",
+		style: {
+			body: {
+				prefixEncoding: [null, "text/html", "image/png", null],
+				itemEncoding: "application/json",
+			},
+		},
+	});
+	const req = rec.request(0);
+	const boundary = /boundary=(.+)$/.exec(
+		req.headers.get("content-type") ?? "",
+	)?.[1];
+	const part = (type: string, content: string) =>
+		`--${boundary}\r\nContent-Type: ${type}\r\n\r\n${content}\r\n`;
+	assert.equal(
+		await req.text(),
+		[
+			part("application/json", '{"k":1}'),
+			part("text/html", "<p/>"),
+			part("image/png", "i"),
+			// null names none: OpenAPI's default.
+			part("text/plain", "a"),
+			// itemEncoding past the prefix: a JSON type's value is JSON text.
+			part("application/json", '"b"'),
+			part("application/json", "2"),
+			`--${boundary}--\r\n`,
+		].join(""),
+	);
+	await client(rec).post("/f", {
+		body: ["<a/>"],
+		contentType: "multipart/related",
+		style: { body: { itemEncoding: "application/xml" } },
+	});
+	assert.match(
+		await rec.request(1).text(),
+		/\r\nContent-Type: application\/xml\r\n\r\n<a\/>\r\n/,
 	);
 });
 

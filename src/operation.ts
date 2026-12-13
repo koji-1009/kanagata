@@ -15,6 +15,7 @@ import {
 	array,
 	BLOB,
 	lit,
+	NULL,
 	NUMBER,
 	object,
 	opRef,
@@ -630,6 +631,21 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 		const mAt = child(base, mt);
 		const style = mediaType(cx, raw, mAt, (m) => {
 			const encoding = m.get("encoding");
+			// OpenAPI 3.2: a multipart body that is an array, its parts by position. In
+			// multipart/form-data such parts are named by the Encoding Object's headers,
+			// which are not read: the client sends a form-data body from an object only.
+			const multipart =
+				!form && cx.v32 && essence(mt) !== "multipart/form-data";
+			const prefix = multipart ? m.get("prefixEncoding") : undefined;
+			const rest = multipart ? m.get("itemEncoding") : undefined;
+			if (prefix !== undefined || rest !== undefined) {
+				if (encoding !== undefined)
+					throw new DiagError(
+						child(mAt, "encoding"),
+						"encoding must not be present with prefixEncoding or itemEncoding",
+					);
+				return positionalMedia(cx, m, mAt, prefix, rest);
+			}
 			if (encoding === undefined) return undefined;
 			const eAt = child(mAt, "encoding");
 			const named = objectAt(encoding, eAt, "encoding").entries;
@@ -641,12 +657,7 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 				const eNameAt = child(eAt, name);
 				const e = objectAt(enc, eNameAt, "an encoding");
 				const declared = styleFields(e, eNameAt);
-				const contentType = e.get("contentType");
-				if (contentType !== undefined && typeof contentType !== "string")
-					throw new DiagError(
-						child(eNameAt, "contentType"),
-						"contentType must be a string",
-					);
+				const contentType = contentTypeOf(e, eNameAt);
 				if (
 					styled &&
 					(declared.style !== undefined ||
@@ -662,7 +673,12 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 				const media =
 					contentType === undefined
 						? undefined
-						: fieldMedia(cx, contentType, schema);
+						: fieldMedia(
+								cx,
+								contentType,
+								schema === undefined ? [] : [{ value: schema, base: cx.base }],
+								true,
+							);
 				return media === undefined ? { name, scalar } : { name, scalar, media };
 			};
 			const fields = [...props].map(([name, schema]) => field(name, schema));
@@ -675,20 +691,108 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 	return out;
 }
 
+/** An Encoding Object's `contentType`, where it has one, or an error: it must be a string. */
+function contentTypeOf(e: JsonObject, at: string): string | undefined {
+	const contentType = e.get("contentType");
+	if (contentType === undefined || typeof contentType === "string")
+		return contentType;
+	throw new DiagError(child(at, "contentType"), "contentType must be a string");
+}
+
+/** A schema, with the base URI its `$ref`s resolve against. */
+interface PartSchema {
+	value: Value;
+	base: string;
+}
+
 /**
- * The content types a field's Encoding Object declares, as the call names one: a list
- * (`image/png, image/jpeg`) is its media types, a range (`text/*`, with parameters or
- * not) any media type it covers. None where the field may be bytes, which a Blob's own
- * type says, or where the one type declared is the default for every value the schema
- * admits (OpenAPI's: `text/plain` for a scalar, `application/json` for an object or
- * array; an array field's items each).
+ * The content types of the parts of a multipart body that is an array (OpenAPI 3.2), as
+ * the call names them: `prefixEncoding` by position, `null` where a part has none to
+ * name (see `fieldMedia`), and `itemEncoding` for the parts past them. A part's schemas
+ * are its `prefixItems` or `items` member and the `itemSchema`, which apply both.
+ */
+function positionalMedia(
+	cx: Ctx,
+	m: JsonObject,
+	at: string,
+	prefix: Value | undefined,
+	rest: Value | undefined,
+): Ty | undefined {
+	const item = m.get("itemSchema");
+	const each: PartSchema[] =
+		item === undefined ? [] : [{ value: item, base: cx.base }];
+	const [heads, tail] = partSchemas(cx, m.get("schema"));
+	const media = (enc: Value, eAt: string, schema: PartSchema | undefined) => {
+		const contentType = contentTypeOf(objectAt(enc, eAt, "an encoding"), eAt);
+		return contentType === undefined
+			? undefined
+			: fieldMedia(
+					cx,
+					contentType,
+					schema === undefined ? each : [schema, ...each],
+					false,
+				);
+	};
+	const pAt = child(at, "prefixEncoding");
+	const positions = arrayAt(prefix, pAt, "prefixEncoding").map((enc, i) =>
+		media(enc, child(pAt, String(i)), i < heads.length ? heads[i] : tail),
+	);
+	const items =
+		rest === undefined
+			? undefined
+			: media(rest, child(at, "itemEncoding"), tail);
+	// The positions are all there, so that itemEncoding applies past them only.
+	const props: Prop[] = [];
+	if (
+		positions.length > 0 &&
+		(items !== undefined || positions.some((t) => t !== undefined))
+	)
+		props.push(prop("prefixEncoding", tuple(positions.map((t) => t ?? NULL))));
+	if (items !== undefined) props.push(prop("itemEncoding", items));
+	return props.length === 0 ? undefined : object(props);
+}
+
+/**
+ * The schemas of the parts of a multipart array body, through `$ref`s, each with its own
+ * base URI: its `prefixItems`, and its `items` for the rest.
+ */
+function partSchemas(
+	cx: Ctx,
+	s: Value | undefined,
+): [PartSchema[], PartSchema | undefined] {
+	const r = str(s, "$ref");
+	if (r !== undefined) {
+		// The body's content, converted before, has resolved it.
+		const target = cx.tryLocate(r) as Located;
+		return cx.withBase(target.base, () => partSchemas(cx, target.value));
+	}
+	const located = (value: Value): PartSchema => ({ value, base: cx.base });
+	const prefix = get(s, "prefixItems");
+	const items = get(s, "items");
+	return [
+		Array.isArray(prefix) ? prefix.map(located) : [],
+		items === undefined ? undefined : located(items),
+	];
+}
+
+/**
+ * The content types a field's or part's Encoding Object declares, as the call names one:
+ * a list (`image/png, image/jpeg`) is its media types, a range (`text/*`, with parameters
+ * or not) any media type it covers. None where the value may be bytes, which a Blob's own
+ * type says, or where the one type declared is the default for every value the schemas
+ * (which apply all) admit: OpenAPI's, `text/plain` for a scalar, `application/json` for
+ * an object or array. `perItem`, for a form field by name, reads an array's items each,
+ * each a part; by position (not `perItem`), an array is one part.
  */
 function fieldMedia(
 	cx: Ctx,
 	declared: string,
-	schema: Value | undefined,
+	schemas: readonly PartSchema[],
+	perItem: boolean,
 ): Ty | undefined {
-	if (schema !== undefined && binaryAt(cx, schema, "part")) return undefined;
+	const any = (ask: (s: Value) => boolean) =>
+		schemas.some((s) => cx.withBase(s.base, () => ask(s.value)));
+	if (any((s) => binaryAt(cx, s, perItem ? "part" : "item"))) return undefined;
 	const types = declared
 		.split(",")
 		.map((t) => t.trim())
@@ -699,7 +803,8 @@ function fieldMedia(
 		const defaultFor = (item: Value | undefined) =>
 			(lower === "text/plain" && scalarOnly(cx, item, new Set())) ||
 			(lower === "application/json" && jsonOnly(cx, item, new Set()));
-		if (eachItem(cx, schema, defaultFor)) return undefined;
+		if (any((s) => (perItem ? eachItem(cx, s, defaultFor) : defaultFor(s))))
+			return undefined;
 	}
 	return union(
 		types.map((t) => {
@@ -1068,8 +1173,13 @@ function content(
 		const value = essence(mt) === "text/event-stream" ? EVENT : UNKNOWN;
 		const ty = mediaType(cx, raw, mAt, (m) => {
 			const item = cx.v32 ? m.get("itemSchema") : undefined;
+			// A multipart item is a part.
 			const itemTy =
-				item === undefined ? value : schema(cx, item, child(mAt, "itemSchema"));
+				item === undefined
+					? value
+					: cx.withRaw(pos === "parts" ? "item" : undefined, () =>
+							schema(cx, item, child(mAt, "itemSchema")),
+						);
 			if (item !== undefined) items.push(prop(mt, itemTy));
 			const s = m.get("schema");
 			// A sequential media type's values are an array, of items itemSchema types.

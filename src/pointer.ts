@@ -215,8 +215,13 @@ const NO_RESULTS: readonly never[] = Object.freeze([]);
 /** Schema keywords a component may have next to `$ref` and still be another name for its target. */
 const ALIAS_KEYS = new Set([...REFS, "description", "title"]);
 
-/** Where bytes are bytes: a raw body, a multipart body (whose properties are its parts), a part. */
-export type RawPosition = "body" | "parts" | "part";
+/**
+ * Where bytes are bytes: a raw body, a multipart body (whose properties, or items, are
+ * its parts), a part by name (whose items are parts too: an array repeats the field), a
+ * part by position (an item of a multipart body that is an array, whose own items are
+ * not: it is one part).
+ */
+export type RawPosition = "body" | "parts" | "part" | "item";
 
 /** A schema in another file that no component names, given a key of its own as if it were one. */
 export interface Hoisted {

@@ -72,7 +72,10 @@
             },
             "multipart/mixed": {
               "schema": { "type": "object", "properties": { "a": { "type": "object" } } },
-              "encoding": { "a": { "contentType": "application/xml" } }
+              "encoding": {
+                "a": { "contentType": "application/xml" },
+                "extra": { "contentType": "text/csv" }
+              }
             }
           }
         },
