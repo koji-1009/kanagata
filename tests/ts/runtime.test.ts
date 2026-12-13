@@ -232,6 +232,35 @@ test("a path parameter that would change the path throws PathParameterError, a T
 	assert.equal(rec.request(0).url, "https://api.test/v1/files/a..b/meta");
 });
 
+test("a reserved path parameter's encoded dots are dots: one that would change the path throws", async () => {
+	const rec = recorder();
+	// +reserved keeps percent-encoded triples, and the URL parser reads %2e as a dot.
+	for (const [style, name] of [
+		["simple+reserved", "%2e"],
+		["simple+reserved", "%2E%2E"],
+		["simple+reserved", ".%2e"],
+		["label+reserved", "%2e"],
+	] as const) {
+		await assert.rejects(
+			client(rec).get("/files/{name}/meta", {
+				path: { name },
+				style: { path: { name: style } },
+			}),
+			{
+				name: "PathParameterError",
+				message: `path parameter name would change the path: ${JSON.stringify(name)}`,
+			},
+			`${style} ${name}`,
+		);
+	}
+	assert.equal(rec.requests.length, 0);
+	await client(rec).get("/files/{name}/meta", {
+		path: { name: "a%2eb" },
+		style: { path: { name: "simple+reserved" } },
+	});
+	assert.equal(rec.request(0).url, "https://api.test/v1/files/a%2eb/meta");
+});
+
 test("query skips undefined and null, repeats arrays by default", async () => {
 	const rec = recorder();
 	await client(rec).get("/q", {

@@ -1276,8 +1276,10 @@ function fillPath(
 				value,
 			);
 		const segment = pathValue(name, value, styleOf(style, name));
-		// URLs resolve `.` and `..` segments, so these would reach another endpoint.
-		if (segment === "" || segment === "." || segment === "..")
+		// URLs resolve `.` and `..` segments, so these would reach another endpoint; a
+		// reserved value keeps `%2e`, which the URL parser reads as a dot.
+		const dots = segment.replace(/%2e/gi, ".");
+		if (dots === "" || dots === "." || dots === "..")
 			throw new PathParameterError(
 				`path parameter ${name} would change the path: ${JSON.stringify(value)}`,
 				name,
