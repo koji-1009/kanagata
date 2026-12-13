@@ -60,7 +60,6 @@ interface LooseInit extends RequestOptions {
 }
 interface LooseResult {
 	status: number;
-	ok: boolean;
 	data: unknown;
 	response: Response;
 }
@@ -1680,8 +1679,9 @@ test("JSON responses are parsed, including +json", async () => {
 		const res = await client(recorder(json(type))).get("/r");
 		assert.deepEqual(res.data, { ok: 1 }, type);
 		assert.equal(res.status, 200);
-		assert.equal(res.ok, true);
 		assert.ok(res.response instanceof Response);
+		// fetch's ok is on the response, not the result.
+		assert.deepEqual(Object.keys(res), ["status", "data", "response"]);
 	}
 });
 
@@ -1965,7 +1965,6 @@ test("HTTP errors do not throw", async () => {
 		);
 		const res = await client(rec).get("/r");
 		assert.equal(res.status, status);
-		assert.equal(res.ok, false);
 		assert.deepEqual(res.data, { message: "no" });
 	}
 });

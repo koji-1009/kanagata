@@ -81,7 +81,7 @@ const events = await api.get("/events", { parseAs: "stream" }); // events.data: 
 
 - `api.get`, `api.post`, … take the path template and the operation's parameters and body; a method of `additionalOperations` (3.2) goes through `api.request("COPY", …)`.
 - Parameters and form fields are serialized by OpenAPI's defaults. Where an operation declares another `style`, `explode` or `allowReserved`, or a form field another content type, the call names it, as the types require (`style: { query: "deepObject" }`, `style: { body: { sdp: "application/sdp" } }`), and the client serializes each one so.
-- The result is `{ status, ok, data, response }`, a union over the statuses fetch returns: each one the operation documents, the others of a range (`4XX`) or `default`, and without `default`, the undocumented ones, whose `data` is `unknown`. Comparing `status` narrows `data` to that status's body; `ok` narrows to the 2xx results, which include an undocumented 2xx unless `2XX` or `default` covers it. HTTP error statuses never throw.
+- The result is `{ status, data, response }`, a union over the statuses fetch returns: each one the operation documents, the others of a range (`4XX`) or `default`, and without `default`, the undocumented ones, whose `data` is `unknown`. Comparing `status` narrows `data` to that status's body; `StatusResult` and `NotStatusResult` name what each side of the comparison leaves. HTTP error statuses never throw.
 - `kanagata init` copies the client's source into your project to edit as you like.
 
 Config, call options, results, typing a wrapper, how requests are built, and errors: [docs/client.md](docs/client.md).

@@ -410,30 +410,24 @@ type Parsed<A, B> = A extends "text"
 
 /** fetch gives these statuses a null body, whatever is declared (0: an opaque response). */
 type NullBodyStatus = 0 | 204 | 205 | 304;
-/** The statuses for which fetch sets `ok`. */
-type OkStatus = Codes<2>;
 
 /** A response nothing documents: any body. */
 type Undocumented = { content: Record<string, unknown> };
 
 /** One result, for statuses St, unless there are none. */
-type Member<St, Ok, B, A> = [St] extends [never]
+type Member<St, B, A> = [St] extends [never]
 	? never
-	: { status: St; ok: Ok; data: Parsed<A, B>; response: Response };
+	: { status: St; data: Parsed<A, B>; response: Response };
 
 /**
- * The results for statuses St with response object B, split where fetch's `ok` differs
- * and where it gives no body (HEAD, and the null body statuses).
+ * The results for statuses St with response object B, split where fetch gives no body
+ * (HEAD, and the null body statuses).
  */
 type Results<St, B, A, M> = [M] extends ["head"]
-	?
-			| Member<Extract<St, OkStatus>, true, Empty, A>
-			| Member<Exclude<St, OkStatus>, false, Empty, A>
+	? Member<St, Empty, A>
 	:
-			| Member<Exclude<Extract<St, OkStatus>, NullBodyStatus>, true, B, A>
-			| Member<Extract<Extract<St, OkStatus>, NullBodyStatus>, true, Empty, A>
-			| Member<Exclude<Exclude<St, OkStatus>, NullBodyStatus>, false, B, A>
-			| Member<Extract<Exclude<St, OkStatus>, NullBodyStatus>, false, Empty, A>;
+			| Member<Exclude<St, NullBodyStatus>, B, A>
+			| Member<Extract<St, NullBodyStatus>, Empty, A>;
 
 /**
  * A union over the statuses: each documented code, each range's codes the document does
@@ -467,14 +461,31 @@ export type ResultOf<
 > = Result<Op<P, Path, M>, A, M>;
 
 /**
- * The results of R that `if (res.ok)` leaves: the 2xx statuses, among them those of a
- * range, `default` or the undocumented ones. `OkResult<ResultOf<…>>["data"]` types what
- * a wrapper returns when it throws the others.
+ * The results of R that `if (res.status === S)` leaves, for S a status or a union of
+ * them (200 when left out): a range's, `default`'s or the undocumented statuses' results
+ * with only the statuses of S. `StatusResult<ResultOf<…>>["data"]` types what a wrapper
+ * returns when it throws the others.
  */
-export type OkResult<R> = R extends { ok: true } ? R : never;
+export type StatusResult<R, S extends number = 200> = R extends {
+	status: infer St;
+	data: infer D;
+	response: Response;
+}
+	? [Extract<St, S>] extends [never]
+		? never
+		: { status: Extract<St, S>; data: D; response: Response }
+	: never;
 
-/** The results of R that `if (!res.ok)` leaves: the other statuses. */
-export type NotOkResult<R> = R extends { ok: false } ? R : never;
+/** The results of R that `if (res.status !== S)` leaves: the other statuses. */
+export type NotStatusResult<R, S extends number = 200> = R extends {
+	status: infer St;
+	data: infer D;
+	response: Response;
+}
+	? [Exclude<St, S>] extends [never]
+		? never
+		: { status: Exclude<St, S>; data: D; response: Response }
+	: never;
 
 type MaybePromise<T> = T | Promise<T>;
 
@@ -561,7 +572,6 @@ interface AnyInit extends RequestOptions {
 
 interface AnyResult {
 	status: number;
-	ok: boolean;
 	data: unknown;
 	response: Response;
 }
@@ -723,7 +733,7 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 				response,
 			});
 		}
-		return { status: response.status, ok: response.ok, data, response };
+		return { status: response.status, data, response };
 	}
 
 	const client: Partial<

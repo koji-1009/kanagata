@@ -50,15 +50,15 @@ A method of `additionalOperations` (3.2) is called through `api.request`, named 
 
 ## Result
 
-`{ status, ok, data, response }`, a union over the statuses fetch returns (0, and 200 to 999: the Fetch Standard's, but 1xx, which fetch does not return): each status the operation documents, the statuses of each range (`4XX`) it does not document on their own, and `default`'s, the statuses nothing else covers. Without `default`, the statuses the operation does not document are a result too, with `data: unknown`. `ResultOf<paths, "get", "/users/{id}">` is its type for `api.get("/users/{id}", …)`, `ResultOf<paths, "COPY", "/files/{name}">` for `api.request("COPY", "/files/{name}", …)`, and `ResultOf<paths, "get", "/users/{id}", "text">` with `parseAs: "text"`. `Result<Operation, ParseAs, Method>` is the same by operation; without the method, a HEAD result keeps the declared body.
+`{ status, data, response }`, a union over the statuses fetch returns (0, and 200 to 999: the Fetch Standard's, but 1xx, which fetch does not return): each status the operation documents, the statuses of each range (`4XX`) it does not document on their own, and `default`'s, the statuses nothing else covers. Without `default`, the statuses the operation does not document are a result too, with `data: unknown`. `ResultOf<paths, "get", "/users/{id}">` is its type for `api.get("/users/{id}", …)`, `ResultOf<paths, "COPY", "/files/{name}">` for `api.request("COPY", "/files/{name}", …)`, and `ResultOf<paths, "get", "/users/{id}", "text">` with `parseAs: "text"`. `Result<Operation, ParseAs, Method>` is the same by operation; without the method, a HEAD result keeps the declared body.
 
 - **`data`** is parsed by the response's content-type: JSON, text, `Blob` for binary types, or the array of the values of a sequential media type (see [Bodies](#bodies)). An empty body gives `undefined`. fetch gives HEAD responses, 204, 205 and 304, and an opaque response (status 0: `mode: "no-cors"`, or a redirect with `redirect: "manual"` in a browser) no body, so their `data` is typed `undefined` whatever the document declares, within a range or `default` too. A status that declares `content` but sends none also gives `undefined`; check for it in `onData`.
   - The content-type the server sends decides, not the document: content typed by a wildcard (`*/*`) is typed by its schema but read as whatever arrives, and a response without a content-type is text (`parseAs: "blob"` keeps its bytes).
   - `data` is read once the whole body has arrived, the values of a sequential media type too; for a stream that stays open (`text/event-stream`), use `parseAs: "stream"`.
 - **`parseAs`** reads the body its way for one call and types `data` to match: `text` a string, `blob` a `Blob`, `arrayBuffer` an `ArrayBuffer`, `stream` the body (`null` when there is none), `json` the parsed JSON (`undefined` when empty), typed by the schemas of JSON and wildcard media types and `unknown` for the others, and for a wildcard's bytes (typed `Blob`; see [Bytes](types.md#bytes)), which JSON is not.
-- **`ok`** is fetch's: `true` for 2xx. A range, `default` and the undocumented statuses are split at that line, so `ok` narrows them too.
-- **Narrowing:** compare `status` with `===` (or `switch` on it), or check `ok`; each leaves the statuses that can match. With 200 and `default` documented, `data` is `{ id }` after `res.status === 200` and `default`'s body after `res.status === 201`; after `res.ok` it is either, since a 201 is `default`'s.
-- **Undocumented statuses:** a document need not list every status a server answers with. Without `default`, the others are typed `data: unknown`: with 200 and 404 documented, a gateway's 502 is in the `else` of `if (res.status === 404)`, and `res.ok` leaves `{ id } | unknown`, which is `unknown`, since an undocumented 201 is ok too. Compare `status` to read a documented body; `default` or `2XX` in the document types the others. An operation that documents no responses has only these.
+- **Narrowing:** compare `status` with `===` or `!==` (or `switch` on it); each leaves the statuses that can match. With 200 and `default` documented, `data` is `{ id }` after `res.status === 200` and `default`'s body after `res.status === 201`.
+- **Success:** the result has no `ok`. fetch's `res.response.ok` is `true` for any 2xx, which is not what the document calls a success: a 2xx it does not list is undocumented or `default`'s (often an error body), so comparing `status` is what narrows `data`.
+- **Undocumented statuses:** a document need not list every status a server answers with. Without `default`, the others are typed `data: unknown`: with 200 and 404 documented, a gateway's 502 is in the `else` of `if (res.status === 404)`, and so is an undocumented 201. Compare `status` to read a documented body; `default` or `2XX` in the document types the others. An operation that documents no responses has only these.
 - **Redirects:** fetch follows a redirect (301, 302, 303, 307, 308) unless `redirect` says otherwise, so what arrives is the target's response, which the operation does not document unless it lists that status: an operation that documents only 302 gives `data: unknown` for the 200 that arrives.
 - **Response headers** are typed in the declarations (`responses[200].headers`); read them from `res.response.headers`.
 
@@ -84,17 +84,17 @@ async function get<
 
 For `api.request`, the method takes the place of `"get"`: `ArgsOf<paths, "COPY", Path>`.
 
-`OkResult<R>` and `NotOkResult<R>` are the results `if (res.ok)` leaves on each side. An undocumented 2xx is among the successes, so without `2XX` or `default` covering it, `OkResult<…>["data"]` is `unknown`. A wrapper that throws the others returns it:
+`StatusResult<R, S>` and `NotStatusResult<R, S>` are the results `if (res.status === S)` and `if (res.status !== S)` leave, for `S` a status or a union of them (`200` when left out). A range's, `default`'s or the undocumented statuses' result is one member for all its statuses, so `Extract<R, { status: 201 }>` misses it; these keep it, with only the statuses on their side: `StatusResult<R, 201>` is `default`'s body where `default` covers 201. A wrapper that throws the others returns its `data`:
 
 ```ts
-import type { ArgsOf, OkResult, PathsOf, ResultOf } from "kanagata/client";
+import type { ArgsOf, PathsOf, ResultOf, StatusResult } from "kanagata/client";
 
-async function getOk<Path extends PathsOf<paths, "get">>(
+async function get200<Path extends PathsOf<paths, "get">>(
 	path: Path,
 	...args: ArgsOf<paths, "get", Path>
-): Promise<OkResult<ResultOf<paths, "get", Path>>["data"]> {
+): Promise<StatusResult<ResultOf<paths, "get", Path>>["data"]> {
 	const res = await api.get(path, ...args);
-	if (!res.ok) throw res; // NotOkResult<ResultOf<paths, "get", Path>>
+	if (res.status !== 200) throw res; // NotStatusResult<ResultOf<paths, "get", Path>>
 	return res.data;
 }
 ```

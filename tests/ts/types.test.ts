@@ -5,12 +5,12 @@ import {
 	type ArgsOf,
 	type Client,
 	createClient,
-	type NotOkResult,
-	type OkResult,
+	type NotStatusResult,
 	type ParseAs,
 	type PathsOf,
 	type Result,
 	type ResultOf,
+	type StatusResult,
 } from "../../src/client.ts";
 import type * as AnyOf from "../spec/anyof/expected";
 import type * as ArrayLength from "../spec/array-length/expected";
@@ -143,17 +143,19 @@ export async function narrowing(): Promise<void> {
 	const res = await basic.get("/users/{id}", { path: { id: 1 } });
 	if (res.status === 200) {
 		expectType<Equal<typeof res.data, Basic.User>>();
-		expectType<Equal<typeof res.ok, true>>();
 	} else if (res.status === 404) {
 		expectType<Equal<typeof res.data, Basic.Error>>();
-		expectType<Equal<typeof res.ok, false>>();
 	} else {
-		// A status the document does not list: any body, ok as fetch sets it.
+		// A status the document does not list: any body.
 		expectType<Equal<typeof res.data, unknown>>();
 		expectType<Equal<502 extends typeof res.status ? true : false, true>>();
 		expectType<Equal<200 extends typeof res.status ? true : false, false>>();
 	}
 	expectType<Equal<typeof res.response, Response>>();
+	// fetch's 2xx test is the response's: a documented success is a status.
+	// @ts-expect-error the result has no ok
+	void res.ok;
+	expectType<Equal<typeof res.response.ok, boolean>>();
 }
 
 export async function resultType(): Promise<void> {
@@ -247,23 +249,15 @@ export async function statusRanges(): Promise<void> {
 	// fetch gives 204 and 205 no body, within a range too.
 	if (res.status === 204) expectType<Equal<typeof res.data, undefined>>();
 	if (res.status === 500) expectType<Equal<typeof res.data, unknown>>();
-	if (res.ok) {
-		// 200 and "2XX" are every 2xx, so nothing undocumented is ok.
-		expectType<Equal<typeof res.data, Api.Thing | string | undefined>>();
-	} else {
-		// 404, "4XX", and the statuses the document does not list.
-		expectType<Equal<typeof res.data, unknown>>();
-	}
 
 	const del = await api.delete("/things/{id}", { path: { id: 1 } });
 	// default covers every status the document does not list, 2xx included.
-	if (del.ok) {
-		expectType<Equal<typeof del.data, undefined | Api.Problem>>();
-	} else {
+	if (del.status !== 204) {
 		expectType<Equal<typeof del.data, Api.Problem | undefined>>();
 		expectType<Equal<500 extends typeof del.status ? true : false, true>>();
 		expectType<Equal<204 extends typeof del.status ? true : false, false>>();
 	}
+	if (del.status === 500) expectType<Equal<typeof del.data, Api.Problem>>();
 	// default does not cover 204, which the document lists.
 	if (del.status === 204) expectType<Equal<typeof del.data, undefined>>();
 	if (del.status === 201) expectType<Equal<typeof del.data, Api.Problem>>();
@@ -274,46 +268,81 @@ export async function statusRanges(): Promise<void> {
 	expectType<Equal<typeof head.data, undefined>>();
 }
 
-export async function okResults(): Promise<void> {
-	// docs/client.md: OkResult and NotOkResult are the results `if (res.ok)` leaves on each side.
+export async function statusResults(): Promise<void> {
+	// docs/client.md: StatusResult and NotStatusResult are the results `if (res.status === S)`
+	// and `if (res.status !== S)` leave; S is 200 when left out.
 	type Get = ResultOf<Api.paths, "get", "/things/{id}">;
-	expectType<Equal<OkResult<Get>["data"], Api.Thing | string | undefined>>();
-	expectType<Equal<NotOkResult<Get>["data"], unknown>>();
-	expectType<Equal<OkResult<Get>["ok"], true>>();
-	expectType<Equal<NotOkResult<Get>["ok"], false>>();
-	// default is on both sides, split by its statuses.
-	type Delete = ResultOf<Api.paths, "delete", "/things/{id}">;
-	expectType<Equal<OkResult<Delete>["data"], undefined | Api.Problem>>();
-	expectType<Equal<NotOkResult<Delete>["data"], Api.Problem | undefined>>();
-	type Default = ResultOf<DefaultOnly, "get", "/d">;
-	expectType<Equal<OkResult<Default>["data"], { n: number } | undefined>>();
-	expectType<Equal<NotOkResult<Default>["data"], { n: number } | undefined>>();
-	// A status the document does not list may fail, so a HEAD with only 200 has both sides.
-	type Head = ResultOf<NoBodyPaths, "head", "/n">;
-	expectType<Equal<NotOkResult<Head>["data"], undefined>>();
-	// HEAD's 2xx statuses, documented or not, are ok, with no body.
-	expectType<Equal<OkResult<Head>["ok"], true>>();
+	expectType<Equal<StatusResult<Get>, StatusResult<Get, 200>>>();
+	expectType<Equal<StatusResult<Get>["status"], 200>>();
+	expectType<Equal<StatusResult<Get>["data"], Api.Thing>>();
+	// A range's or default's result keeps only the statuses asked for.
+	expectType<Equal<StatusResult<Get, 201>["status"], 201>>();
+	expectType<Equal<StatusResult<Get, 201>["data"], string>>();
+	expectType<Equal<StatusResult<Get, 204>["data"], undefined>>();
+	expectType<Equal<StatusResult<Get, 404 | 418>["status"], 404 | 418>>();
+	expectType<Equal<StatusResult<Get, 404 | 418>["data"], Api.Problem>>();
+	expectType<Equal<StatusResult<Get, 500>["data"], unknown>>();
+	expectType<Equal<NotStatusResult<Get>["data"], unknown>>();
 	expectType<
-		Equal<200 extends OkResult<Head>["status"] ? true : false, true>
+		Equal<200 extends NotStatusResult<Get>["status"] ? true : false, false>
 	>();
-	expectType<Equal<OkResult<Head>["data"], undefined>>();
+	expectType<
+		Equal<
+			201 | 404 | 500 extends NotStatusResult<Get>["status"] ? true : false,
+			true
+		>
+	>();
+	// A 201 under default is default's body, not a success's.
+	type Delete = ResultOf<Api.paths, "delete", "/things/{id}">;
+	expectType<Equal<StatusResult<Delete>["data"], Api.Problem>>();
+	expectType<Equal<StatusResult<Delete, 201>["data"], Api.Problem>>();
+	expectType<Equal<StatusResult<Delete, 204>["data"], undefined>>();
+	// The others: default's body, and no body for 0, 205 and 304.
+	expectType<
+		Equal<NotStatusResult<Delete, 204>["data"], Api.Problem | undefined>
+	>();
+	expectType<
+		Equal<
+			204 extends NotStatusResult<Delete, 204>["status"] ? true : false,
+			false
+		>
+	>();
+	type Default = ResultOf<DefaultOnly, "get", "/d">;
+	expectType<Equal<StatusResult<Default>["data"], { n: number }>>();
+	expectType<Equal<StatusResult<Default, 304>["data"], undefined>>();
+	// HEAD has no body, at any status.
+	type Head = ResultOf<NoBodyPaths, "head", "/n">;
+	expectType<Equal<StatusResult<Head>["data"], undefined>>();
+	expectType<Equal<NotStatusResult<Head>["data"], undefined>>();
+	// A status no result has leaves nothing; nor does excluding the only one.
 	type Basic404 = Extract<
 		ResultOf<Basic.paths, "get", "/users/{id}">,
 		{ status: 404 }
 	>;
-	expectType<Equal<OkResult<Basic404>, never>>();
+	expectType<Equal<StatusResult<Basic404>, never>>();
+	expectType<Equal<NotStatusResult<Basic404, 404>, never>>();
 
-	// A wrapper that returns data on success and throws the result otherwise.
-	async function getOk<Path extends PathsOf<Api.paths, "get">>(
+	// They are what narrowing leaves.
+	const res = await api.get("/things/{id}", { path: { id: 1 } });
+	if (res.status === 200) {
+		expectType<Equal<typeof res.data, StatusResult<Get>["data"]>>();
+	} else {
+		expectType<Equal<typeof res.data, NotStatusResult<Get>["data"]>>();
+	}
+	if (res.status === 201)
+		expectType<Equal<typeof res.data, StatusResult<Get, 201>["data"]>>();
+
+	// A wrapper that returns data for 200 and throws the result otherwise.
+	async function get200<Path extends PathsOf<Api.paths, "get">>(
 		path: Path,
 		...args: ArgsOf<Api.paths, "get", Path>
-	): Promise<OkResult<ResultOf<Api.paths, "get", Path>>["data"]> {
+	): Promise<StatusResult<ResultOf<Api.paths, "get", Path>>["data"]> {
 		const res = await api.get(path, ...args);
-		if (!res.ok) throw res;
+		if (res.status !== 200) throw res;
 		return res.data;
 	}
-	const data = await getOk("/things/{id}", { path: { id: 1 } });
-	expectType<Equal<typeof data, Api.Thing | string | undefined>>();
+	const data = await get200("/things/{id}", { path: { id: 1 } });
+	expectType<Equal<typeof data, Api.Thing>>();
 	// ArgsOf's parseAs argument defaults to undefined, as ResultOf's does.
 	expectType<
 		Equal<
@@ -417,20 +446,18 @@ export async function redirect(): Promise<void> {
 	// which the document does not describe.
 	const logs = createClient<RedirectPaths>({ baseUrl: "https://api.test" });
 	const res = await logs.get("/logs", { parseAs: "blob" });
-	if (res.status === 200) {
-		expectType<Equal<typeof res.data, Blob>>();
-		expectType<Equal<typeof res.ok, true>>();
-	}
+	if (res.status === 200) expectType<Equal<typeof res.data, Blob>>();
 	// With redirect: "manual", Node returns the 302 itself.
-	if (res.status === 302) expectType<Equal<typeof res.ok, false>>();
+	if (res.status === 302) expectType<Equal<typeof res.data, Blob>>();
 }
 
 export async function defaultAlone(): Promise<void> {
-	// default alone: ok is boolean, as it is next to a success.
+	// default alone covers every status, a success's and a failure's alike.
 	const res = await createClient<DefaultOnly>({
 		baseUrl: "https://api.test",
 	}).get("/d");
-	expectType<Equal<typeof res.ok, boolean>>();
+	if (res.status === 200) expectType<Equal<typeof res.data, { n: number }>>();
+	if (res.status === 500) expectType<Equal<typeof res.data, { n: number }>>();
 }
 
 interface ParamPaths {
@@ -1187,7 +1214,6 @@ export async function noResponses(): Promise<void> {
 	>();
 	// fetch returns no 1xx response.
 	expectType<Equal<100 extends typeof res.status ? true : false, false>>();
-	expectType<Equal<typeof res.ok, boolean>>();
 	expectType<Equal<typeof res.data, unknown>>();
 	expectType<Equal<typeof res.response, Response>>();
 	const text = await none.get("/a", { parseAs: "text" });
