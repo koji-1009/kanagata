@@ -5,12 +5,13 @@
 // that ask only for keys, the objects with all of another's (`exclusive`), a value two
 // members list (`shared`), and otherwise what the other members do not leave (`apart`).
 
+import { accepts, sameValue } from "./accepts.ts";
 import { inter, union } from "./algebra.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
 import { jsonValueKey, literal, literalValue } from "./literal.ts";
-import { accepts, refuted, sameValue } from "./not.ts";
+import { refuted } from "./not.ts";
 import { absent, NEVER, type Prop, type Ty, UNKNOWN } from "./ty.ts";
 import { isAnnotation, lone, REFS, refsAndAnnotations } from "./vocab.ts";
 

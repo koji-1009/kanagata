@@ -1,11 +1,12 @@
 // Array types: items, counts, `contains`; the arrays of components where arrays meet.
 
+import { listed } from "./accepts.ts";
 import { inter, union } from "./algebra.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { child, escapeToken, JsonObject, type Value } from "./json.ts";
 import { hasArrayKeywords, valueKinds, widen } from "./kinds.ts";
 import { literal, valueIdentity } from "./literal.ts";
-import { listed, notContained, refuted } from "./not.ts";
+import { notContained, refuted } from "./not.ts";
 import { containsBounds, count } from "./number.ts";
 import { resolveRefs, SCHEMA_PREFIX } from "./reference.ts";
 import { once, schema } from "./schema.ts";

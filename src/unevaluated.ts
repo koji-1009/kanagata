@@ -7,6 +7,7 @@
 // each case of what evaluates them. With `unevaluatedItems: false` it can say which items
 // match a `contains` beside it, and then how many (`saying`).
 
+import { accepts, listed } from "./accepts.ts";
 import { inter, union } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import {
@@ -23,7 +24,7 @@ import {
 import { child, type JsonObject, type Value } from "./json.ts";
 import { namedKeys } from "./keys.ts";
 import { orOther } from "./kinds.ts";
-import { accepts, listed, refuted } from "./not.ts";
+import { refuted } from "./not.ts";
 import { containsBounds, matches } from "./number.ts";
 import { schema } from "./schema.ts";
 import {

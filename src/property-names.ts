@@ -1,11 +1,11 @@
 // `propertyNames`: the keys it admits, as a type of keys, and what else it says that
 // TypeScript can.
 
+import { accepts } from "./accepts.ts";
 import { inter, union } from "./algebra.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { child, JsonObject, type Value } from "./json.ts";
 import { widen } from "./kinds.ts";
-import { accepts } from "./not.ts";
 import { count } from "./number.ts";
 import { schema } from "./schema.ts";
 import { meet, strings, type Template, valueType } from "./template.ts";

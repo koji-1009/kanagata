@@ -23,6 +23,7 @@ const READERS = [
 	"kinds.ts",
 	"keys.ts",
 	"not.ts",
+	"accepts.ts",
 	"oneof.ts",
 	"object.ts",
 	"property-names.ts",

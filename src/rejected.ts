@@ -1,16 +1,18 @@
 // The literals a schema's keywords reject, and the values its `not: { enum }` leaves out,
 // taken out of its type where TypeScript can say so.
 
+import { accepts } from "./accepts.ts";
 import { inter, union } from "./algebra.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { child, JsonObject, parse, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
 import { equalValues } from "./literal.ts";
-import { accepts, excluded, mayAdmit, refuted } from "./not.ts";
+import { excluded, refuted } from "./not.ts";
 import { admitting } from "./number.ts";
 import { booleansListed } from "./oneof.ts";
 import { componentSchema } from "./reference.ts";
 import type { Ty } from "./ty.ts";
+import { ofKinds, type ValueKind } from "./value-kinds.ts";
 
 export const NOT_IGNORED = "not cannot be expressed in TypeScript; ignored";
 const VALUE_KEPT =
@@ -192,4 +194,45 @@ function choicesAdmitting(
 			return !one || verdicts.filter((a) => a === true).length < 2;
 		});
 	};
+}
+
+/**
+ * Whether a type may admit a value (from `const` / `enum`) other than by listing it (`never`
+ * admits none). An
+ * intersection admits what each of its types may; a tuple, arrays of its lengths; an
+ * object type, objects with the keys it requires, of values those properties may admit;
+ * a reference, values of the kinds its component's `type` names (`kindsOf`), where it has one.
+ */
+function mayAdmit(
+	m: Ty,
+	x: Ty,
+	kindsOf: (schema: string) => readonly string[] | undefined,
+): boolean {
+	if (m.kind === "ref") {
+		const kinds = kindsOf(m.schema);
+		return kinds === undefined || ofKinds(kinds as ValueKind[], x);
+	}
+	if (m.kind === "inter") return m.items.every((i) => mayAdmit(i, x, kindsOf));
+	const of = (kinds: string[], t: Ty) => kinds.includes(t.kind);
+	const objects = ["object", "map", "record"];
+	if (of(["lit", "null", "blob", "never"], m)) return false;
+	// A primitive admits the values of its kind.
+	if (of(["string", "number", "integer", "boolean"], m))
+		return ofKinds([m.kind as ValueKind], x);
+	if (m.kind === "object" && (x.kind === "object" || x.kind === "map")) {
+		const has = new Map(x.props.map((p) => [p.key, p.ty]));
+		return m.props.every((p) => {
+			const v = has.get(p.key);
+			if (v === undefined) return p.optional;
+			return equalValues(v, p.ty) || mayAdmit(p.ty, v, kindsOf);
+		});
+	}
+	if (of(objects, m)) return of(objects, x);
+	if (m.kind === "array") return x.kind === "tuple";
+	if (m.kind === "tuple") {
+		if (x.kind !== "tuple") return false;
+		const n = x.items.length;
+		return m.min <= n && (m.rest !== undefined || m.items.length >= n);
+	}
+	return true;
 }

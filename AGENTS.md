@@ -64,7 +64,8 @@ pnpm build      # dist/
 | `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`, property counts              |
 | `src/property-names.ts`                      | `propertyNames`: the keys it admits, as a type of keys; what else it says that TypeScript can                 |
 | `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                    |
-| `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them; whether it admits a literal    |
+| `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them                                 |
+| `src/accepts.ts`                             | whether a schema admits a JSON value, where its keywords decide; the values a schema lists                    |
 | `src/oneof.ts`                               | `oneOf`: what each member leaves out of what another admits                                                   |
 | `src/evaluated.ts`                           | what the schemas beside `unevaluated*` evaluate, and the cases of what evaluates the items                    |
 | `src/unevaluated.ts`                         | `unevaluatedProperties` / `unevaluatedItems`: their types, from what evaluated.ts reads                       |
