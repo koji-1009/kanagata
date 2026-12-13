@@ -698,14 +698,18 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 		const queryFormats: Formats = { array, object: object ?? "form" };
 		const formats: Formats = { array, object: object ?? "json" };
 		const styles = init.style ?? {};
+		// A path may carry its own query (`/responses?beta=true`).
+		const mark = path.indexOf("?");
+		const template = mark === -1 ? path : path.slice(0, mark);
 		const query = [
 			base.search.slice(1),
+			mark === -1 ? "" : path.slice(mark + 1),
 			urlEncode(init.query ?? {}, queryFormats, styles.query),
 			queryString(init.querystring, formats),
 		]
 			.filter((q) => q !== "")
 			.join("&");
-		const url = `${base.origin}${base.pathname.replace(/\/+$/, "")}${fillPath(path, init.path, styles.path)}${query === "" ? "" : `?${query}`}`;
+		const url = `${base.origin}${base.pathname.replace(/\/+$/, "")}${fillPath(template, init.path, styles.path)}${query === "" ? "" : `?${query}`}`;
 
 		const headers = new Headers();
 		const shared =

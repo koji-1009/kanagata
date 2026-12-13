@@ -485,6 +485,24 @@ test("a baseUrl with a query keeps it, and the path goes before it", async () =>
 	assert.equal(rec.request(1).url, "https://api.test/x?key=k");
 });
 
+test("a path's own query goes after the baseUrl's and before the call's", async () => {
+	const rec = recorder();
+	const api = loose({ baseUrl: "https://api.test/v1?key=k", fetch: rec.fetch });
+	await api.get("/responses/{id}?beta=true", {
+		path: { id: "a?b" },
+		query: { stream: true },
+		querystring: "s",
+	});
+	assert.equal(
+		rec.request(0).url,
+		"https://api.test/v1/responses/a%3Fb?key=k&beta=true&stream=true&s",
+	);
+	await loose({ baseUrl: "https://api.test", fetch: rec.fetch }).get(
+		"/responses?beta=true",
+	);
+	assert.equal(rec.request(1).url, "https://api.test/responses?beta=true");
+});
+
 test("trailing slashes of a baseUrl make no difference", async () => {
 	const rec = recorder();
 	for (const baseUrl of [
