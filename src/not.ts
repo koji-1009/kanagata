@@ -19,7 +19,7 @@ import {
 import { leftOutKeys } from "./keys.ts";
 import { equalValues, isWholeText, literal, valueIdentity } from "./literal.ts";
 import { admitting, count } from "./number.ts";
-import { regex } from "./template.ts";
+import { regex } from "./regex.ts";
 import {
 	absent,
 	array as arrayTy,

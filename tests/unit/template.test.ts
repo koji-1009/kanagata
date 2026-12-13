@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { inter } from "../../src/algebra.ts";
+import { matchesAll } from "../../src/machine.ts";
 import {
 	admits,
 	includes,
-	matchesAll,
 	meet,
 	patternType,
 	strings,

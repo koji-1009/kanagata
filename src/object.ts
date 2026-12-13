@@ -12,6 +12,7 @@ import { schemaDoc } from "./jsdoc.ts";
 import { child, JsonObject, stringsIn, type Value } from "./json.ts";
 import { closedKeys, forbid, valueKeys } from "./keys.ts";
 import { widen } from "./kinds.ts";
+import { matchesAll } from "./machine.ts";
 import { accepts } from "./not.ts";
 import { count, matches } from "./number.ts";
 import { type Reading, schema } from "./schema.ts";
@@ -19,7 +20,6 @@ import {
 	admits,
 	includes,
 	keyCount,
-	matchesAll,
 	meet,
 	patternType,
 	strings,

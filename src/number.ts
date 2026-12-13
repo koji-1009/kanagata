@@ -8,7 +8,7 @@
 import type { Reader } from "./ctx.ts";
 import { JsonNumber, type JsonObject } from "./json.ts";
 import { isWholeText } from "./literal.ts";
-import { regex } from "./template.ts";
+import { regex } from "./regex.ts";
 import {
 	INTEGER,
 	lit,
