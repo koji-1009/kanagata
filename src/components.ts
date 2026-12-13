@@ -1,9 +1,9 @@
 // The schemas that get a key of their own: the components, the schemas they name by `$ref` alone, and schemas hoisted from other files.
 
 import type { Documents, Located } from "./documents.ts";
-import { decodePath } from "./documents.ts";
 import { child, get, JsonObject, unescapeToken, type Value } from "./json.ts";
 import type { SchemaObjects } from "./schema-object.ts";
+import { decodePath } from "./uri.ts";
 import type { Version } from "./version.ts";
 import { REFS } from "./vocab.ts";
 

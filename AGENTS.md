@@ -51,6 +51,8 @@ pnpm build      # dist/
 | `src/version.ts`                             | `Version`: what the OpenAPI version says a schema is                                                                                         |
 | `src/schema-object.ts`                       | `SchemaObjects`: Schema Objects as the version defines them (3.0 without the keywords it does not define)                                    |
 | `src/documents.ts`                           | `Documents`: the documents read, their `$id`s and anchors; what a `$ref` reaches from a base URI                                             |
+| `src/ids.ts`                                 | the schema resources (`$id`) and anchors of a document, by absolute URI                                                                      |
+| `src/uri.ts`                                 | URI references: whether a string is one, percent-encoding, a document's base URI (`$self`)                                                   |
 | `src/resolver.ts`                            | `Resolver`: base URI and dynamic scope; `$ref` / `$dynamicRef` look-through from there                                                       |
 | `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files                                  |
 | `src/diag.ts`                                | `DiagError`; `Diagnostics`: the warnings and notes a conversion raises                                                                       |

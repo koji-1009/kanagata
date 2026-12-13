@@ -12,7 +12,6 @@ import {
 } from "./converted.ts";
 import { Ctx } from "./ctx.ts";
 import { type Diag, DiagError } from "./diag.ts";
-import { decodes } from "./documents.ts";
 import { type Decl, render } from "./emit.ts";
 import { GenerateError } from "./error.ts";
 import { inputNames, typeNames } from "./ident.ts";
@@ -28,6 +27,7 @@ import {
 	type Ty,
 	type View,
 } from "./ty.ts";
+import { decodes } from "./uri.ts";
 import { parseYaml } from "./yaml.ts";
 
 export type { Diag } from "./diag.ts";

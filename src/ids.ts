@@ -1,0 +1,63 @@
+// The schema resources (`$id`) and anchors of the documents read, by absolute URI.
+
+import { JsonObject, type Value } from "./json.ts";
+import { notUriReference, withoutFragment } from "./uri.ts";
+import { DATA, NAME_MAPS } from "./vocab.ts";
+
+/** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
+const NAMES = new Set([...NAME_MAPS, "schemas", "paths", "webhooks"]);
+
+/** The schema resources and anchors found in the documents read. */
+export interface Index {
+	/** The document's schema resources (`$id`); another file's are known inside it alone (`Documents.#idsIn`). */
+	ids: Map<string, Value>;
+	anchors: Map<string, Value>;
+	/** The `$dynamicAnchor`s, by resource and name (`https://example.com/tree#node`). */
+	dynamic: Set<string>;
+	/** The absolute URI of each schema with an `$id`, resolved against the schemas around it. */
+	resources: Map<Value, string>;
+	/** Whether a `$dynamicRef` is anywhere in the documents read. */
+	dynamicRefs: boolean;
+}
+
+/**
+ * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
+ * absolute URI. Values of `example`, `default`, `const` and `enum` are data, not schemas,
+ * unless the key names a property (in `properties`, `$defs`, …).
+ */
+export function indexIds(
+	index: Index,
+	ids: Map<string, Value>,
+	doc: Value,
+	base: string,
+): void {
+	const walk = (v: Value, base: string, names: boolean): void => {
+		if (Array.isArray(v)) {
+			for (const x of v) walk(x, base, false);
+			return;
+		}
+		if (!(v instanceof JsonObject)) return;
+		let here = base;
+		const id = v.str("$id");
+		// An $id that is not a URI cannot be referred to.
+		if (id !== undefined && notUriReference(id, base) === undefined) {
+			here = withoutFragment(new URL(id, base));
+			if (!ids.has(here)) ids.set(here, v);
+			if (!index.resources.has(v)) index.resources.set(v, here);
+		}
+		// A $dynamicAnchor is a plain-name fragment too (JSON Schema 2020-12, 8.2.2).
+		for (const key of ["$anchor", "$dynamicAnchor"]) {
+			const anchor = v.str(key);
+			if (anchor !== undefined && !index.anchors.has(`${here}#${anchor}`))
+				index.anchors.set(`${here}#${anchor}`, v);
+		}
+		const dynamic = v.str("$dynamicAnchor");
+		if (dynamic !== undefined) index.dynamic.add(`${here}#${dynamic}`);
+		if (v.get("$dynamicRef") !== undefined) index.dynamicRefs = true;
+		for (const [k, x] of v.entries) {
+			if (!names && DATA.has(k)) continue;
+			walk(x, here, !names && NAMES.has(k));
+		}
+	};
+	walk(doc, base, false);
+}

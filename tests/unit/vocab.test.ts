@@ -14,6 +14,7 @@ const READERS = [
 	"version.ts",
 	"schema-object.ts",
 	"resolver.ts",
+	"ids.ts",
 	"schema.ts",
 	"parts.ts",
 	"reference.ts",

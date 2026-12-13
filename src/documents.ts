@@ -2,6 +2,7 @@
 
 import { DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
+import { type Index, indexIds } from "./ids.ts";
 import {
 	get,
 	JsonObject,
@@ -11,109 +12,16 @@ import {
 	type Value,
 } from "./json.ts";
 import type { SchemaObjects } from "./schema-object.ts";
+import {
+	decodePath,
+	notUriReference,
+	selfBase,
+	withoutFragment,
+} from "./uri.ts";
 import { isV32, type Version } from "./version.ts";
-import { DATA, NAME_MAPS } from "./vocab.ts";
 
 /** The base URI of the document itself: a placeholder no `$id` can collide with by accident. */
 const DOCUMENT = "https://kanagata.invalid/document";
-
-/** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
-const NAMES = new Set([...NAME_MAPS, "schemas", "paths", "webhooks"]);
-
-function withoutFragment(url: URL): string {
-	return url.href.slice(0, url.href.length - url.hash.length).replace(/#$/, "");
-}
-
-/** A percent-encoded path segment, decoded. */
-export function decodePath(segment: string): string {
-	return decodeURIComponent(segment);
-}
-
-/**
- * Why a `$ref`, `$id` or `$self` is no URI reference: a URL does not parse from it (against
- * `base`), or its percent-encoding does not decode, as UTF-8, to the file path or JSON
- * Pointer it spells (`%zz`, `%FF`). undefined for a URI reference.
- */
-function notUriReference(s: string, base: string): string | undefined {
-	if (!URL.canParse(s, base)) return "is not a URI reference";
-	return decodes(s) ? undefined : "has a malformed percent-encoding";
-}
-
-/**
- * A 3.2 document's base URI: its `$self`, resolved against the URL it is read from, or
- * that URL; undefined where `$self` is no URI reference.
- */
-function selfBase(doc: Value, url: string): string | undefined {
-	const self = get(doc, "$self");
-	if (self === undefined) return url;
-	if (typeof self !== "string" || notUriReference(self, url) !== undefined)
-		return undefined;
-	return withoutFragment(new URL(self, url));
-}
-
-/** Whether a URI's percent-encoding decodes, as UTF-8. */
-export function decodes(uri: string): boolean {
-	try {
-		decodeURIComponent(uri);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-interface Index {
-	/** The document's schema resources (`$id`); another file's are known inside it alone (`Documents.#idsIn`). */
-	ids: Map<string, Value>;
-	anchors: Map<string, Value>;
-	/** The `$dynamicAnchor`s, by resource and name (`https://example.com/tree#node`). */
-	dynamic: Set<string>;
-	/** The absolute URI of each schema with an `$id`, resolved against the schemas around it. */
-	resources: Map<Value, string>;
-	/** Whether a `$dynamicRef` is anywhere in the documents read. */
-	dynamicRefs: boolean;
-}
-
-/**
- * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
- * absolute URI. Values of `example`, `default`, `const` and `enum` are data, not schemas,
- * unless the key names a property (in `properties`, `$defs`, …).
- */
-function indexIds(
-	index: Index,
-	ids: Map<string, Value>,
-	doc: Value,
-	base: string,
-): void {
-	const walk = (v: Value, base: string, names: boolean): void => {
-		if (Array.isArray(v)) {
-			for (const x of v) walk(x, base, false);
-			return;
-		}
-		if (!(v instanceof JsonObject)) return;
-		let here = base;
-		const id = v.str("$id");
-		// An $id that is not a URI cannot be referred to.
-		if (id !== undefined && notUriReference(id, base) === undefined) {
-			here = withoutFragment(new URL(id, base));
-			if (!ids.has(here)) ids.set(here, v);
-			if (!index.resources.has(v)) index.resources.set(v, here);
-		}
-		// A $dynamicAnchor is a plain-name fragment too (JSON Schema 2020-12, 8.2.2).
-		for (const key of ["$anchor", "$dynamicAnchor"]) {
-			const anchor = v.str(key);
-			if (anchor !== undefined && !index.anchors.has(`${here}#${anchor}`))
-				index.anchors.set(`${here}#${anchor}`, v);
-		}
-		const dynamic = v.str("$dynamicAnchor");
-		if (dynamic !== undefined) index.dynamic.add(`${here}#${dynamic}`);
-		if (v.get("$dynamicRef") !== undefined) index.dynamicRefs = true;
-		for (const [k, x] of v.entries) {
-			if (!names && DATA.has(k)) continue;
-			walk(x, here, !names && NAMES.has(k));
-		}
-	};
-	walk(doc, base, false);
-}
 
 /** Where the document is, and how to load another document a `$ref` points to. */
 export interface Location {
