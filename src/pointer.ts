@@ -39,10 +39,11 @@ const ELSE_READ =
 
 /** A fatal problem at a location in the document. */
 export class DiagError extends GenerateError {
-	declare readonly diag: Diag;
+	readonly diag: Diag;
 
 	constructor(at: string, msg: string) {
-		super("input", `${at}: ${msg}`, { at, msg });
+		super("input", `${at}: ${msg}`);
+		this.diag = { at, msg };
 	}
 }
 
