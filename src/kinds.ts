@@ -8,7 +8,7 @@
 // is pass it as its keywords and its members' for them say (`passing`, `passed`).
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import type { Located } from "./documents.ts";
 import { JsonObject, jsonKind, type Value } from "./json.ts";
 import { excluded, refuted } from "./not.ts";
@@ -54,7 +54,7 @@ export function text(v: JsonObject): Ty {
  * The values of a kind as a schema's keywords for it say: its lengths and `pattern` for
  * strings, its bounds for numbers; any value of the kind for the others.
  */
-function ofKind(cx: Ctx, s: JsonObject, kind: string): Ty {
+function ofKind(cx: Reader, s: JsonObject, kind: string): Ty {
 	if (kind === "string") return text(s);
 	if (kind === "number" || kind === "integer")
 		return numeric(cx, s, kind === "integer");
@@ -219,7 +219,7 @@ export function passingTarget(
  * it names one JSON Schema does not have; undefined without `type`, or next to a 3.0
  * `$ref`, which ignores it.
  */
-export function typeKinds(cx: Ctx, v: JsonObject): string[] | undefined {
+export function typeKinds(cx: Reader, v: JsonObject): string[] | undefined {
 	if (!cx.version.readsSiblings(v)) return undefined;
 	const t = v.get("type");
 	const kinds =
@@ -319,7 +319,7 @@ function meetKinds(lists: string[][]): string[] | undefined {
  * make it those kinds (`ownKinds`), and none of them has `type`, `const` or `enum`; none
  * for any other.
  */
-function typelessKinds(cx: Ctx, m: Value): string[] {
+function typelessKinds(cx: Reader, m: Value): string[] {
 	const kinds = madeKinds(cx, m);
 	return kinds !== undefined && kinds.all.size === kinds.made.size
 		? [...kinds.made]
@@ -335,7 +335,7 @@ function typelessKinds(cx: Ctx, m: Value): string[] {
  * admits none (`passed`).
  */
 function madeKinds(
-	cx: Ctx,
+	cx: Reader,
 	m: Value,
 	seen: ReadonlySet<string> = new Set(),
 ): { made: Set<string>; all: Set<string> } | undefined {
@@ -347,7 +347,7 @@ function madeKinds(
 }
 
 function ownMadeKinds(
-	cx: Ctx,
+	cx: Reader,
 	m: JsonObject,
 	seen: ReadonlySet<string>,
 	kinds: { made: Set<string>; all: Set<string> },
@@ -402,7 +402,7 @@ const OBJECT_MEMBER = making("object", "member");
 const ARRAY_MEMBER = making("array", "member");
 
 /** The kinds a member constrains: those its `type` names, or else `typelessKinds`. */
-export function kindsOfMember(cx: Ctx, m: JsonObject): string[] {
+export function kindsOfMember(cx: Reader, m: JsonObject): string[] {
 	return typeKinds(cx, m) ?? typelessKinds(cx, m);
 }
 
@@ -422,7 +422,7 @@ const NUMBER_KEYWORDS = assertions("number");
  * (one next to a 3.0 `$ref` is ignored).
  */
 export function keywordKinds(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 	targets = false,
 ): string[] {

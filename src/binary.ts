@@ -1,7 +1,7 @@
 // Where a schema says bytes: a binary string as a body or a part.
 
 import { isBinaryMedia } from "./client.ts";
-import type { Ctx, RawPosition } from "./ctx.ts";
+import type { RawPosition, Reader } from "./ctx.ts";
 import { JsonObject, type Value } from "./json.ts";
 import { members } from "./vocab.ts";
 
@@ -10,7 +10,7 @@ import { members } from "./vocab.ts";
  * part that is one for a multipart body; through `$ref` and composition too.
  */
 export function binaryAt(
-	cx: Ctx,
+	cx: Reader,
 	v: Value,
 	pos: RawPosition,
 	seen = new Set<string>(),
@@ -20,7 +20,7 @@ export function binaryAt(
 }
 
 function bytesIn(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 	pos: RawPosition,
 	seen: Set<string>,
@@ -64,7 +64,7 @@ function bytesIn(
  * are text) whose content is binary: a binary `contentMediaType`, or none with
  * `contentEncoding`, which OAS takes as `application/octet-stream`.
  */
-export function isBinaryString(cx: Ctx, v: JsonObject): boolean {
+export function isBinaryString(cx: Reader, v: JsonObject): boolean {
 	// 3.0 says `format: binary` is bytes; 3.1 and 3.2 only with the option.
 	if (
 		(!cx.version.refSiblings || cx.options.binaryFormat) &&

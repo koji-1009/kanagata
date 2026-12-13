@@ -7,7 +7,7 @@
 // by its keywords where they say (`accepts`).
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import {
 	get,
 	JsonNumber,
@@ -271,7 +271,7 @@ function rejected(
  * undefined where none does.
  */
 function declared(
-	cx: Ctx,
+	cx: Reader,
 	schemas: Value[],
 	key: string,
 	seen = new Set<string>(),
@@ -304,7 +304,7 @@ function declared(
  * (`oneOf: [{ const: a, description }, …]`): a list every value it admits is in.
  */
 export function listed(
-	cx: Ctx,
+	cx: Reader,
 	s: Value | undefined,
 	seen: Set<string>,
 ): Value[] | undefined {
@@ -334,7 +334,7 @@ export function listed(
  * `type` without `enum` (3.0 has no `const`), and not next to `$ref`, whose siblings 3.0
  * ignores; or anywhere with `looseNullable` (see `parts`).
  */
-const nullAdded = (cx: Ctx, s: JsonObject): boolean =>
+const nullAdded = (cx: Reader, s: JsonObject): boolean =>
 	!cx.version.refSiblings &&
 	s.get("nullable") === true &&
 	(cx.options.looseNullable ||
@@ -370,7 +370,11 @@ const ARRAY_KEYWORDS = new Set(onlyOf("array"));
  * otherwise undefined where one says what this cannot decide. In 3.0, `nullable: true`
  * adds `null` to `type`, or with `looseNullable` to the schema.
  */
-export function accepts(cx: Ctx, s: JsonObject, x: Value): boolean | undefined {
+export function accepts(
+	cx: Reader,
+	s: JsonObject,
+	x: Value,
+): boolean | undefined {
 	const kind = jsonKind(x);
 	const nullable = !cx.version.refSiblings && s.get("nullable") === true;
 	if (x === null && nullable && cx.options.looseNullable) return true;
@@ -396,7 +400,7 @@ export function accepts(cx: Ctx, s: JsonObject, x: Value): boolean | undefined {
 
 /** Whether one keyword of a schema admits a value (see `accepts`). */
 function keywordAccepts(
-	cx: Ctx,
+	cx: Reader,
 	k: string,
 	y: Value,
 	x: Value,
@@ -424,7 +428,7 @@ function keywordAccepts(
  * admit, where a pattern is one JavaScript reads; undefined for any other.
  */
 function objectAccepts(
-	cx: Ctx,
+	cx: Reader,
 	s: JsonObject,
 	k: string,
 	y: Value,
@@ -562,7 +566,7 @@ export function notContained(
  * `not: { not: { not: X } }` is `not: X`.
  */
 export function excluded(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 ): { ty: Ty; at: string }[] | undefined {
 	let n = v.get("not");

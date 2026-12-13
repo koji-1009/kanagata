@@ -2,7 +2,7 @@
 // it: media.ts (content, parameter and header types), style.ts (serialization styles).
 
 import { METHODS } from "./client.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import {
 	arrayAt,
@@ -184,7 +184,7 @@ const DESCRIPTIVE = new Set(["$ref", "summary", "description"]);
  * together, each under the base URI of its document. A field in two of them, whose
  * behaviour OpenAPI leaves undefined, is an error (descriptions and extensions aside).
  */
-function itemLayers(cx: Ctx, raw: Value, itemAt: string): Layer[] {
+function itemLayers(cx: Reader, raw: Value, itemAt: string): Layer[] {
 	const layers: Layer[] = [];
 	const seen = new Set<string>();
 	let cur = raw;
@@ -221,7 +221,7 @@ function methodOrder(method: string): number {
  * `additionalOperations` are OpenAPI 3.2 fields.
  */
 function itemOperations(
-	cx: Ctx,
+	cx: Reader,
 	item: JsonObject,
 	itemAt: string,
 ): [method: string, op: JsonObject, at: string][] {
@@ -483,7 +483,7 @@ function serverUrl(url: string, variables: Value | undefined): Ty {
 }
 
 function collectParams(
-	cx: Ctx,
+	cx: Reader,
 	out: Param[],
 	owner: JsonObject,
 	ownerAt: string,
@@ -498,7 +498,7 @@ function collectParams(
 
 /** Adds one parameter; header parameters OpenAPI reserves are left out, as it requires. */
 function collectParam(
-	cx: Ctx,
+	cx: Reader,
 	out: Param[],
 	value: Value,
 	pAt: string,

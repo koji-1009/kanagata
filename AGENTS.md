@@ -46,7 +46,7 @@ pnpm build      # dist/
 | `src/index.ts`                               | `generate`: parse, convert both views, reject cycles TypeScript rejects, read references' kinds, name, render  |
 | `src/json.ts`                                | JSON parser keeping key order and number notation, rejecting repeated keys; JSON Pointer helpers               |
 | `src/yaml.ts`                                | YAML 1.2 → the same values (via `yaml`)                                                                        |
-| `src/ctx.ts`                                 | `Ctx`: the parts below, the options, and the conversion's state: view, position, the schemas around one        |
+| `src/ctx.ts`                                 | `Ctx`: the parts below, options, conversion state (view, position); `Reader`: Ctx less state and `diags`       |
 | `src/version.ts`                             | `Version`: what the OpenAPI version says a schema is                                                           |
 | `src/schema-object.ts`                       | `SchemaObjects`: Schema Objects as the version defines them (3.0 without the keywords it does not define)      |
 | `src/documents.ts`                           | `Documents`: the documents read, their `$id`s and anchors; what a `$ref` reaches from a base URI               |
@@ -75,7 +75,7 @@ pnpm build      # dist/
 | `src/algebra.ts`                             | `union` and `inter`, normalized; `narrow`; required keys of any JSON value (`presentKeys`)                     |
 | `src/value-kinds.ts`                         | the kinds of JSON value a type admits                                                                          |
 | `src/literal.ts`                             | JSON values as types: a value's exact type, keys equal for equal values                                        |
-| `src/ref-kinds.ts`                           | references with their components' kinds, and the intersections around them built again                       |
+| `src/ref-kinds.ts`                           | references with their components' kinds, and the intersections around them built again                         |
 | `src/template.ts`                            | `pattern` → template literal types, where they say its strings exactly; template intersections, regex machines |
 | `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                         |
 | `src/cli.ts`, `src/node-io.ts`, `src/bin.ts` | CLI over an injected `Io`; the real `Io`; exit codes                                                           |

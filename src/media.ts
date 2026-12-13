@@ -7,7 +7,7 @@ import {
 	isSequentialMedia,
 	isTextMedia,
 } from "./client.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import { booleanAt, documented, objectAt, refDescription } from "./fields.ts";
 import { doc } from "./jsdoc.ts";
@@ -70,7 +70,7 @@ export function essence(mt: string): string {
  * (`components.mediaTypes`); before 3.2, `$ref` is no field of it.
  */
 export function mediaType<T>(
-	cx: Ctx,
+	cx: Reader,
 	raw: Value,
 	at: string,
 	f: (m: JsonObject) => T,

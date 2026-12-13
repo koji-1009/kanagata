@@ -8,7 +8,7 @@
 // it can say which items match a `contains` beside it, and then how many (`saying`).
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { child, JsonObject, type Value } from "./json.ts";
 import { dependencies, leftOutGroup, namedKeys, requiredKeys } from "./keys.ts";
 import { orOther } from "./kinds.ts";
@@ -142,7 +142,7 @@ function evaluatesAny(e: Evaluated): boolean {
 }
 
 /** `f`, run where it is read now (see `Resolver.place`) when first asked, and remembered. */
-function later<T>(cx: Ctx, f: () => T): () => T {
+function later<T>(cx: Reader, f: () => T): () => T {
 	const place = cx.refs.place;
 	let value: T | undefined;
 	return () => {

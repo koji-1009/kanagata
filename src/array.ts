@@ -1,7 +1,7 @@
 // Array types: items, counts, `contains`; the arrays of components where arrays meet.
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { child, escapeToken, JsonObject, type Value } from "./json.ts";
 import { hasArrayKeywords, valueKinds, widen } from "./kinds.ts";
 import { literal, valueIdentity } from "./literal.ts";
@@ -119,7 +119,7 @@ const atMost = (a: number | undefined, b: number | undefined) =>
  * undefined for any other array.
  */
 function distinctItems(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 	items: Value | undefined,
 	prefix: number,
@@ -322,7 +322,7 @@ function arraysIn(cx: Ctx, t: Ty, at: string): Arrays | undefined {
  * or `$dynamicRef` to such a schema, or an `allOf`, `oneOf` or `anyOf` member that is one.
  */
 function namesArrays(
-	cx: Ctx,
+	cx: Reader,
 	v: Value,
 	seen: ReadonlySet<string> = new Set(),
 ): boolean {
@@ -331,7 +331,7 @@ function namesArrays(
 }
 
 function ownNamesArrays(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 	seen: ReadonlySet<string>,
 ): boolean {

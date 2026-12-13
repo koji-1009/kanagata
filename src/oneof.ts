@@ -6,7 +6,7 @@
 // members list (`shared`), and otherwise what the other members do not leave (`apart`).
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
 import { jsonValueKey, literal, literalValue } from "./literal.ts";
@@ -24,7 +24,7 @@ import { isAnnotation, lone, REFS, refsAndAnnotations } from "./vocab.ts";
  * say what a keyword leaves out (an `if` it ignores). Other members, refs among them,
  * are not counted.
  */
-export function shared(cx: Ctx, schemas: Value[], tys: Ty[]): Ty[] {
+export function shared(cx: Reader, schemas: Value[], tys: Ty[]): Ty[] {
 	const listed = (t: Ty): Ty[] => (t.kind === "union" ? t.items : [t]);
 	// A value by its value (`1` is `1.0`, `{ a, b }` is `{ b, a }`), so that each is counted once per member.
 	const key = jsonValueKey;
@@ -127,7 +127,7 @@ export function apart(
  * to (see `Resolver.onlyTarget`); undefined where none says, or one is reached again.
  */
 function saidKinds(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: ReadonlySet<string> = new Set(),
 ): readonly string[] | undefined {
@@ -208,7 +208,7 @@ function exclusive(keys: (string[] | undefined)[], tys: Ty[]): Ty[] {
  * too. One reached again on the way (`seen`), which is an error, is none.
  */
 function keysOnly(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: ReadonlySet<string> = new Set(),
 	declared?: Value,
@@ -277,7 +277,7 @@ function restates(s: Value, declared: Value | undefined): boolean {
  * schema reached again on the way (`seen`), which is an error, is not one.
  */
 function admitsAnyValue(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: ReadonlySet<string> = new Set(),
 ): boolean {

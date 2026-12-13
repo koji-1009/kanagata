@@ -1,6 +1,6 @@
 // JSDoc text from `description` and `deprecated`.
 
-import type { Ctx } from "./ctx.ts";
+import type { Reader } from "./ctx.ts";
 import { JsonObject, type Value } from "./json.ts";
 
 /**
@@ -18,7 +18,7 @@ export function doc(
  * A schema's JSDoc: in 3.0 the keywords next to `$ref` are ignored, `description` and
  * `deprecated` among them, as OpenAPI 3.0 says.
  */
-export function schemaDoc(cx: Ctx, v: Value): string | undefined {
+export function schemaDoc(cx: Reader, v: Value): string | undefined {
 	if (!(v instanceof JsonObject) || !cx.version.readsSiblings(v))
 		return undefined;
 	return doc(v);

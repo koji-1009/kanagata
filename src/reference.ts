@@ -3,7 +3,7 @@
 
 import { binaryAt } from "./binary.ts";
 import type { Hoisted } from "./components.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import type { Located } from "./documents.ts";
 import { child, get, JsonObject, unescapeToken, type Value } from "./json.ts";
@@ -125,7 +125,7 @@ function componentName(rest: string): string | undefined {
  * Whether a `$dynamicRef` in a schema (through its `$ref`s) reaches another
  * `$dynamicAnchor` from where it is now than from the document, through its own resource.
  */
-function rescoped(cx: Ctx, target: Value, base: string): boolean {
+function rescoped(cx: Reader, target: Value, base: string): boolean {
 	for (const name of dynamicNames(cx, target, base, new Set()))
 		if (
 			cx.docs.dynamicTarget(name, [...cx.refs.scope, base]) !==
@@ -137,7 +137,7 @@ function rescoped(cx: Ctx, target: Value, base: string): boolean {
 
 /** The names of the `$dynamicAnchor`s the `$dynamicRef`s in a schema reach, through its `$ref`s. */
 function dynamicNames(
-	cx: Ctx,
+	cx: Reader,
 	v: Value,
 	base: string,
 	seen: Set<string>,
@@ -189,7 +189,7 @@ function expand(cx: Ctx, located: Located, key: string | undefined): Ty {
 }
 
 /** The schema a reference's key names: a component, or one hoisted from another file. */
-export function componentSchema(cx: Ctx, key: string): Value | undefined {
+export function componentSchema(cx: Reader, key: string): Value | undefined {
 	if (!cx.components.keys.has(key))
 		return (cx.components.hoisted.find((h) => h.key === key) as Hoisted).value;
 	const raw = get(
@@ -206,7 +206,7 @@ export function componentSchema(cx: Ctx, key: string): Value | undefined {
  * an error where it is, as in a schema converted.
  */
 export function resolveRefs(
-	cx: Ctx,
+	cx: Reader,
 	v: Value | undefined,
 	at: string,
 	seen = new Set<string>(),

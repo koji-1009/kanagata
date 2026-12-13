@@ -2,7 +2,7 @@
 // taken out of its type where TypeScript can say so.
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { child, JsonObject, parse, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
 import { equalValues } from "./literal.ts";
@@ -143,7 +143,7 @@ export function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
  * keywords are ignored, and the schema it reaches is read.
  */
 function withAllOf(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 	seen = new Set<string>(),
 ): JsonObject[] {
@@ -171,7 +171,10 @@ const allAdmitting =
  * (`maxLength: 0` for `""`, an `enum`) is one the members' types do not list, so `shared`
  * and the members' types do not leave it out.
  */
-function choicesAdmitting(cx: Ctx, schemas: JsonObject[]): (t: Ty) => boolean {
+function choicesAdmitting(
+	cx: Reader,
+	schemas: JsonObject[],
+): (t: Ty) => boolean {
 	const groups = schemas.flatMap((s) =>
 		["oneOf", "anyOf"].flatMap((key) => {
 			const ms = s.get(key);

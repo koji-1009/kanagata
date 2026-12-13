@@ -56,6 +56,16 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 export type RawPosition = "body" | "parts" | "part" | "item";
 
 /**
+ * What reads schemas without converting them needs of a conversion: the document's
+ * version and options, the documents and their components, and where a schema is read
+ * (`refs`); not the view, the position or what the conversion raises.
+ */
+export type Reader = Pick<
+	Ctx,
+	"version" | "options" | "schemaObjects" | "docs" | "refs" | "components"
+>;
+
+/**
  * A conversion: the document's version (`version`), the options (`options`), its Schema
  * Objects (`schemaObjects`), the documents read (`docs`), where the schema being
  * converted is read (`refs`), the keys schemas are declared by (`components`), what the

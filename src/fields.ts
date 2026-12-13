@@ -1,6 +1,6 @@
 // OpenAPI fields read as their kind, or a located error; properties with their JSDoc.
 
-import type { Ctx } from "./ctx.ts";
+import type { Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import { child, JsonObject, type Value } from "./json.ts";
 import type { Prop, Ty } from "./ty.ts";
@@ -45,7 +45,7 @@ export function documented(
  * The `description` next to a `$ref` to a parameter, request body or header, which
  * replaces the referenced one's in 3.1 and 3.2; 3.0 ignores a Reference Object's other fields.
  */
-export function refDescription(cx: Ctx, raw: Value): string | undefined {
+export function refDescription(cx: Reader, raw: Value): string | undefined {
 	if (!cx.version.refSiblings || !(raw instanceof JsonObject)) return undefined;
 	return raw.get("$ref") === undefined ? undefined : raw.str("description");
 }

@@ -5,7 +5,7 @@
 // exact value. Bounds that admit finitely many values give their union of literals; the
 // literals a schema lists are checked against its keywords for their kind (`admitting`).
 
-import type { Ctx } from "./ctx.ts";
+import type { Reader } from "./ctx.ts";
 import { JsonNumber, type JsonObject } from "./json.ts";
 import { isWholeText } from "./literal.ts";
 import { regex } from "./template.ts";
@@ -48,7 +48,7 @@ export const boundsPast = (v: JsonObject): number | undefined =>
  * `MAX_INTEGERS` integers in a row, which `emit` spells by their digits (in a JavaScript
  * number's exact range), and `MAX_VALUES` of others.
  */
-export function numeric(cx: Ctx, v: JsonObject, integer: boolean): Ty {
+export function numeric(cx: Reader, v: JsonObject, integer: boolean): Ty {
 	// A schema object is of one document, whose bounds read one way: as 3.0's or as 3.1's.
 	let known = numerics.get(v);
 	if (known === undefined) {
@@ -64,7 +64,7 @@ export function numeric(cx: Ctx, v: JsonObject, integer: boolean): Ty {
 	return ty;
 }
 
-function valuesBetween(cx: Ctx, v: JsonObject, integer: boolean): Ty {
+function valuesBetween(cx: Reader, v: JsonObject, integer: boolean): Ty {
 	const { low, high } = bounds(cx, v);
 	const any = integer ? INTEGER : NUMBER;
 	if (low === undefined || high === undefined) return any;
@@ -155,7 +155,7 @@ interface Bound {
  * `exclusiveMinimum` / `exclusiveMaximum` are numbers; in 3.0 they are booleans that
  * make `minimum` / `maximum` exclusive.
  */
-function bounds(cx: Ctx, v: JsonObject): { low?: Bound; high?: Bound } {
+function bounds(cx: Reader, v: JsonObject): { low?: Bound; high?: Bound } {
 	const num = (key: string, open: boolean): Bound | undefined => {
 		const n = v.get(key);
 		return n instanceof JsonNumber
@@ -187,7 +187,7 @@ function bounds(cx: Ctx, v: JsonObject): { low?: Bound; high?: Bound } {
  * JavaScript cannot read admits every string. The keywords are read once, for the many
  * literals a schema can list.
  */
-export function admitting(cx: Ctx, v: JsonObject): (t: Ty) => boolean {
+export function admitting(cx: Reader, v: JsonObject): (t: Ty) => boolean {
 	const minLength = count(v, "minLength") ?? 0;
 	const maxLength = count(v, "maxLength");
 	const pattern = v.str("pattern");

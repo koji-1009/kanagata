@@ -3,7 +3,7 @@
 
 import { union } from "./algebra.ts";
 import { binaryAt } from "./binary.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Reader } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import type { Located } from "./documents.ts";
 import { arrayAt, booleanAt, objectAt } from "./fields.ts";
@@ -58,7 +58,7 @@ const SAME_FOR_SCALARS = new Set([
  * combination it marks n/a, is not one: the default applies.
  */
 export function paramStyle(
-	cx: Ctx,
+	cx: Reader,
 	loc: string,
 	p: JsonObject,
 	at: string,
@@ -89,7 +89,7 @@ export function paramStyle(
  * other field of a URL-encoded or multipart body is serialized by its content type
  * (`fieldMedia`).
  */
-export function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
+export function bodyStyles(cx: Reader, body: JsonObject, at: string): Prop[] {
 	// A request body has content, which `content` has read.
 	const declared = body.get("content") as Value;
 	const base = child(at, "content");
@@ -185,7 +185,7 @@ interface PartSchema {
  * are its `prefixItems` or `items` member and the `itemSchema`, which apply both.
  */
 function positionalMedia(
-	cx: Ctx,
+	cx: Reader,
 	m: JsonObject,
 	at: string,
 	prefix: Value | undefined,
@@ -230,7 +230,7 @@ function positionalMedia(
  * base URI: its `prefixItems`, and its `items` for the rest.
  */
 function partSchemas(
-	cx: Ctx,
+	cx: Reader,
 	s: Value | undefined,
 ): [PartSchema[], PartSchema | undefined] {
 	const r = str(s, "$ref");
@@ -258,7 +258,7 @@ function partSchemas(
  * each a part; by position (not `perItem`), an array is one part.
  */
 function fieldMedia(
-	cx: Ctx,
+	cx: Reader,
 	declared: string,
 	schemas: readonly PartSchema[],
 	perItem: boolean,
@@ -299,7 +299,7 @@ function fieldMedia(
  * any other schema itself.
  */
 function eachItem(
-	cx: Ctx,
+	cx: Reader,
 	written: Value | undefined,
 	ask: (item: Value | undefined) => boolean,
 ): boolean {
@@ -337,7 +337,7 @@ function fieldStyle(declared: {
  * (`additionalProperties: false`): only those of the schema itself, through `$ref`s.
  */
 function formProperties(
-	cx: Ctx,
+	cx: Reader,
 	written: Value | undefined,
 ): [Map<string, Value>, boolean] {
 	let s = written;
@@ -425,18 +425,22 @@ export function styleGroup(
  * `const`, `$ref` and composition say; any other schema may be an object or array.
  * `seen` holds the schemas it is within, so a cycle is not followed again.
  */
-function scalarOnly(cx: Ctx, s: Value | undefined, seen: Set<Value>): boolean {
+function scalarOnly(
+	cx: Reader,
+	s: Value | undefined,
+	seen: Set<Value>,
+): boolean {
 	return onlyKind(cx, s, false, seen);
 }
 
 /** Whether a schema admits only objects and arrays (and null), as `scalarOnly` reads it. */
-function jsonOnly(cx: Ctx, s: Value | undefined, seen: Set<Value>): boolean {
+function jsonOnly(cx: Reader, s: Value | undefined, seen: Set<Value>): boolean {
 	return onlyKind(cx, s, true, seen);
 }
 
 /** Whether a schema admits only objects and arrays (`json`), or only scalars. */
 function onlyKind(
-	cx: Ctx,
+	cx: Reader,
 	s: Value | undefined,
 	json: boolean,
 	seen: Set<Value>,
@@ -451,7 +455,7 @@ function onlyKind(
 }
 
 function kindSchema(
-	cx: Ctx,
+	cx: Reader,
 	s: JsonObject,
 	json: boolean,
 	seen: Set<Value>,

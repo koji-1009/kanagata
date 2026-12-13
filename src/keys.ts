@@ -6,7 +6,7 @@
 // view stays out where another requires it (`leftOutKeys`, `leftOutGroup`).
 
 import { inter } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { neverProp, type Ty } from "./ty.ts";
 import { additional } from "./unevaluated.ts";
@@ -30,7 +30,7 @@ export function closedKeys(v: JsonObject): Set<string> | undefined {
  * and `$dynamicRef` reach and of its `allOf` members.
  */
 export function requiredKeys(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen = new Set<string>(),
 ): string[] {
@@ -39,7 +39,7 @@ export function requiredKeys(
 
 /** The keys a schema names, as properties or as required, there or through `$ref`, `$dynamicRef` and `allOf`. */
 export function namedKeys(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen = new Set<string>(),
 ): string[] {
@@ -51,12 +51,12 @@ export function namedKeys(
  * required: there, through `$ref`, and in its members, `if` / `then` / `else` and dependent
  * schemas, wherever they match.
  */
-export function valueKeys(cx: Ctx, s: Value): string[] {
+export function valueKeys(cx: Reader, s: Value): string[] {
 	return keysOf(cx, s, new Set(), true, true);
 }
 
 function keysOf(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: Set<string>,
 	properties: boolean,
@@ -68,7 +68,7 @@ function keysOf(
 }
 
 function ownKeysOf(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: Set<string>,
 	properties: boolean,
@@ -109,7 +109,7 @@ function applied(s: Value): Value[] {
  * schemas) that it does not declare: it admits none of them.
  */
 export function outsideKeys(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 	closed: Set<string>,
 ): string[] {
@@ -122,7 +122,7 @@ export function outsideKeys(
  * again on the way (`seen`), which is an error, is not closed.
  */
 function closedMember(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen = new Set<string>(),
 ): Set<string> | undefined {
@@ -144,7 +144,7 @@ export function dependencies(v: JsonObject): [string, string[]][] {
 }
 
 /** A closed oneOf / anyOf member admits no key another member names. */
-export function closedAmong(cx: Ctx, members: Value[], tys: Ty[]): Ty[] {
+export function closedAmong(cx: Reader, members: Value[], tys: Ty[]): Ty[] {
 	const named = members.map((m) => namedKeys(cx, m));
 	return tys.map((t, i) => {
 		const keys = closedMember(cx, members[i] as Value);

@@ -7,7 +7,7 @@
 // properties of a closed object (`counted`).
 
 import { inter, union } from "./algebra.ts";
-import type { Ctx } from "./ctx.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { schemaDoc } from "./jsdoc.ts";
 import { child, JsonObject, stringsIn, type Value } from "./json.ts";
 import { closedKeys, forbid, valueKeys } from "./keys.ts";
@@ -215,7 +215,11 @@ export function keyLiterals(keys: Ty | undefined): string[] {
  * Whether a `propertyNames` admits a key: as its keywords decide for the string, or, where
  * they say what that cannot decide, as the type of its keys says (`admitsText`).
  */
-function keyAdmits(cx: Ctx, names: Value, keys: Ty): (key: string) => boolean {
+function keyAdmits(
+	cx: Reader,
+	names: Value,
+	keys: Ty,
+): (key: string) => boolean {
 	return (key) =>
 		(names instanceof JsonObject ? accepts(cx, names, key) : undefined) ??
 		admitsText(keys, key);
