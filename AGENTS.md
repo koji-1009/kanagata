@@ -64,6 +64,9 @@ pnpm build      # dist/
 | `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say                                       |
 | `src/passing.ts`                             | how values of other kinds pass a member that constrains some kinds only                                       |
 | `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`                               |
+| `src/object-draft.ts`                        | `Draft`: an object type being built, its properties so far, the value of a key without a property schema      |
+| `src/signatures.ts`                          | index signatures: `patternProperties` patterns sorted by what says their keys, the type of each signature     |
+| `src/keyed-object.ts`                        | the object type `propertyNames` keys by the strings it admits                                                 |
 | `src/counted.ts`                             | `minProperties` / `maxProperties`: the properties of a closed object counted                                  |
 | `src/property-names.ts`                      | `propertyNames`: the keys it admits, as a type of keys; what else it says that TypeScript can                 |
 | `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                    |

@@ -1,106 +1,37 @@
 // Object types: properties, index signatures, the object keyed by `propertyNames`, and counts.
 //
 // `properties` and `required` give the properties; a `patternProperties` pattern whose keys
-// template literal types say gives index signatures by them, and other patterns and
-// `additionalProperties` the index signature by any string. `propertyNames` keys the object
-// by the strings it admits (`propertyKeys`, in `property-names.ts`); `minProperties` /
-// `maxProperties` count the properties of a closed object (`counted`, in `counted.ts`).
+// template literal types say gives index signatures by them (signatures.ts), and other
+// patterns and `additionalProperties` the index signature by any string. `propertyNames` keys
+// the object by the strings it admits (keyed-object.ts); `minProperties` / `maxProperties`
+// count the properties of a closed object (counted.ts). The object type being built is a
+// `Draft` (object-draft.ts).
 
 import { inter, union } from "./algebra.ts";
 import { counted } from "./counted.ts";
 import type { Ctx } from "./ctx.ts";
 import { schemaDoc } from "./jsdoc.ts";
 import { child, JsonObject, stringsIn, type Value } from "./json.ts";
-import { closedKeys, forbid, valueKeys } from "./keys.ts";
-import { matchesAll } from "./machine.ts";
+import { keyedObject } from "./keyed-object.ts";
+import { closedKeys } from "./keys.ts";
 import { count, matches } from "./number.ts";
 import {
-	keyAdmits,
-	keyLiterals,
-	keyTerms,
-	namesLeftOut,
-	templateOf,
-} from "./property-names.ts";
+	type Draft,
+	kept,
+	keyValue,
+	type PropDraft,
+	taken,
+} from "./object-draft.ts";
+import { namesLeftOut } from "./property-names.ts";
 import { type Reading, schema } from "./schema.ts";
 import {
-	admits,
-	includes,
-	keyCount,
-	meet,
-	patternType,
-	strings,
-	type Template,
-	templates,
-	tooManyStrings,
-} from "./template.ts";
-import {
-	type Keyed,
-	MAX_KEYS,
-	MAX_VALUES,
-	manyNote,
-	NEVER,
-	neverProp,
-	type Prop,
-	present,
-	RECORD,
-	type Segment,
-	type Ty,
-	UNDEFINED,
-	UNKNOWN,
-} from "./ty.ts";
+	signature,
+	signatureType,
+	sortPatterns,
+	within,
+} from "./signatures.ts";
+import { type Keyed, NEVER, present, RECORD, type Ty, UNKNOWN } from "./ty.ts";
 import { additional as additionalKeys } from "./unevaluated.ts";
-
-/** The note for keys of more strings than kanagata writes a union of. */
-const MANY_KEYS = manyNote(MAX_VALUES, "keys", "typed by any string");
-
-/** The note for index signatures by more keys than kanagata keys an object type by. */
-const MANY_KEYED = manyNote(
-	MAX_KEYS,
-	"keys of index signatures",
-	"typed by any string",
-);
-
-/** A property being built, which `object` narrows before the type is made. */
-type PropDraft = { -readonly [K in keyof Prop]: Prop[K] };
-
-/** A pattern whose keys template literal types say, by one of its templates (`all`). */
-interface KeyedPattern {
-	readonly pattern: string;
-	readonly all: readonly Template[];
-	readonly t: Template;
-	readonly ty: Ty;
-}
-
-/**
- * An object type being built (see `object`): its properties so far, which its steps add to
- * and narrow, and what the keys without a property schema are.
- */
-interface Draft {
-	readonly cx: Ctx;
-	readonly v: JsonObject;
-	/** The keys left out of this view (`leftOutGroup`). */
-	readonly left: ReadonlySet<string>;
-	readonly props: PropDraft[];
-	/** The type of the other keys: `additionalProperties`, or the patterns' every key matches. */
-	additional: Ty | undefined;
-	/** Each `patternProperties` pattern, with its type. */
-	readonly patterns: readonly (readonly [string, Ty])[];
-	/**
-	 * Keys no value is admitted for: absent, which an open object says; a closed one has no
-	 * such key anyway (see `shut`).
-	 */
-	readonly absent: Set<string>;
-	/** The patterns whose keys template literal types say, by template (see `sortPatterns`). */
-	readonly keyed: KeyedPattern[];
-	/** The patterns no template says. */
-	readonly unwritten: { readonly pattern: string; readonly ty: Ty }[];
-	/** The types of the patterns every key matches. */
-	readonly everyKey: Ty[];
-	/** The type of each of `keyed`'s index signatures (see `sortPatterns`). */
-	exact: Ty[];
-	/** Where the schema is, for notes. */
-	readonly at: string;
-}
 
 /** The object type of a schema, whose conversion reads `read`. */
 export function object(
@@ -231,251 +162,6 @@ function patternTypes(
 	);
 }
 
-/** Whether the object has a property at this key already, or leaves the key out of this view. */
-function taken(d: Draft, key: string): boolean {
-	return d.left.has(key) || d.props.some((p) => p.key === key);
-}
-
-/**
- * The value of a key without a property schema: what the patterns it matches admit, or
- * else additionalProperties; any value without either.
- */
-function keyValue(d: Draft, name: string): Ty {
-	const matched = d.patterns
-		.filter(([p]) => matches(p, name))
-		.map(([, t]) => t);
-	return matched.length > 0 ? inter(matched) : (d.additional ?? UNKNOWN);
-}
-
-/**
- * Adds an optional property a pattern or `propertyNames` names, where the object has none
- * at its key; a key no value is admitted for is absent (see `Draft.absent`).
- */
-function named(d: Draft, name: string, ty: Ty): void {
-	if (taken(d, name)) return;
-	if (ty.kind === "never") d.absent.add(name);
-	d.props.push({ key: name, ty, optional: true });
-}
-
-/**
- * Names the keys of a template without any text that `admits` admits (the lengths beside
- * a pattern, which the template does not carry, for `propertyNames`), each with the type
- * of every pattern that matches it: TypeScript keys no index signature by them.
- */
-function nameAll(
-	d: Draft,
-	t: Template,
-	admits: (key: string) => boolean,
-): void {
-	for (const key of strings(t) as string[])
-		if (admits(key)) named(d, key, keyValue(d, key));
-}
-
-/**
- * Sorts the patterns by what says their keys. Keys a pattern matches have its type whatever
- * additionalProperties says. A pattern whose keys template literal types say keys index
- * signatures by them (`keyed`), and a key a template without any text names is a property;
- * a pattern every key matches leaves additionalProperties no key: its type is every other
- * key's; another pattern's type joins the index signature by any string (`unwritten`). A
- * key has the type of every signature that applies to it, as TypeScript reads them, and a
- * narrower one's type is within a wider one's, as TypeScript requires (`exact`).
- */
-function sortPatterns(d: Draft): void {
-	const keying = d.patterns.map(([pattern]) => {
-		const keys = patternType(pattern);
-		return keys === undefined || keys.kind === "string"
-			? []
-			: templates(pattern).filter((t) => strings(t) === undefined);
-	});
-	// Past the keys kanagata keys an object type by, no template says them.
-	const over = keyTotal(keying.flat().map((t) => t.key)) > MAX_KEYS;
-	if (over) d.cx.diags.info(child(d.at, "patternProperties"), MANY_KEYED);
-	for (const [i, [pattern, ty]] of d.patterns.entries()) {
-		const keys = patternType(pattern);
-		if (tooManyStrings(pattern))
-			d.cx.diags.info(
-				child(child(d.at, "patternProperties"), pattern),
-				MANY_KEYS,
-			);
-		if (keys === undefined || (over && (keying[i] as Template[]).length > 0))
-			d.unwritten.push({ pattern, ty });
-		else if (keys.kind === "string") d.everyKey.push(ty);
-		else {
-			const all = templates(pattern);
-			for (const t of all)
-				if (strings(t) !== undefined) nameAll(d, t, () => true);
-				else d.keyed.push({ pattern, all, t, ty });
-		}
-	}
-	if (d.everyKey.length > 0) d.additional = inter(d.everyKey);
-	d.exact = d.keyed.map((k) => inter(types(d, k.t)));
-}
-
-/**
- * The types of every pattern that matches all keys of a template: those of a template that
- * includes it, those of a pattern no template says where its machine says so (see
- * `matchesAll`), and those of a pattern of every key.
- */
-function types(d: Draft, t: Template): Ty[] {
-	return [
-		...d.keyed
-			.filter((k) => k.all.some((o) => includes(o, t)))
-			.map((k) => k.ty),
-		...d.unwritten.filter((u) => matchesAll(u.pattern, t)).map((u) => u.ty),
-		...d.everyKey,
-	];
-}
-
-const textOf = (key: Ty) => (key as { text: string }).text;
-
-/** The keys template literal types make, each type once (see `MAX_KEYS`). */
-function keyTotal(keys: readonly Ty[]): number {
-	const each = new Map(keys.map((k) => [textOf(k), k]));
-	let n = 0;
-	for (const k of each.values()) n += keyCount(k as { seq: Segment[] });
-	return n;
-}
-
-/**
- * Adds an index signature where none is by its key: patterns of the same template are one
- * index signature of both types, which `types` gives each of them.
- */
-function signature(out: Keyed[], key: Ty, ty: Ty): void {
-	if (!out.some((s) => textOf(s.key) === textOf(key))) out.push({ key, ty });
-}
-
-/** An index signature's type, which admits each property it applies to, `undefined` too for an optional one. */
-function signatureType(
-	d: Draft,
-	ty: Ty,
-	applies: (key: string) => boolean,
-): Ty {
-	const own = d.props.filter((p) => applies(p.key));
-	return union([
-		ty,
-		...own.map((p) => p.ty),
-		...(own.some((p) => p.optional) ? [UNDEFINED] : []),
-	]);
-}
-
-/**
- * The keys the schemas that apply to the same value name, through it and the schemas it is
- * a member of, which its `propertyNames` does not admit: keys of the same object, which
- * cannot be there.
- */
-function outside(d: Draft, admits: (key: string) => boolean): string[] {
-	const { cx, v } = d;
-	return [
-		...new Set([v, ...cx.around].flatMap((s) => valueKeys(cx, s))),
-	].filter(
-		(k) => !d.left.has(k) && !admits(k) && !d.props.some((p) => p.key === k),
-	);
-}
-
-/** The properties but the keys no value is admitted for (see `Draft.absent`). */
-function kept(d: Draft): PropDraft[] {
-	return d.props.filter((p) => !d.absent.has(p.key));
-}
-
-/**
- * A closed object of its properties but those no value is admitted for, without the keys
- * `propertyNames` does not admit (`outside`); one without properties it admits a value of
- * admits no key.
- */
-function closedOver(d: Draft, admits: (key: string) => boolean): Ty {
-	const props = kept(d);
-	const none = props.every((p) => p.optional && p.ty.kind === "never");
-	const t = counted(d.cx, d.v, d.at, none ? [] : props);
-	return t.kind === "map" ? t : forbid(t, outside(d, admits));
-}
-
-/**
- * The object type `propertyNames` keys by the strings it admits (`keys`): a property it
- * does not admit cannot be there, a key it names is a property with the value the patterns
- * or additionalProperties give it, and the others index signatures by its templates.
- */
-function keyedObject(d: Draft, keys: Ty): Ty {
-	const admits = keyAdmits(d.cx, d.v.get("propertyNames") as Value, keys);
-	if (d.props.some((p) => !p.optional && !admits(p.key))) return NEVER;
-	for (const p of d.props) if (!admits(p.key)) p.ty = NEVER;
-	for (const name of keyLiterals(keys)) named(d, name, keyValue(d, name));
-	const own = keyTerms(keys)
-		.flatMap((k) => (k.kind === "template" ? [templateOf(k)] : []))
-		.filter((t) => {
-			if (strings(t) === undefined) return true;
-			nameAll(d, t, admits);
-			return false;
-		});
-	// Where it names every key, those are the properties: no other key is admitted.
-	if (own.length === 0) return closedOver(d, admits);
-	// A pattern's signature is by the keys propertyNames admits too: all of its own where
-	// they are, else the keys each template of propertyNames shares with it, written as
-	// templates (see `meet`). Where those are too many to read, or more strings than
-	// kanagata writes, it stays.
-	const signatures: Keyed[] = [];
-	for (const [i, k] of d.keyed.entries()) {
-		const both = own.some((n) => includes(n, k.t))
-			? [k.t]
-			: own.map((n) => meet(n, k.t));
-		if (both.some((m) => m === "many"))
-			d.cx.diags.info(
-				child(child(d.at, "patternProperties"), k.pattern),
-				manyNote(MAX_VALUES, "keys", "typed by the pattern's keys"),
-			);
-		if (both.some((m) => m === undefined || m === "many"))
-			signature(
-				signatures,
-				k.t.key,
-				signatureType(d, d.exact[i] as Ty, within(k.t)),
-			);
-		else
-			for (const t of (both as (Template | Template[])[]).flat())
-				if (t === k.t)
-					signature(
-						signatures,
-						t.key,
-						signatureType(d, d.exact[i] as Ty, within(t)),
-					);
-				else if (strings(t) !== undefined) nameAll(d, t, admits);
-				else
-					signature(
-						signatures,
-						t.key,
-						signatureType(d, inter(types(d, t)), within(t)),
-					);
-	}
-	// A template whose keys a pattern's include has that pattern's signature, and one a
-	// pattern of every key, or one no template says, matches has their types:
-	// additionalProperties applies to none of them.
-	const others = [
-		...d.unwritten.map((u) => u.ty),
-		...signatures.map((s) => s.ty),
-		...d.props.map((p) => p.ty),
-	];
-	const out = [...signatures];
-	for (const t of own) {
-		if (d.keyed.some((k) => k.all.some((o) => includes(o, t)))) continue;
-		// Where any other key is closed, so are its keys, unless a pattern no template
-		// says may match them.
-		if (d.additional?.kind === "never" && d.unwritten.length === 0) continue;
-		const all = types(d, t);
-		const ty =
-			all.length > 0 ? inter(all) : union([d.additional ?? UNKNOWN, ...others]);
-		signature(out, t.key, signatureType(d, ty, within(t)));
-	}
-	if (out.length === 0) return closedOver(d, admits);
-	const props = [...d.props, ...outside(d, admits).map(neverProp)];
-	if (keyTotal(out.map((s) => s.key)) <= MAX_KEYS)
-		return { kind: "map", props, keyed: out };
-	// Past the keys kanagata keys an object type by, any key has their types.
-	d.cx.diags.info(child(d.at, "propertyNames"), MANY_KEYED);
-	return {
-		kind: "map",
-		props,
-		index: signatureType(d, union(out.map((s) => s.ty)), () => true),
-	};
-}
-
 /** The object type of the properties, the patterns and additionalProperties. */
 function patternObject(d: Draft): Ty {
 	const { props, additional, unwritten } = d;
@@ -525,9 +211,3 @@ function patternObject(d: Draft): Ty {
 		...(index === undefined ? {} : { index }),
 	};
 }
-
-/**
- * The properties a template's index signature applies to: those whose key it admits.
- * Outside `object`, which would make the closure on every call.
- */
-const within = (t: Template) => (key: string) => admits(t, key);
