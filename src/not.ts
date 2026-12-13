@@ -339,7 +339,7 @@ export function listed(
 const nullAdded = (cx: Ctx, s: JsonObject): boolean =>
 	!cx.version.refSiblings &&
 	s.get("nullable") === true &&
-	(cx.version.looseNullable ||
+	(cx.options.looseNullable ||
 		(s.get("type") !== undefined &&
 			s.get("enum") === undefined &&
 			s.get("$ref") === undefined));
@@ -375,7 +375,7 @@ const ARRAY_KEYWORDS = new Set(onlyOf("array"));
 export function accepts(cx: Ctx, s: JsonObject, x: Value): boolean | undefined {
 	const kind = jsonKind(x);
 	const nullable = !cx.version.refSiblings && s.get("nullable") === true;
-	if (x === null && nullable && cx.version.looseNullable) return true;
+	if (x === null && nullable && cx.options.looseNullable) return true;
 	let decided = true;
 	for (const [k, y] of s.entries) {
 		if (idle(s, k) || VALUE_KEYWORDS.has(k)) continue;

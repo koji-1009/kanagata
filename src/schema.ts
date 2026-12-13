@@ -143,7 +143,7 @@ const OAS_DIALECTS = [
 
 /** Converts a schema. */
 export function schema(cx: Ctx, written: Value, at: string): Ty {
-	const v = cx.version.schemaObject(written, at);
+	const v = cx.schemaObjects.read(written, at);
 	if (v === false) return NEVER;
 	if (!(v instanceof JsonObject)) return UNKNOWN; // true, or not a schema
 	const dialect = v.get("$schema");
@@ -397,7 +397,7 @@ function parts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 
 function ownParts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 	const nullable = !cx.version.refSiblings && v.get("nullable") === true;
-	const loose = nullable && cx.version.looseNullable;
+	const loose = nullable && cx.options.looseNullable;
 	const r = v.str("$ref");
 	// In 3.1 (JSON Schema 2020-12) the keywords next to $ref apply too; in 3.0 they are
 	// ignored, nullable among them unless loose.
@@ -898,7 +898,7 @@ function componentSchema(cx: Ctx, key: string): Value | undefined {
 		get(get(cx.docs.root, "components"), "schemas"),
 		key,
 	) as Value;
-	return cx.version.schemaObject(raw, child(SCHEMA_PREFIX.slice(0, -1), key));
+	return cx.schemaObjects.read(raw, child(SCHEMA_PREFIX.slice(0, -1), key));
 }
 
 /**
@@ -1445,7 +1445,12 @@ function typed(
  * `contentEncoding`, which OAS takes as `application/octet-stream`.
  */
 function isBinaryString(cx: Ctx, v: JsonObject): boolean {
-	if (cx.version.binaryFormat && v.str("format") === "binary") return true;
+	// 3.0 says `format: binary` is bytes; 3.1 and 3.2 only with the option.
+	if (
+		(!cx.version.refSiblings || cx.options.binaryFormat) &&
+		v.str("format") === "binary"
+	)
+		return true;
 	const encoding = v.get("contentEncoding");
 	if (encoding !== undefined && encoding !== "binary") return false;
 	const media = v.str("contentMediaType");

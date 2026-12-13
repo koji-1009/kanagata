@@ -3,6 +3,7 @@
 import type { Documents, Located } from "./documents.ts";
 import { decodePath } from "./documents.ts";
 import { child, get, JsonObject, unescapeToken, type Value } from "./json.ts";
+import type { SchemaObjects } from "./schema-object.ts";
 import type { Version } from "./version.ts";
 import { REFS } from "./vocab.ts";
 
@@ -27,6 +28,7 @@ export class Components {
 	readonly hoisted: Hoisted[] = [];
 	readonly #docs: Documents;
 	readonly #version: Version;
+	readonly #schemaObjects: SchemaObjects;
 	/**
 	 * Hoisted keys by the schema, whichever URI reaches it (a pointer into its file, or the
 	 * file's `$id`).
@@ -36,10 +38,16 @@ export class Components {
 	#own?: Map<Value, string>;
 	#aliases?: Map<Value, string>;
 
-	constructor(keys: ReadonlySet<string>, docs: Documents, version: Version) {
+	constructor(
+		keys: ReadonlySet<string>,
+		docs: Documents,
+		version: Version,
+		schemaObjects: SchemaObjects,
+	) {
 		this.keys = keys;
 		this.#docs = docs;
 		this.#version = version;
+		this.#schemaObjects = schemaObjects;
 	}
 
 	/**
@@ -88,7 +96,7 @@ export class Components {
 			const entries = schemas instanceof JsonObject ? schemas.entries : [];
 			this.#own = new Map();
 			for (const [key, raw] of entries) {
-				const s = this.#version.schemaObject(
+				const s = this.#schemaObjects.read(
 					raw,
 					child("#/components/schemas", key),
 				);

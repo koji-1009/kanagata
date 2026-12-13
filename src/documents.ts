@@ -10,6 +10,7 @@ import {
 	unescapeToken,
 	type Value,
 } from "./json.ts";
+import type { SchemaObjects } from "./schema-object.ts";
 import { isV32, type Version } from "./version.ts";
 import { DATA, NAME_MAPS } from "./vocab.ts";
 
@@ -144,11 +145,18 @@ export class Documents {
 	/** The document's base URI: its `$self` (3.2), resolved against its URL, or the URL. */
 	readonly documentBase: string;
 	readonly #version: Version;
+	readonly #schemaObjects: SchemaObjects;
 	readonly #load: ((url: string) => Value) | undefined;
 
-	constructor(root: Value, version: Version, location: Location | undefined) {
+	constructor(
+		root: Value,
+		version: Version,
+		schemaObjects: SchemaObjects,
+		location: Location | undefined,
+	) {
 		this.root = root;
 		this.#version = version;
+		this.#schemaObjects = schemaObjects;
 		this.documentUrl =
 			location === undefined
 				? DOCUMENT
@@ -332,7 +340,7 @@ export class Documents {
 		let read: Value;
 		try {
 			// A schema as its version defines it; no other object has the keywords it leaves out.
-			read = this.#version.schemaObject(value, where);
+			read = this.#schemaObjects.read(value, where);
 		} catch (e) {
 			return e as DiagError;
 		}

@@ -46,8 +46,9 @@ pnpm build      # dist/
 | `src/index.ts`                               | `generate`: parse, convert both views, reject cycles TypeScript rejects, read references' kinds, name, render  |
 | `src/json.ts`                                | JSON parser keeping key order and number notation, rejecting repeated keys; JSON Pointer helpers               |
 | `src/yaml.ts`                                | YAML 1.2 → the same values (via `yaml`)                                                                        |
-| `src/ctx.ts`                                 | `Ctx`: the parts below, and the conversion's state: view, position (raw body, part), the schemas around one    |
-| `src/version.ts`                             | `Version`: what the OpenAPI version and the options say a schema is; 3.0 Schema Objects                        |
+| `src/ctx.ts`                                 | `Ctx`: the parts below, the options, and the conversion's state: view, position, the schemas around one        |
+| `src/version.ts`                             | `Version`: what the OpenAPI version says a schema is                                                           |
+| `src/schema-object.ts`                       | `SchemaObjects`: Schema Objects as the version defines them (3.0 without the keywords it does not define)      |
 | `src/documents.ts`                           | `Documents`: the documents read, their `$id`s and anchors; what a `$ref` reaches from a base URI               |
 | `src/resolver.ts`                            | `Resolver`: base URI and dynamic scope; `$ref` / `$dynamicRef` look-through from there                         |
 | `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files    |

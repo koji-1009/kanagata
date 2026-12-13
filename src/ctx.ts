@@ -5,8 +5,20 @@ import { Diagnostics } from "./diag.ts";
 import { Documents, type Location } from "./documents.ts";
 import type { JsonObject, Value } from "./json.ts";
 import { Resolver } from "./resolver.ts";
+import { SchemaObjects } from "./schema-object.ts";
 import type { View } from "./ty.ts";
-import { type ReadOptions, Version } from "./version.ts";
+import { Version } from "./version.ts";
+
+/** How a document is read beyond what its version says (see `Options`). */
+export interface ReadOptions {
+	/** Whether 3.0 `nullable: true` means "this schema or null" instead of adding `null` to `type`. */
+	readonly looseNullable: boolean;
+	/**
+	 * Whether `format: binary` says bytes in 3.1 and 3.2, where `format` has no effect on a
+	 * string's content; in 3.0 it does, as OpenAPI 3.0 says.
+	 */
+	readonly binaryFormat: boolean;
+}
 
 /**
  * Runs `f` with each of `keys` mapped to `value` in `map`, then restores what each was. A
@@ -44,13 +56,16 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 export type RawPosition = "body" | "parts" | "part" | "item";
 
 /**
- * A conversion: the document's version (`version`), the documents read (`docs`), where
- * the schema being converted is read (`refs`), the keys schemas are declared by
- * (`components`), what the conversion raises (`diags`), and what it knows of the schema
- * being converted: the view, its position, and the schemas around it.
+ * A conversion: the document's version (`version`), the options (`options`), its Schema
+ * Objects (`schemaObjects`), the documents read (`docs`), where the schema being
+ * converted is read (`refs`), the keys schemas are declared by (`components`), what the
+ * conversion raises (`diags`), and what it knows of the schema being converted: the view,
+ * its position, and the schemas around it.
  */
 export class Ctx {
 	readonly version: Version;
+	readonly options: ReadOptions;
+	readonly schemaObjects: SchemaObjects;
 	readonly docs: Documents;
 	readonly refs: Resolver;
 	readonly components: Components;
@@ -64,10 +79,17 @@ export class Ctx {
 		location: Location | undefined,
 		options: ReadOptions,
 	) {
-		this.version = new Version(root, options);
-		this.docs = new Documents(root, this.version, location);
+		this.version = new Version(root);
+		this.options = options;
+		this.schemaObjects = new SchemaObjects(this.version);
+		this.docs = new Documents(root, this.version, this.schemaObjects, location);
 		this.refs = new Resolver(this.docs, this.version);
-		this.components = new Components(schemas, this.docs, this.version);
+		this.components = new Components(
+			schemas,
+			this.docs,
+			this.version,
+			this.schemaObjects,
+		);
 	}
 
 	/**
