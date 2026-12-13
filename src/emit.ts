@@ -1,6 +1,7 @@
 // Turns `Ty` into TypeScript source text.
 
 import { union } from "./algebra.ts";
+import { containers, eagerRefs, type Namer, reach } from "./eager.ts";
 import { isIdent, isNumericKey } from "./ident.ts";
 import {
 	HELPERS,
@@ -18,7 +19,6 @@ import {
 	type Prop,
 	type Ty,
 	tupleShape,
-	type View,
 } from "./ty.ts";
 
 type Tuple = Extract<Ty, { kind: "tuple" }>;
@@ -43,9 +43,6 @@ function header(version: string | undefined): string {
 /** Context precedence. A type binding looser than its context is parenthesized. */
 const Prec = { Union: 0, Inter: 1, Postfix: 2 } as const;
 type Prec = (typeof Prec)[keyof typeof Prec];
-
-/** The declared name of a view of a component schema. */
-type Namer = (schema: string, view: View) => string;
 
 class Out {
 	buf = "";
@@ -399,55 +396,6 @@ interface Document {
 	/** Schema name → its declared type. */
 	schemas: Prop[];
 	decls: Decl[];
-}
-
-type RefTy = Extract<Ty, { kind: "ref" }>;
-
-/**
- * The references TypeScript may resolve as it resolves a type: those it is a union or
- * intersection of, and those of a tuple's items and rest and of an array's items, which
- * may be arguments of `repeated` or a rest. One inside an object type waits until it is
- * used.
- */
-function eagerRefs(t: Ty, out: RefTy[] = []): RefTy[] {
-	if (t.kind === "ref") out.push(t);
-	else if (t.kind === "union" || t.kind === "inter")
-		for (const i of t.items) eagerRefs(i, out);
-	else if (t.kind === "tuple")
-		for (const i of t.rest === undefined ? t.items : [...t.items, t.rest])
-			eagerRefs(i, out);
-	else if (t.kind === "array") eagerRefs(t.elem, out);
-	return out;
-}
-
-/** The array and tuple types a type is, or is a union or intersection of. */
-function containers(t: Ty): Ty[] {
-	if (t.kind === "array" || t.kind === "tuple") return [t];
-	return t.kind === "union" || t.kind === "inter"
-		? t.items.flatMap(containers)
-		: [];
-}
-
-/** The declared types each declared type reaches through `eagerRefs`, by name. */
-function reach(decls: Decl[], name: Namer): (from: string) => Set<string> {
-	const tys = new Map(decls.map((d) => [d.name, d.ty]));
-	const known = new Map<string, Set<string>>();
-	return (from) => {
-		const done = known.get(from);
-		if (done !== undefined) return done;
-		const found = new Set<string>();
-		const stack = [from];
-		while (stack.length > 0)
-			for (const r of eagerRefs(tys.get(stack.pop() as string) as Ty)) {
-				const n = name(r.schema, r.view);
-				if (!found.has(n)) {
-					found.add(n);
-					stack.push(n);
-				}
-			}
-		known.set(from, found);
-		return found;
-	};
 }
 
 export function render(

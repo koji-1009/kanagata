@@ -41,67 +41,68 @@ pnpm build      # dist/
 
 ## Map
 
-| Path                                         | Role                                                                                                          |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `src/index.ts`                               | `generate`: parse, convert both views, reject cycles TypeScript rejects, read references' kinds, name, render |
-| `src/json.ts`                                | JSON parser keeping key order and number notation, rejecting repeated keys; JSON Pointer helpers              |
-| `src/yaml.ts`                                | YAML 1.2 → the same values (via `yaml`)                                                                       |
-| `src/ctx.ts`                                 | `Ctx`: the parts below, options, conversion state (view, position); `Reader`: Ctx less state and `diags`      |
-| `src/version.ts`                             | `Version`: what the OpenAPI version says a schema is                                                          |
-| `src/schema-object.ts`                       | `SchemaObjects`: Schema Objects as the version defines them (3.0 without the keywords it does not define)     |
-| `src/documents.ts`                           | `Documents`: the documents read, their `$id`s and anchors; what a `$ref` reaches from a base URI              |
-| `src/resolver.ts`                            | `Resolver`: base URI and dynamic scope; `$ref` / `$dynamicRef` look-through from there                        |
-| `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files   |
-| `src/diag.ts`                                | `DiagError`; `Diagnostics`: the warnings and notes a conversion raises                                        |
-| `src/vocab.ts`                               | the schema keywords kanagata reads, each classified once; the lists readers ask for derive from it            |
-| `src/schema.ts`                              | JSON Schema → `Ty`: the entry point, members, the type of each kind                                           |
-| `src/parts.ts`                               | the parts of a schema, one for each group of keywords, intersected                                            |
-| `src/reference.ts`                           | `$ref` / `$dynamicRef` → `Ty`: a named type, or the target written out; references of schemas not converted   |
-| `src/array.ts`                               | array types: items, counts, `contains`; the arrays of components where arrays meet                            |
-| `src/rejected.ts`                            | the literals a schema's keywords reject and its `not: { enum }` leaves out, taken out of its type             |
-| `src/binary.ts`                              | where a schema says bytes: a binary string as a body or a part                                                |
-| `src/jsdoc.ts`                               | JSDoc text from `description` and `deprecated`                                                                |
-| `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say                                       |
-| `src/passing.ts`                             | how values of other kinds pass a member that constrains some kinds only                                       |
-| `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`                               |
-| `src/object-draft.ts`                        | `Draft`: an object type being built, its properties so far, the value of a key without a property schema      |
-| `src/signatures.ts`                          | index signatures: `patternProperties` patterns sorted by what says their keys, the type of each signature     |
-| `src/keyed-object.ts`                        | the object type `propertyNames` keys by the strings it admits                                                 |
-| `src/counted.ts`                             | `minProperties` / `maxProperties`: the properties of a closed object counted                                  |
-| `src/property-names.ts`                      | `propertyNames`: the keys it admits, as a type of keys; what else it says that TypeScript can                 |
-| `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                    |
-| `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them                                 |
-| `src/accepts.ts`                             | whether a schema admits a JSON value, where its keywords decide; the values a schema lists                    |
-| `src/oneof.ts`                               | `oneOf`: what each member leaves out of what another admits                                                   |
-| `src/evaluated.ts`                           | what the schemas beside `unevaluated*` evaluate, and the cases of what evaluates the items                    |
-| `src/unevaluated.ts`                         | `unevaluatedProperties` / `unevaluatedItems`: their types, from what evaluated.ts reads                       |
-| `src/number.ts`                              | numbers read exactly: bounds, `multipleOf`, count keywords; literals against a schema's own keywords          |
-| `src/operation.ts`                           | paths, webhooks and operations → `Ty`                                                                         |
-| `src/media.ts`                               | `content` of bodies and responses, parameter and header types, response headers → `Ty`                        |
-| `src/style.ts`                               | the styles parameters and form fields are serialized in; multipart fields' and parts' content types           |
-| `src/fields.ts`                              | OpenAPI fields read as their kind or a located error; properties with their JSDoc                             |
-| `src/ty.ts`                                  | the type IR: its forms, the types every stage builds, size limits, what a type's structure says               |
-| `src/algebra.ts`                             | `union` and `inter`, normalized; required keys of any JSON value (`presentKeys`)                              |
-| `src/narrow.ts`                              | the members of an intersection narrowed: sets of values by kinds, unions by the other members' kinds          |
-| `src/distinct.ts`                            | the distinct members of a union or intersection: types TypeScript reads as one are one                        |
-| `src/value-kinds.ts`                         | the kinds of JSON value a type admits                                                                         |
-| `src/literal.ts`                             | JSON values as types: a value's exact type, keys equal for equal values                                       |
-| `src/ref-kinds.ts`                           | references with the kinds of their components, and the intersections around them built again                  |
-| `src/template.ts`                            | `pattern` → template literal types, where they say its strings exactly; template intersections                |
-| `src/regex.ts`                               | `pattern` read: its characters, sequences, alternatives and repetitions; patterns compiled once               |
-| `src/machine.ts`                             | machines over characters: whether a pattern matches every string of a template                                |
-| `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                        |
-| `src/spell.ts`                               | short spellings the printer writes: integer ranges, rows of equal items, lengths; the helper types            |
-| `src/cli.ts`, `src/node-io.ts`, `src/bin.ts` | CLI over an injected `Io`; the real `Io`; exit codes                                                          |
-| `src/error.ts`                               | `GenerateError`, the one error generation throws: its `kind` (`json`, `yaml`, `input`) and located message    |
-| `src/client.ts`                              | the runtime client; the generator imports its media type rules and `METHODS` so types and runtime agree       |
-| `src/client-entry.ts`                        | `kanagata/client`: the client's exports but the internal ones                                                 |
-| `tests/spec/<name>/`                         | the specification: hand-written `input.json` / `input.yaml` → `expected.d.ts`, `expected.warn`                |
-| `tests/errors/<name>/`                       | inputs the CLI rejects: `expected.err`, `expected.code`                                                       |
-| `tests/unit/`                                | what spec cases cannot show: `generate`, `ty`, patterns, JSON syntax errors                                   |
-| `tests/ts/`                                  | client: `runtime.test.ts`, `types.test.ts` (checked by `tsc -p tests/ts`)                                     |
-| `tests/package.test.ts`                      | what is published: build mapping, entry points, files, the client's imports                                   |
-| `scripts/`                                   | real-spec checks                                                                                              |
+| Path                                         | Role                                                                                                           |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`                               | `generate`: parse, convert both views, reject cycles TypeScript rejects, read references' kinds, name, render  |
+| `src/json.ts`                                | JSON parser keeping key order and number notation, rejecting repeated keys; JSON Pointer helpers               |
+| `src/yaml.ts`                                | YAML 1.2 → the same values (via `yaml`)                                                                        |
+| `src/ctx.ts`                                 | `Ctx`: the parts below, options, conversion state (view, position); `Reader`: Ctx less state and `diags`       |
+| `src/version.ts`                             | `Version`: what the OpenAPI version says a schema is                                                           |
+| `src/schema-object.ts`                       | `SchemaObjects`: Schema Objects as the version defines them (3.0 without the keywords it does not define)      |
+| `src/documents.ts`                           | `Documents`: the documents read, their `$id`s and anchors; what a `$ref` reaches from a base URI               |
+| `src/resolver.ts`                            | `Resolver`: base URI and dynamic scope; `$ref` / `$dynamicRef` look-through from there                         |
+| `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files    |
+| `src/diag.ts`                                | `DiagError`; `Diagnostics`: the warnings and notes a conversion raises                                         |
+| `src/vocab.ts`                               | the schema keywords kanagata reads, each classified once; the lists readers ask for derive from it             |
+| `src/schema.ts`                              | JSON Schema → `Ty`: the entry point, members, the type of each kind                                            |
+| `src/parts.ts`                               | the parts of a schema, one for each group of keywords, intersected                                             |
+| `src/reference.ts`                           | `$ref` / `$dynamicRef` → `Ty`: a named type, or the target written out; references of schemas not converted    |
+| `src/array.ts`                               | array types: items, counts, `contains`; the arrays of components where arrays meet                             |
+| `src/rejected.ts`                            | the literals a schema's keywords reject and its `not: { enum }` leaves out, taken out of its type              |
+| `src/binary.ts`                              | where a schema says bytes: a binary string as a body or a part                                                 |
+| `src/jsdoc.ts`                               | JSDoc text from `description` and `deprecated`                                                                 |
+| `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say                                        |
+| `src/passing.ts`                             | how values of other kinds pass a member that constrains some kinds only                                        |
+| `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`                                |
+| `src/object-draft.ts`                        | `Draft`: an object type being built, its properties so far, the value of a key without a property schema       |
+| `src/signatures.ts`                          | index signatures: `patternProperties` patterns sorted by what says their keys, the type of each signature      |
+| `src/keyed-object.ts`                        | the object type `propertyNames` keys by the strings it admits                                                  |
+| `src/counted.ts`                             | `minProperties` / `maxProperties`: the properties of a closed object counted                                   |
+| `src/property-names.ts`                      | `propertyNames`: the keys it admits, as a type of keys; what else it says that TypeScript can                  |
+| `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                     |
+| `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them                                  |
+| `src/accepts.ts`                             | whether a schema admits a JSON value, where its keywords decide; the values a schema lists                     |
+| `src/oneof.ts`                               | `oneOf`: what each member leaves out of what another admits                                                    |
+| `src/evaluated.ts`                           | what the schemas beside `unevaluated*` evaluate, and the cases of what evaluates the items                     |
+| `src/unevaluated.ts`                         | `unevaluatedProperties` / `unevaluatedItems`: their types, from what evaluated.ts reads                        |
+| `src/number.ts`                              | numbers read exactly: bounds, `multipleOf`, count keywords; literals against a schema's own keywords           |
+| `src/operation.ts`                           | paths, webhooks and operations → `Ty`                                                                          |
+| `src/media.ts`                               | `content` of bodies and responses, parameter and header types, response headers → `Ty`                         |
+| `src/style.ts`                               | the styles parameters and form fields are serialized in; multipart fields' and parts' content types            |
+| `src/fields.ts`                              | OpenAPI fields read as their kind or a located error; properties with their JSDoc                              |
+| `src/ty.ts`                                  | the type IR: its forms, the types every stage builds, size limits, what a type's structure says                |
+| `src/algebra.ts`                             | `union` and `inter`, normalized; required keys of any JSON value (`presentKeys`)                               |
+| `src/narrow.ts`                              | the members of an intersection narrowed: sets of values by kinds, unions by the other members' kinds           |
+| `src/distinct.ts`                            | the distinct members of a union or intersection: types TypeScript reads as one are one                         |
+| `src/value-kinds.ts`                         | the kinds of JSON value a type admits                                                                          |
+| `src/literal.ts`                             | JSON values as types: a value's exact type, keys equal for equal values                                        |
+| `src/ref-kinds.ts`                           | references with the kinds of their components, and the intersections around them built again                   |
+| `src/template.ts`                            | `pattern` → template literal types, where they say its strings exactly; template intersections                 |
+| `src/regex.ts`                               | `pattern` read: its characters, sequences, alternatives and repetitions; patterns compiled once                |
+| `src/machine.ts`                             | machines over characters: whether a pattern matches every string of a template                                 |
+| `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                         |
+| `src/spell.ts`                               | short spellings the printer writes: integer ranges, rows of equal items, lengths; the helper types             |
+| `src/eager.ts`                               | what TypeScript resolves as it resolves a declared type: references outside object types, the types they reach |
+| `src/cli.ts`, `src/node-io.ts`, `src/bin.ts` | CLI over an injected `Io`; the real `Io`; exit codes                                                           |
+| `src/error.ts`                               | `GenerateError`, the one error generation throws: its `kind` (`json`, `yaml`, `input`) and located message     |
+| `src/client.ts`                              | the runtime client; the generator imports its media type rules and `METHODS` so types and runtime agree        |
+| `src/client-entry.ts`                        | `kanagata/client`: the client's exports but the internal ones                                                  |
+| `tests/spec/<name>/`                         | the specification: hand-written `input.json` / `input.yaml` → `expected.d.ts`, `expected.warn`                 |
+| `tests/errors/<name>/`                       | inputs the CLI rejects: `expected.err`, `expected.code`                                                        |
+| `tests/unit/`                                | what spec cases cannot show: `generate`, `ty`, patterns, JSON syntax errors                                    |
+| `tests/ts/`                                  | client: `runtime.test.ts`, `types.test.ts` (checked by `tsc -p tests/ts`)                                      |
+| `tests/package.test.ts`                      | what is published: build mapping, entry points, files, the client's imports                                    |
+| `scripts/`                                   | real-spec checks                                                                                               |
 
 ## Rules
 
