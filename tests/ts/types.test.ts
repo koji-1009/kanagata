@@ -60,6 +60,40 @@ export async function paths(): Promise<void> {
 	await basic.get("/users/{id}", { path: { id: 1, extra: true } });
 }
 
+export async function notAPath(
+	either: "/things/{id}" | "/events",
+	every: PathsOf<Api.paths, "get">,
+): Promise<void> {
+	// An argument that is no path is an error, its options not worked out over every path.
+	// @ts-expect-error a misspelled path
+	await api.get("/thingz/{id}", { path: { id: 1 } });
+	// @ts-expect-error a path half typed
+	await api.get("/things/");
+	const m = createClient<Methods32.paths>({ baseUrl: "https://api.test" });
+	// @ts-expect-error a misspelled path, by request
+	await m.request("COPY", "/rr");
+
+	// A path is still checked: of a method with one path, with type arguments named, or
+	// a union of paths, whose options are those of each.
+	// @ts-expect-error wrong parameter type
+	await basic.get("/users/{id}", { path: { id: "1" } });
+	const text = await basic.get<"/users/{id}", "text">("/users/{id}", {
+		path: { id: 1 },
+		parseAs: "text",
+	});
+	expectType<
+		Equal<typeof text, ResultOf<Basic.paths, "get", "/users/{id}", "text">>
+	>();
+	// @ts-expect-error /things/{id} needs its path parameter
+	await api.get(either);
+	const res = await api.get(either, { path: { id: 1 } });
+	expectType<Equal<typeof res, ResultOf<Api.paths, "get", typeof either>>>();
+	// @ts-expect-error every path's needs at once: a name is not enough
+	await api.get(every, { path: { name: "n" } });
+	// @ts-expect-error LINK's body is required, by request
+	await m.request("LINK", "/r", {});
+}
+
 export async function methods32(): Promise<void> {
 	const m = createClient<Methods32.paths>({ baseUrl: "https://api.test" });
 	// QUERY is a fixed method with a body (OpenAPI 3.2).

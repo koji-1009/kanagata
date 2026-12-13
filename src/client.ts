@@ -388,10 +388,20 @@ export type ArgsOf<
 	M extends string,
 	Path extends PathsOf<P, M>,
 	A extends ParseAs | undefined = undefined,
-> =
-	Empty extends NeedsAll<Op<P, Path, M>>
-		? [init?: Init<NeedsAll<Op<P, Path, M>>, A>]
-		: [init: Init<NeedsAll<Op<P, Path, M>>, A>];
+> = Args<P, M, Path, A>;
+
+/**
+ * `ArgsOf` for any Path: a call's, whose path argument may be none of the paths. One
+ * that is not needs nothing, so that only the path is reported.
+ */
+type Args<P, M extends string, Path, A> =
+	Empty extends NeedsAll<CallOp<P, Path, M>>
+		? [init?: Init<NeedsAll<CallOp<P, Path, M>>, A>]
+		: [init: Init<NeedsAll<CallOp<P, Path, M>>, A>];
+
+type CallOp<P, Path, M extends string> = [Op<P, Path, M>] extends [never]
+	? Empty
+	: Op<P, Path, M>;
 
 type Digit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 type ToNumber<T> = T extends `${infer N extends number}` ? N : never;
@@ -552,24 +562,34 @@ export interface DataCall {
 	response: Response;
 }
 
+/**
+ * A call's path: one of the paths of method M. Path is what the argument is, a path or
+ * not, so that for one that is not (a typo, or one half typed) TypeScript works out the
+ * options of no operation, rather than of every path at once (seconds on a large
+ * document), and reports only the path.
+ */
+type PathArg<P, M extends string, Path> = [Path] extends [PathsOf<P, M>]
+	? Path
+	: PathsOf<P, M>;
+
 type Call<P, M extends Method> = <
-	Path extends PathsOf<P, M>,
+	Path extends string,
 	A extends ParseAs | undefined = undefined,
 >(
-	path: Path,
-	...args: ArgsOf<P, M, Path, A>
-) => Promise<ResultOf<P, M, Path, A>>;
+	path: PathArg<P, M, Path>,
+	...args: Args<P, M, Path, A>
+) => Promise<Result<Op<P, Path, M>, A, M>>;
 
 /** A call by a method of `additionalOperations`, named first: `request("COPY", path, init)`. */
 type OtherCall<P> = <
 	M extends Sendable<OtherMethod<P>>,
-	Path extends PathsOf<P, M>,
+	Path extends string,
 	A extends ParseAs | undefined = undefined,
 >(
 	method: M,
-	path: Path,
-	...args: ArgsOf<P, M, Path, A>
-) => Promise<ResultOf<P, M, Path, A>>;
+	path: PathArg<P, M, Path>,
+	...args: Args<P, M, Path, A>
+) => Promise<Result<Op<P, Path, M>, A, M>>;
 
 /**
  * A function per method fetch sends: every fixed one but TRACE, which fetch rejects, and
