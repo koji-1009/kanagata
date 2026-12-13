@@ -1,5 +1,6 @@
 // Generate TypeScript declarations from OpenAPI 3.0 / 3.1 / 3.2 (JSON or YAML).
 
+import { leavingOut, presentKeys, refsMet } from "./algebra.ts";
 import type { Hoisted } from "./components.ts";
 import { Ctx } from "./ctx.ts";
 import { type Diag, DiagError } from "./diag.ts";
@@ -10,6 +11,7 @@ import { inputNames, typeNames } from "./ident.ts";
 import { schemaDoc } from "./jsdoc.ts";
 import { child, get, JsonObject, parse, type Value } from "./json.ts";
 import { paths } from "./operation.ts";
+import { withRefKinds } from "./ref-kinds.ts";
 import { readDialect, schema } from "./schema.ts";
 import {
 	admitsAny,
@@ -17,20 +19,15 @@ import {
 	COMBINATIONS_LEFT_OUT,
 	combinations,
 	equal,
-	kindsWith,
-	leavingOut,
 	type Prop,
-	presentKeys,
 	prop,
 	type RefTy,
 	ref,
 	refs,
-	refsMet,
 	type Ty,
-	type ValueKind,
 	type View,
-	withRefKinds,
 } from "./ty.ts";
+import { kindsWith, type ValueKind } from "./value-kinds.ts";
 import { parseYaml } from "./yaml.ts";
 
 export type { Diag } from "./diag.ts";

@@ -7,6 +7,7 @@
 // says, in each case of what evaluates them (`itemCases`). With `unevaluatedItems: false`
 // it can say which items match a `contains` beside it, and then how many (`saying`).
 
+import { inter, union } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import { child, JsonObject, type Value } from "./json.ts";
 import { dependencies, leftOutGroup, namedKeys, requiredKeys } from "./keys.ts";
@@ -20,7 +21,6 @@ import { membersIn, schema } from "./schema.ts";
 import {
 	array as arrayTy,
 	equal,
-	inter,
 	MANY_ITEMS,
 	MAX_COMBINATIONS,
 	MAX_ITEMS,
@@ -29,7 +29,6 @@ import {
 	present,
 	type Ty,
 	UNKNOWN,
-	union,
 } from "./ty.ts";
 import { EVALUATING, isAnnotation } from "./vocab.ts";
 

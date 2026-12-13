@@ -7,18 +7,18 @@
 
 import type { Ctx } from "./ctx.ts";
 import { JsonNumber, type JsonObject } from "./json.ts";
+import { isWholeText } from "./literal.ts";
 import { regex } from "./template.ts";
 import {
 	INTEGER,
-	isWholeText,
 	lit,
 	MAX_INTEGERS,
 	MAX_VALUES,
 	NEVER,
 	NUMBER,
 	type Ty,
-	valueKind,
 } from "./ty.ts";
+import { valueKind } from "./value-kinds.ts";
 
 /**
  * `numeric`'s type for each schema object, read once: a schema is converted again for

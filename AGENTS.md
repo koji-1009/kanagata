@@ -71,7 +71,11 @@ pnpm build      # dist/
 | `src/media.ts`                               | `content` of bodies and responses, parameter and header types, response headers → `Ty`                         |
 | `src/style.ts`                               | the styles parameters and form fields are serialized in; multipart fields' and parts' content types            |
 | `src/fields.ts`                              | OpenAPI fields read as their kind or a located error; properties with their JSDoc                              |
-| `src/ty.ts`                                  | the type IR and its algebra (`union`, `inter`, `narrow`)                                                       |
+| `src/ty.ts`                                  | the type IR: its forms, the types every stage builds, size limits, what a type's structure says                |
+| `src/algebra.ts`                             | `union` and `inter`, normalized; `narrow`; required keys of any JSON value (`presentKeys`)                     |
+| `src/value-kinds.ts`                         | the kinds of JSON value a type admits                                                                          |
+| `src/literal.ts`                             | JSON values as types: a value's exact type, keys equal for equal values                                        |
+| `src/ref-kinds.ts`                           | references with their components' kinds, and the intersections around them built again                       |
 | `src/template.ts`                            | `pattern` → template literal types, where they say its strings exactly; template intersections, regex machines |
 | `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                         |
 | `src/cli.ts`, `src/node-io.ts`, `src/bin.ts` | CLI over an injected `Io`; the real `Io`; exit codes                                                           |

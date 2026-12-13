@@ -1,5 +1,6 @@
 // Turns `Ty` into TypeScript source text.
 
+import { union } from "./algebra.ts";
 import { isIdent, isNumericKey } from "./ident.ts";
 import {
 	array,
@@ -9,7 +10,6 @@ import {
 	type Prop,
 	type Ty,
 	tupleShape,
-	union,
 	type View,
 } from "./ty.ts";
 

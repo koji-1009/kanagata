@@ -5,9 +5,10 @@
 // sent and a writeOnly one is not returned (`isLeftOut`): a key one schema leaves out of a
 // view stays out where another requires it (`leftOutKeys`, `leftOutGroup`).
 
+import { inter } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
-import { inter, neverProp, type Ty } from "./ty.ts";
+import { neverProp, type Ty } from "./ty.ts";
 import { additional } from "./unevaluated.ts";
 import { branches, members } from "./vocab.ts";
 

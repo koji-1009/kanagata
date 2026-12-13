@@ -1,6 +1,7 @@
 // The styles parameters and form fields are serialized in, and the content types of
 // multipart fields and parts, as the call names them.
 
+import { union } from "./algebra.ts";
 import { binaryAt } from "./binary.ts";
 import type { Ctx } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
@@ -9,16 +10,7 @@ import { arrayAt, booleanAt, objectAt } from "./fields.ts";
 import { child, get, JsonObject, str, type Value } from "./json.ts";
 import { essence, mediaType } from "./media.ts";
 import { render } from "./template.ts";
-import {
-	lit,
-	NULL,
-	object,
-	type Prop,
-	prop,
-	type Ty,
-	tuple,
-	union,
-} from "./ty.ts";
+import { lit, NULL, object, type Prop, prop, type Ty, tuple } from "./ty.ts";
 
 /**
  * A parameter or form field and the style it is serialized in, where that differs from

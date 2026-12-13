@@ -1,14 +1,16 @@
 // The literals a schema's keywords reject, and the values its `not: { enum }` leaves out,
 // taken out of its type where TypeScript can say so.
 
+import { inter, union } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import { child, JsonObject, parse, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
+import { equalValues } from "./literal.ts";
 import { accepts, excluded, mayAdmit, refuted } from "./not.ts";
 import { admitting } from "./number.ts";
 import { booleansListed } from "./oneof.ts";
 import { componentSchema } from "./reference.ts";
-import { equalValues, inter, type Ty, union } from "./ty.ts";
+import type { Ty } from "./ty.ts";
 
 export const NOT_IGNORED = "not cannot be expressed in TypeScript; ignored";
 const VALUE_KEPT =

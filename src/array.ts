@@ -1,16 +1,16 @@
 // Array types: items, counts, `contains`; the arrays of components where arrays meet.
 
+import { inter, union } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import { child, escapeToken, JsonObject, type Value } from "./json.ts";
 import { hasArrayKeywords, valueKinds, widen } from "./kinds.ts";
+import { literal, valueIdentity } from "./literal.ts";
 import { listed, notContained, refuted } from "./not.ts";
 import { containsBounds, count } from "./number.ts";
 import { resolveRefs, SCHEMA_PREFIX } from "./reference.ts";
 import { once, schema } from "./schema.ts";
 import {
 	array as arrayTy,
-	inter,
-	literal,
 	MANY_ITEMS,
 	MAX_ITEMS,
 	MAX_WRITTEN,
@@ -19,8 +19,6 @@ import {
 	type TupleTy,
 	type Ty,
 	UNKNOWN,
-	union,
-	valueIdentity,
 	writtenItems,
 } from "./ty.ts";
 import { unevaluated } from "./unevaluated.ts";

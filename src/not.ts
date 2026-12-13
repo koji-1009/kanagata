@@ -6,6 +6,7 @@
 // a list (`refuted`, `excluded`). Whether a schema admits a literal is decided
 // by its keywords where they say (`accepts`).
 
+import { inter, union } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import {
 	get,
@@ -16,31 +17,28 @@ import {
 	type Value,
 } from "./json.ts";
 import { leftOutKeys } from "./keys.ts";
+import { equalValues, isWholeText, literal, valueIdentity } from "./literal.ts";
 import { admitting, count } from "./number.ts";
 import { regex } from "./template.ts";
 import {
 	absent,
 	array as arrayTy,
 	BOOLEAN,
-	equalValues,
-	inter,
-	isValueKind,
-	isWholeText,
-	KIND_TY,
-	literal,
 	MAX_ITEMS,
 	NEVER,
 	NULL,
 	NUMBER,
-	ofKinds,
 	present,
 	STRING,
 	type Ty,
 	UNKNOWN,
-	union,
-	type ValueKind,
-	valueIdentity,
 } from "./ty.ts";
+import {
+	isValueKind,
+	KIND_TY,
+	ofKinds,
+	type ValueKind,
+} from "./value-kinds.ts";
 import { assertions, lone, onlyOf, REFS, saysNothing } from "./vocab.ts";
 
 /** Whether a keyword of a schema says nothing of which values are valid there: `saysNothing`, or `lone`. */

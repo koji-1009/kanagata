@@ -6,6 +6,7 @@
 // by the strings it admits (`propertyKeys`); `minProperties` / `maxProperties` count the
 // properties of a closed object (`counted`).
 
+import { inter, union } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import { schemaDoc } from "./jsdoc.ts";
 import { child, JsonObject, stringsIn, type Value } from "./json.ts";
@@ -29,7 +30,6 @@ import {
 } from "./template.ts";
 import {
 	admitsText,
-	inter,
 	type Keyed,
 	MAX_KEYS,
 	MAX_VALUES,
@@ -45,7 +45,6 @@ import {
 	type Ty,
 	UNDEFINED,
 	UNKNOWN,
-	union,
 } from "./ty.ts";
 import { additional as additionalKeys } from "./unevaluated.ts";
 import { asserted } from "./vocab.ts";

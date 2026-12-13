@@ -11,6 +11,7 @@
 // kinds.ts (which kinds a schema is), keys.ts (keys), not.ts (`not` and `if`),
 // rejected.ts (the literals a schema rejects), oneof.ts, unevaluated.ts, number.ts.
 
+import { inter, leavingOut, union } from "./algebra.ts";
 import { array, arrayTargets, containsParts } from "./array.ts";
 import { isBinaryString } from "./binary.ts";
 import type { Ctx } from "./ctx.ts";
@@ -39,6 +40,7 @@ import {
 	text,
 	widen,
 } from "./kinds.ts";
+import { literal } from "./literal.ts";
 import { excluded, refuted, refutedPast } from "./not.ts";
 import { boundsPast, count, numeric } from "./number.ts";
 import {
@@ -57,10 +59,6 @@ import {
 	BOOLEAN,
 	COMBINATIONS_LEFT_OUT,
 	INTEGER,
-	inter,
-	KIND_TY,
-	leavingOut,
-	literal,
 	MANY_ITEMS,
 	MAX_INTEGERS,
 	MAX_ITEMS,
@@ -73,8 +71,6 @@ import {
 	STRING,
 	type Ty,
 	UNKNOWN,
-	union,
-	type ValueKind,
 } from "./ty.ts";
 import {
 	type Evaluation,
@@ -82,6 +78,7 @@ import {
 	saying,
 	unevaluatedParts,
 } from "./unevaluated.ts";
+import { KIND_TY, type ValueKind } from "./value-kinds.ts";
 import { CONDITIONAL } from "./vocab.ts";
 
 /**

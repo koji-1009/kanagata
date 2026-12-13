@@ -5,6 +5,7 @@
 // text, finite sets of characters, any text), the pattern is that type; anything else
 // (`.`, `+`, a negated class, lookarounds, …) is no type.
 
+import { union } from "./algebra.ts";
 import {
 	inTemplate,
 	lit,
@@ -12,7 +13,6 @@ import {
 	type Segment,
 	STRING,
 	type Ty,
-	union,
 } from "./ty.ts";
 
 const ANY: Segment = { any: true };

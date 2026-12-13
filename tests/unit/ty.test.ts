@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { inter, refsMet, union } from "../../src/algebra.ts";
 import { JsonObject } from "../../src/json.ts";
+import { equalValues, literal } from "../../src/literal.ts";
+import { withRefKinds } from "../../src/ref-kinds.ts";
 import {
 	array,
 	BOOLEAN,
 	combinations,
 	equal,
-	equalValues,
 	INTEGER,
 	inTemplate,
-	inter,
-	kindsWith,
 	lit,
-	literal,
 	NEVER,
 	NULL,
 	NUMBER,
@@ -23,16 +22,13 @@ import {
 	RECORD,
 	type RefTy,
 	ref,
-	refsMet,
 	STRING,
 	type Ty,
 	tuple,
 	UNDEFINED,
 	UNKNOWN,
-	union,
-	type ValueKind,
-	withRefKinds,
 } from "../../src/ty.ts";
+import { kindsWith, type ValueKind } from "../../src/value-kinds.ts";
 
 const schemaRef = (schema: string) => ref(schema);
 

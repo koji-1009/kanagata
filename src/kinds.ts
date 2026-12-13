@@ -7,6 +7,7 @@
 // it some kinds constrains only values of those kinds: values of the other kinds the schema
 // is pass it as its keywords and its members' for them say (`passing`, `passed`).
 
+import { inter, union } from "./algebra.ts";
 import type { Ctx } from "./ctx.ts";
 import type { Located } from "./documents.ts";
 import { JsonObject, jsonKind, type Value } from "./json.ts";
@@ -14,19 +15,9 @@ import { excluded, refuted } from "./not.ts";
 import { count, numeric } from "./number.ts";
 import { apart, shared } from "./oneof.ts";
 import { valueType } from "./template.ts";
-import {
-	inter,
-	isValueKind,
-	KIND_TY,
-	lit,
-	NEVER,
-	STRING,
-	type Ty,
-	UNKNOWN,
-	union,
-	type ValueKind,
-} from "./ty.ts";
+import { lit, NEVER, STRING, type Ty, UNKNOWN } from "./ty.ts";
 import { unevaluated } from "./unevaluated.ts";
+import { isValueKind, KIND_TY, type ValueKind } from "./value-kinds.ts";
 import {
 	assertions,
 	branches,
