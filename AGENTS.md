@@ -54,7 +54,8 @@ pnpm build      # dist/
 | `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files   |
 | `src/diag.ts`                                | `DiagError`; `Diagnostics`: the warnings and notes a conversion raises                                        |
 | `src/vocab.ts`                               | the schema keywords kanagata reads, each classified once; the lists readers ask for derive from it            |
-| `src/schema.ts`                              | JSON Schema → `Ty`: the entry point, the parts of a schema, the type of each kind                             |
+| `src/schema.ts`                              | JSON Schema → `Ty`: the entry point, members, the type of each kind                                           |
+| `src/parts.ts`                               | the parts of a schema, one for each group of keywords, intersected                                            |
 | `src/reference.ts`                           | `$ref` / `$dynamicRef` → `Ty`: a named type, or the target written out; references of schemas not converted   |
 | `src/array.ts`                               | array types: items, counts, `contains`; the arrays of components where arrays meet                            |
 | `src/rejected.ts`                            | the literals a schema's keywords reject and its `not: { enum }` leaves out, taken out of its type             |
