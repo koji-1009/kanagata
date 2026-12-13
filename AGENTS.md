@@ -68,6 +68,9 @@ pnpm build      # dist/
 | `src/unevaluated.ts`                         | `unevaluatedProperties` / `unevaluatedItems`: what the schemas beside them evaluate                            |
 | `src/number.ts`                              | numbers read exactly: bounds, `multipleOf`, count keywords; literals against a schema's own keywords           |
 | `src/operation.ts`                           | paths, webhooks and operations → `Ty`                                                                          |
+| `src/media.ts`                               | `content` of bodies and responses, parameter and header types, response headers → `Ty`                         |
+| `src/style.ts`                               | the styles parameters and form fields are serialized in; multipart fields' and parts' content types            |
+| `src/fields.ts`                              | OpenAPI fields read as their kind or a located error; properties with their JSDoc                              |
 | `src/ty.ts`                                  | the type IR and its algebra (`union`, `inter`, `narrow`)                                                       |
 | `src/template.ts`                            | `pattern` → template literal types, where they say its strings exactly; template intersections, regex machines |
 | `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                         |
