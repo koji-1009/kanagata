@@ -1,16 +1,8 @@
 // Machines over characters, built from what `Parser` reads: whether a pattern matches
 // every string of a template.
 
-import {
-	ANY_TEXT,
-	type Chars,
-	charsOf,
-	has,
-	NoType,
-	Parser,
-	type Re,
-	regex,
-} from "./regex.ts";
+import { type Chars, charsOf, has } from "./chars.ts";
+import { ANY_TEXT, NoType, Parser, type Re, regex } from "./regex.ts";
 import type { Template } from "./template.ts";
 
 /** The most states a machine has before a reading gives up. */

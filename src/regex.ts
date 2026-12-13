@@ -1,6 +1,18 @@
 // An ECMA-262 `pattern` read: its characters, sequences, alternatives and repetitions,
-// which templates (`template.ts`) and machines (`machine.ts`) are built from.
+// which templates (`template.ts`) and machines (`machine.ts`) are built from. The sets of
+// characters it reads are in chars.ts.
 
+import {
+	ALL,
+	type Chars,
+	CLASS_ESCAPES,
+	charsOf,
+	DOT,
+	either,
+	escaped,
+	other,
+	range,
+} from "./chars.ts";
 import { MAX_VALUES } from "./ty.ts";
 
 /**
@@ -17,74 +29,6 @@ export class NoType extends Error {
 
 /** Characters that stand for themselves when escaped. */
 const SYNTAX = new Set("^$\\.*+?()[]{}|/");
-
-const range = (from: number, to: number): string[] =>
-	Array.from({ length: to - from + 1 }, (_, i) =>
-		String.fromCodePoint(from + i),
-	);
-
-const chars = (codes: number[]): string[] =>
-	codes.map((c) => String.fromCodePoint(c));
-
-/** The characters `\s` matches: WhiteSpace and LineTerminator (ECMA-262). */
-const SPACE = [
-	...range(0x09, 0x0d),
-	...chars([0x20, 0xa0, 0x1680]),
-	...range(0x2000, 0x200a),
-	...chars([0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff]),
-];
-
-const DIGIT = range(0x30, 0x39);
-const WORD = [...range(0x41, 0x5a), ...range(0x61, 0x7a), ...DIGIT, "_"];
-
-/** What a class escape matches; for `\D`, `\S`, `\W`, the escape it negates. */
-const CLASS_ESCAPES: Record<string, string[]> = { d: DIGIT, s: SPACE, w: WORD };
-
-/** Characters: code point ranges, from and to, in order and apart. */
-export type Chars = [number, number][];
-
-const LAST = 0x10ffff;
-const ALL: Chars = [[0, LAST]];
-
-export function charsOf(cs: string[]): Chars {
-	return either(
-		cs.map((c) => [c.codePointAt(0) as number, c.codePointAt(0) as number]),
-	);
-}
-
-function either(ranges: Chars): Chars {
-	const out: Chars = [];
-	for (const [from, to] of [...ranges].sort((x, y) => x[0] - y[0])) {
-		const last = out[out.length - 1];
-		if (last !== undefined && from <= last[1] + 1)
-			last[1] = Math.max(last[1], to);
-		else out.push([from, to]);
-	}
-	return out;
-}
-
-function other(set: Chars): Chars {
-	const out: Chars = [];
-	let next = 0;
-	for (const [from, to] of set) {
-		if (from > next) out.push([next, from - 1]);
-		next = to + 1;
-	}
-	if (next <= LAST) out.push([next, LAST]);
-	return out;
-}
-
-export const has = (set: Chars, c: number) =>
-	set.some(([f, t]) => f <= c && c <= t);
-
-/** What `.` matches: every character but a line terminator (LF, CR, LS, PS). */
-const DOT = other(charsOf(chars([0x0a, 0x0d, 0x2028, 0x2029])));
-
-/** What a class escape matches: `\d`, `\s`, `\w`, or everything but one (`\D`). */
-function escaped(cls: string): Chars {
-	const set = charsOf(CLASS_ESCAPES[cls.toLowerCase()] as string[]);
-	return cls === cls.toLowerCase() ? set : other(set);
-}
 
 /**
  * Characters a pattern matches at one place, and how a template reads them: the

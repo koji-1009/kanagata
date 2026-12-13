@@ -93,6 +93,8 @@ pnpm build      # dist/
 | `src/ref-kinds.ts`                           | references with the kinds of their components, and the intersections around them built again                                                 |
 | `src/template.ts`                            | `pattern` → template literal types, where they say its strings exactly; template intersections                                               |
 | `src/regex.ts`                               | `pattern` read: its characters, sequences, alternatives and repetitions; patterns compiled once                                              |
+| `src/chars.ts`                               | sets of characters as a pattern reads them: ranges, class escapes, `.`                                                                       |
+| `src/lang.ts`                                | the strings a pattern read matches, as sequences of segments: exactly, or with more                                                          |
 | `src/machine.ts`                             | machines over characters: whether a pattern matches every string of a template                                                               |
 | `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                                                       |
 | `src/spell.ts`                               | short spellings the printer writes: integer ranges, rows of equal items, lengths; the helper types                                           |

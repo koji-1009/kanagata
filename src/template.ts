@@ -3,10 +3,11 @@
 // A pattern says which strings match; a template literal type (`` `https://${string}` ``)
 // says which strings it admits. Where a pattern's strings are exactly a template's (fixed
 // text, finite sets of characters, any text), the pattern is that type; anything else
-// (`.`, `+`, a negated class, lookarounds, …) is no type.
+// (`.`, `+`, a negated class, lookarounds, …) is no type. The strings are read in lang.ts.
 
 import { union } from "./algebra.ts";
-import { NoType, Parser, type Re, regex } from "./regex.ts";
+import { ANY, count, lang, type Seq, size, wideLang } from "./lang.ts";
+import { NoType, Parser, regex } from "./regex.ts";
 import {
 	inTemplate,
 	lit,
@@ -15,114 +16,6 @@ import {
 	STRING,
 	type Ty,
 } from "./ty.ts";
-
-const ANY: Segment = { any: true };
-
-/** A template: its segments, one after the other. */
-type Seq = Segment[];
-
-/** Strings: the union of some templates. */
-type Lang = Seq[];
-
-/** How many strings of fixed length a template's sets make. */
-function count(seq: Seq): number {
-	let n = 1;
-	for (const s of seq) if ("set" in s) n *= s.set.length;
-	return n;
-}
-
-function size(lang: Lang): number {
-	let n = 0;
-	for (const seq of lang) n += count(seq);
-	return n;
-}
-
-/** Strings no more than kanagata writes a union of. */
-function bounded(lang: Lang): Lang {
-	if (size(lang) > MAX_VALUES) throw new NoType(true);
-	return lang;
-}
-
-/** Every string of `a` followed by every string of `b`. */
-function concat(a: Lang, b: Lang): Lang {
-	const out: Lang = [];
-	for (const x of a) for (const y of b) out.push([...x, ...y]);
-	return bounded(out);
-}
-
-const EMPTY: Lang = [[]];
-
-/**
- * The strings an expression matches, as templates: what `Parser` read, where templates
- * say exactly those strings; `NoType` where they do not.
- */
-function lang(re: Re): Lang {
-	if ("chars" in re) {
-		// Any one character, which only `*` makes a template of, and characters none writes.
-		if (!Array.isArray(re.text)) throw new NoType(re.many);
-		return [[{ set: re.text }]];
-	}
-	if ("seq" in re) return re.seq.reduce((l, r) => concat(l, lang(r)), EMPTY);
-	if ("alt" in re) return bounded(re.alt.flatMap(lang));
-	// Any number of any character is any text; anything else repeated without end is no template.
-	if ("chars" in re.rep && re.rep.text === "any") {
-		if (re.star) return [[ANY]];
-		throw new NoType();
-	}
-	if (re.max === Infinity) throw new NoType();
-	return repeated(lang(re.rep), re.min, re.max);
-}
-
-/** From `min` to `max` strings of `atom` one after the other. */
-function repeated(atom: Lang, min: number, max: number): Lang {
-	let out: Lang = [];
-	let power = EMPTY;
-	for (let k = 0; k <= max; k++) {
-		if (k >= min) out = bounded([...out, ...power]);
-		if (k < max) power = concat(power, atom);
-	}
-	return out;
-}
-
-/**
- * Templates of the strings an expression matches and more, where templates do not say
- * exactly those: characters none writes (`.`, `[^/]`, `\D`), a repetition without end
- * (`X+` is `X` and any text) and more strings than kanagata writes are any text. Every
- * string it matches is one of them. What the parser reads no template of (lookarounds,
- * word boundaries) is still `NoType`.
- */
-function wideLang(re: Re): Lang {
-	if ("chars" in re) {
-		if (Array.isArray(re.text)) return [[{ set: re.text }]];
-		// Characters past those kanagata writes are any text for their size.
-		if (re.many) cutForSize = true;
-		return [[ANY]];
-	}
-	const many = (f: () => Lang, past = (): Lang => [[ANY]]): Lang => {
-		try {
-			return f();
-		} catch {
-			// Only `bounded` throws here: past the strings kanagata writes.
-			cutForSize = true;
-			return past();
-		}
-	};
-	// In a sequence, a part past them is any text after the parts before it.
-	if ("seq" in re)
-		return re.seq.reduce((l, r) => {
-			const next = wideLang(r);
-			return many(
-				() => concat(l, next),
-				() => concat(l, [[ANY]]),
-			);
-		}, EMPTY);
-	if ("alt" in re) return many(() => bounded(re.alt.flatMap(wideLang)));
-	if (re.max === Infinity || ("chars" in re.rep && re.rep.text === "any"))
-		return many(() =>
-			concat(repeated(wideLang(re.rep), re.min, re.min), [[ANY]]),
-		);
-	return many(() => repeated(wideLang(re.rep), re.min, re.max));
-}
 
 /** Characters a template literal would read as more than themselves. */
 const SPECIAL = /[`\\$\p{Cc}\p{Zl}\p{Zp}]+/gu;
@@ -351,9 +244,10 @@ export function valueType(pattern: string): Ty | undefined {
 	if (exact !== undefined || regex(pattern) === null) return exact;
 	if (!wide.has(pattern)) {
 		let t: Ty | undefined;
-		cutForSize = false;
 		try {
-			const seqs = wideLang(new Parser(pattern).alternatives(true));
+			const [seqs, cutForSize] = wideLang(
+				new Parser(pattern).alternatives(true),
+			);
 			t = union(seqs.map((s) => written(s).key));
 			if (cutForSize) cut.add(pattern);
 		} catch {
@@ -367,10 +261,7 @@ export function valueType(pattern: string): Ty | undefined {
 /** What `valueType` read of each pattern no template says exactly. */
 const wide = new Map<string, Ty | undefined>();
 
-/** Whether `wideLang` has read a part as any text for its strings, past those kanagata writes. */
-let cutForSize = false;
-
-/** The patterns whose templates `valueType` has any text in for their size (`cutForSize`). */
+/** The patterns whose templates `valueType` has any text in for their size (see `wideLang`). */
 const cut = new Set<string>();
 
 /**
