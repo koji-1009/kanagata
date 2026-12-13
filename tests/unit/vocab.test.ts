@@ -26,6 +26,7 @@ const READERS = [
 	"oneof.ts",
 	"object.ts",
 	"property-names.ts",
+	"evaluated.ts",
 	"unevaluated.ts",
 	"number.ts",
 ];

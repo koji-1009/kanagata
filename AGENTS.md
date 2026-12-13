@@ -66,7 +66,8 @@ pnpm build      # dist/
 | `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                    |
 | `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them; whether it admits a literal    |
 | `src/oneof.ts`                               | `oneOf`: what each member leaves out of what another admits                                                   |
-| `src/unevaluated.ts`                         | `unevaluatedProperties` / `unevaluatedItems`: what the schemas beside them evaluate                           |
+| `src/evaluated.ts`                           | what the schemas beside `unevaluated*` evaluate, and the cases of what evaluates the items                    |
+| `src/unevaluated.ts`                         | `unevaluatedProperties` / `unevaluatedItems`: their types, from what evaluated.ts reads                       |
 | `src/number.ts`                              | numbers read exactly: bounds, `multipleOf`, count keywords; literals against a schema's own keywords          |
 | `src/operation.ts`                           | paths, webhooks and operations → `Ty`                                                                         |
 | `src/media.ts`                               | `content` of bodies and responses, parameter and header types, response headers → `Ty`                        |

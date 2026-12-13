@@ -10,13 +10,14 @@
 // beside it: reference.ts (`$ref`), array.ts and object.ts (array and object types),
 // property-names.ts (`propertyNames`), kinds.ts (which kinds a schema is), keys.ts (keys),
 // not.ts (`not` and `if`), rejected.ts (the literals a schema rejects), oneof.ts,
-// unevaluated.ts, number.ts.
+// evaluated.ts and unevaluated.ts (`unevaluated*`), number.ts.
 
 import { inter, leavingOut, union } from "./algebra.ts";
 import { array, arrayTargets, containsParts } from "./array.ts";
 import { isBinaryString } from "./binary.ts";
 import type { Ctx } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
+import { type Evaluation, evaluation } from "./evaluated.ts";
 import { child, JsonObject, type Value } from "./json.ts";
 import {
 	closedAmong,
@@ -73,12 +74,7 @@ import {
 	type Ty,
 	UNKNOWN,
 } from "./ty.ts";
-import {
-	type Evaluation,
-	evaluation,
-	saying,
-	unevaluatedParts,
-} from "./unevaluated.ts";
+import { saying, unevaluatedParts } from "./unevaluated.ts";
 import { KIND_TY, type ValueKind } from "./value-kinds.ts";
 import { CONDITIONAL } from "./vocab.ts";
 
