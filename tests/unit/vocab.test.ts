@@ -28,6 +28,7 @@ const READERS = [
 	"accepts.ts",
 	"oneof.ts",
 	"object.ts",
+	"counted.ts",
 	"property-names.ts",
 	"evaluated.ts",
 	"unevaluated.ts",

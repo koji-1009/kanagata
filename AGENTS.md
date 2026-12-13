@@ -63,7 +63,8 @@ pnpm build      # dist/
 | `src/jsdoc.ts`                               | JSDoc text from `description` and `deprecated`                                                                |
 | `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say                                       |
 | `src/passing.ts`                             | how values of other kinds pass a member that constrains some kinds only                                       |
-| `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`, property counts              |
+| `src/object.ts`                              | object types: properties, index signatures, the object keyed by `propertyNames`                               |
+| `src/counted.ts`                             | `minProperties` / `maxProperties`: the properties of a closed object counted                                  |
 | `src/property-names.ts`                      | `propertyNames`: the keys it admits, as a type of keys; what else it says that TypeScript can                 |
 | `src/keys.ts`                                | the keys schemas name, require or close; the keys a view leaves out (readOnly / writeOnly)                    |
 | `src/not.ts`                                 | `not` and `if`: the values a schema leaves out, where TypeScript can say them                                 |
