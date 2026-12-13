@@ -72,9 +72,12 @@ export type Short = unknown;
 export type Layered = string | [Layered[] & Short, Layered[] & Short, Layered[] & Short, Layered[] & Short, ...lazy<Layered[] & Short>[]];
 
 /** `N` times the items of `T`, by the digits `D` of `N`: `repeated<[string?], 3>` is `[string?, string?, string?]`. */
-export type repeated<T extends unknown[], N extends number, D extends string = `${N}`, R extends unknown[] = []> = D extends `${infer F extends number}${infer E}`
+type repeated<T extends unknown[], N extends number, D extends string = `${N}`, R extends unknown[] = []> = D extends `${infer F extends number}${infer E}`
   ? repeated<T, N, E, [...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...[[], T, [...T, ...T], [...T, ...T, ...T], [...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T]][F]]>
   : R;
 
 /** `T`, which TypeScript resolves only where it is used: a tuple's rest of it may reach the type being declared. */
-export type lazy<T> = T extends unknown ? T : never;
+type lazy<T> = T extends unknown ? T : never;
+
+// Keeps the helper types above out of the file's exports.
+export {};

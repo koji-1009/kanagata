@@ -147,7 +147,7 @@ An array is `T[]` until `prefixItems`, `minItems` or `maxItems` say more; then i
 
 ## Helper types
 
-Two types say what would otherwise be written out item by item, and one what TypeScript would otherwise read as a circular type. The output declares each one where it uses it, at its end; their names are lower case, which no schema's type name is.
+Two types say what would otherwise be written out item by item, and one what TypeScript would otherwise read as a circular type. The output declares each one where it uses it, at its end, without exporting it (`export {}` after them keeps them the file's own); their names are lower case, which no schema's type name is.
 
 - `repeated<T, N>`: the items of the tuple `T`, `N` times, built ten times over for each digit of `N`: `[...repeated<[string?], 3>]` is `[string?, string?, string?]`.
 - `integers<S>`: the integers whose decimal texts the template literal types `S` are: ``integers<`1${0 | 1}`>`` is `10 | 11`.

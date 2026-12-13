@@ -14,20 +14,20 @@ import {
 } from "./ty.ts";
 
 /**
- * The helper types the output declares where it uses them. Their names are lower case,
- * which no schema's name is (see `typeNames`).
+ * The helper types the output declares where it uses them, not exported. Their names are
+ * lower case, which no schema's name is (see `typeNames`).
  */
 const HELPERS = {
 	repeated: `/** \`N\` times the items of \`T\`, by the digits \`D\` of \`N\`: \`repeated<[string?], 3>\` is \`[string?, string?, string?]\`. */
-export type repeated<T extends unknown[], N extends number, D extends string = \`\${N}\`, R extends unknown[] = []> = D extends \`\${infer F extends number}\${infer E}\`
+type repeated<T extends unknown[], N extends number, D extends string = \`\${N}\`, R extends unknown[] = []> = D extends \`\${infer F extends number}\${infer E}\`
   ? repeated<T, N, E, [...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...[[], T, [...T, ...T], [...T, ...T, ...T], [...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T]][F]]>
   : R;
 `,
 	lazy: `/** \`T\`, which TypeScript resolves only where it is used: a tuple's rest of it may reach the type being declared. */
-export type lazy<T> = T extends unknown ? T : never;
+type lazy<T> = T extends unknown ? T : never;
 `,
 	integers: `/** The integers the decimal texts \`S\` spell: \`\`integers<\`1\${0 | 1}\`>\`\` is \`10 | 11\`. */
-export type integers<S extends string> = S extends \`\${infer N extends number}\` ? N : never;
+type integers<S extends string> = S extends \`\${infer N extends number}\` ? N : never;
 `,
 };
 
@@ -593,7 +593,13 @@ export function render(
 		out.ty(decl.ty, Prec.Union);
 		out.buf += ";\n";
 	}
-	for (const helper of Object.keys(HELPERS) as Helper[])
-		if (out.used.has(helper)) out.buf += `\n${HELPERS[helper]}`;
+	const helpers = (Object.keys(HELPERS) as Helper[]).filter((h) =>
+		out.used.has(h),
+	);
+	for (const helper of helpers) out.buf += `\n${HELPERS[helper]}`;
+	// A declaration file exports what it declares without `export`, unless it says `export {}`.
+	if (helpers.length > 0)
+		out.buf +=
+			"\n// Keeps the helper types above out of the file's exports.\nexport {};\n";
 	return out.buf;
 }

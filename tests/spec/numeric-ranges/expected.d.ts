@@ -126,4 +126,7 @@ export type Unbounded = number;
 export type Typeless = string | 0 | 0.5 | 1 | boolean | null | unknown[] | Record<string, unknown>;
 
 /** The integers the decimal texts `S` spell: ``integers<`1${0 | 1}`>`` is `10 | 11`. */
-export type integers<S extends string> = S extends `${infer N extends number}` ? N : never;
+type integers<S extends string> = S extends `${infer N extends number}` ? N : never;
+
+// Keeps the helper types above out of the file's exports.
+export {};
