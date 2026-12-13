@@ -28,8 +28,8 @@
 			"default": "./dist/index.js"
 		},
 		"./client": {
-			"types": "./dist/client.d.ts",
-			"default": "./dist/client.js"
+			"types": "./dist/client-entry.d.ts",
+			"default": "./dist/client-entry.js"
 		}
 	},
 	"sideEffects": false,

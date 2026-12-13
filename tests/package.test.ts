@@ -23,7 +23,10 @@ test("the build is ES2022, the client's syntax baseline README states", () => {
 test("every entry point is a dist/ file built from a source in src/", () => {
 	assert.deepEqual(pkg.exports, {
 		".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
-		"./client": { types: "./dist/client.d.ts", default: "./dist/client.js" },
+		"./client": {
+			types: "./dist/client-entry.d.ts",
+			default: "./dist/client-entry.js",
+		},
 	});
 	const entries = [
 		pkg.bin.kanagata,
@@ -49,32 +52,48 @@ function clientExports(): Map<string, boolean> {
 	return exports;
 }
 
-test("the client's public API is its exports but the internal ones, which the build strips", () => {
-	assert.equal(build.compilerOptions.stripInternal, true);
+test("kanagata/client is the client's exports but the internal ones", async () => {
 	const exports = clientExports();
-	assert.deepEqual(
-		[...exports].filter(([, internal]) => !internal).map(([name]) => name),
-		[
-			"Method",
-			"PathsOf",
-			"ParseAs",
-			"ArrayFormat",
-			"ObjectFormat",
-			"FetchOptions",
-			"RequestOptions",
-			"ArgsOf",
-			"Result",
-			"ResultOf",
-			"StatusResult",
-			"NotStatusResult",
-			"ClientConfig",
-			"DataCall",
-			"Client",
-			"createClient",
-			"PathParameterError",
-			"ResponseBodyError",
-		],
+	const pub = [...exports]
+		.filter(([, internal]) => !internal)
+		.map(([name]) => name);
+	assert.deepEqual(pub, [
+		"Method",
+		"PathsOf",
+		"ParseAs",
+		"ArrayFormat",
+		"ObjectFormat",
+		"FetchOptions",
+		"RequestOptions",
+		"ArgsOf",
+		"Result",
+		"ResultOf",
+		"StatusResult",
+		"NotStatusResult",
+		"ClientConfig",
+		"DataCall",
+		"Client",
+		"createClient",
+		"PathParameterError",
+		"ResponseBodyError",
+	]);
+	// The entry re-exports exactly those, so the internal ones are not there at run time either.
+	const entry = [
+		...read("src/client-entry.ts").matchAll(
+			/^export (?:type )?\{([^}]*)\} from "\.\/client\.ts";$/gm,
+		),
+	].flatMap((m) =>
+		(m[1] as string)
+			.split(",")
+			.map((n) => n.trim())
+			.filter((n) => n !== ""),
 	);
+	assert.deepEqual(entry.sort(), [...pub].sort());
+	assert.deepEqual(Object.keys(await import("../src/client-entry.ts")).sort(), [
+		"PathParameterError",
+		"ResponseBodyError",
+		"createClient",
+	]);
 	// What the generator shares with the client, so types and runtime agree, is internal.
 	const shared = new Set<string>();
 	for (const file of readdirSync(new URL("src/", root)))
