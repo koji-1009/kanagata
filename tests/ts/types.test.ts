@@ -632,10 +632,13 @@ export async function declaredStyles(): Promise<void> {
 		style: { query: "deepObject" },
 	});
 	await s.get("/charges", { style: { query: "deepObject" } });
-	// @ts-expect-error the declared styles must be named, a parameter given or not
+	// A location the call leaves out sends nothing, so its styles need not be named.
 	await s.get("/charges");
-	// @ts-expect-error the declared styles must be named
+	// @ts-expect-error the declared styles of a location given must be named
 	await s.get("/charges", { query: { created: 1 } });
+	// @ts-expect-error even when the parameters given are not the styled ones
+	await s.get("/vaults", { query: { ids: ["a"] } });
+	await s.get("/vaults");
 	// @ts-expect-error a style is the declared one
 	await s.get("/charges", { style: { query: "form" } });
 	// @ts-expect-error a typo is still rejected beside it
@@ -663,6 +666,30 @@ export async function declaredStyles(): Promise<void> {
 			header: { "X-Point": "simple-exploded" },
 			cookie: { prefs: "form-unexploded" },
 		},
+	});
+	// Path parameters are always given, so their styles are always named; the header's
+	// and the cookie's go with them.
+	await s.get("/items/{id}/{range}/{point}", {
+		path: { id: "1", range: "r", point: { x: 1 } },
+		style: { path: { range: "label", point: "matrix-exploded" } },
+	});
+	await s.get("/items/{id}/{range}/{point}", {
+		path: { id: "1", range: "r", point: { x: 1 } },
+		cookie: { prefs: { x: 1 } },
+		style: {
+			path: { range: "label", point: "matrix-exploded" },
+			cookie: { prefs: "form-unexploded" },
+		},
+	});
+	// @ts-expect-error the path's styles must be named
+	await s.get("/items/{id}/{range}/{point}", {
+		path: { id: "1", range: "r", point: { x: 1 } },
+	});
+	// @ts-expect-error the header's styles must be named when it is given
+	await s.get("/items/{id}/{range}/{point}", {
+		path: { id: "1", range: "r", point: { x: 1 } },
+		header: { "X-Point": { x: 1 } },
+		style: { path: { range: "label", point: "matrix-exploded" } },
 	});
 	// An operation that declares none takes none.
 	await s.get("/plain", { query: { ids: ["a"] } });
@@ -712,6 +739,10 @@ export async function declaredStyles(): Promise<void> {
 				theme: "form+reserved",
 			},
 		},
+	});
+	await s32.get("/files/{path}", {
+		path: { path: "a/b" },
+		style: { path: { path: "simple+reserved" } },
 	});
 }
 

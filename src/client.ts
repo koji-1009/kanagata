@@ -305,15 +305,39 @@ type Server<O> = O extends { servers: infer S extends readonly unknown[] }
 	? { baseUrl: S[number] | (string & {}) }
 	: { baseUrl?: never };
 
+type ParamLocation = "path" | "query" | "header" | "cookie";
+
 /**
- * The styles operation O declares for its parameters, which the client cannot know at
- * run time, so a call names them: `{ style: { query: "deepObject" } }`. The generator
- * writes them only where they differ from OpenAPI's defaults, which the client follows.
+ * What a call holds for parameter location L, of parameters P with declared styles S:
+ * where L declares styles, they are named when L is given; a location left out sends
+ * nothing, so its styles may be left out too.
  */
-type ParamStyles<O> = O extends { style: infer S } ? { style: S } : Empty;
+type LocationNeeds<P, S, L extends ParamLocation> = L extends keyof P
+	? L extends keyof S
+		? Empty extends Pick<P, L>
+			?
+					| ({ [K in L]: NonNullable<P[K]> } & { style: { [K in L]: S[K] } })
+					| ({ [K in L]?: never } & { style?: { [K in L]?: S[K] } })
+			: { [K in L]: P[K] } & { style: { [K in L]: S[K] } }
+		: Pick<P, L>
+	: Empty;
+
+/**
+ * The parameters of operation O, with the styles it declares for them, which the client
+ * cannot know at run time, so a call names them: `{ style: { query: "deepObject" } }`.
+ * The generator writes them only where they differ from OpenAPI's defaults, which the
+ * client follows.
+ */
+type ParamNeeds<O, P = Params<O>> = O extends { style: infer S }
+	? LocationNeeds<P, S, "path"> &
+			LocationNeeds<P, S, "query"> &
+			LocationNeeds<P, S, "header"> &
+			LocationNeeds<P, S, "cookie"> &
+			Omit<P, ParamLocation>
+	: P;
 
 /** What a call's options must hold for operation O: its parameters, styles, body and server. */
-type Needs<O> = Params<O> & ParamStyles<O> & Body<O> & Server<O>;
+type Needs<O> = ParamNeeds<O> & Body<O> & Server<O>;
 
 type Intersection<U> = (U extends unknown ? (x: U) => void : never) extends (
 	x: infer I,

@@ -36,17 +36,17 @@ A method of `additionalOperations` (3.2) is called through `api.request`, named 
 
 ## Call options
 
-| Key                                 | Meaning                                                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `baseUrl`                           | required for an operation that declares `servers`: where it is served, in place of the config's         |
-| `path`, `query`, `header`, `cookie` | the parameters the operation declares                                                                   |
-| `querystring`                       | the operation's `in: querystring` parameter (3.2), the whole query; see [Details](#details)             |
-| `body`, `contentType`               | the request body and which of the operation's media types it is                                         |
-| `style`                             | the styles the operation declares, as its type says; required where it declares any ([Styles](#styles)) |
-| `parseAs`                           | `json`, `text`, `blob`, `arrayBuffer` or `stream`: read the response this way                           |
-| `headers`                           | headers for this call                                                                                   |
-| `arrayFormat`, `objectFormat`       | override the client's, for parameters and fields without a style                                        |
-| fetch options                       | as in the config; a call's win. The client sets `method`, `headers` and `body` itself                   |
+| Key                                 | Meaning                                                                                                                     |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrl`                           | required for an operation that declares `servers`: where it is served, in place of the config's                             |
+| `path`, `query`, `header`, `cookie` | the parameters the operation declares                                                                                       |
+| `querystring`                       | the operation's `in: querystring` parameter (3.2), the whole query; see [Details](#details)                                 |
+| `body`, `contentType`               | the request body and which of the operation's media types it is                                                             |
+| `style`                             | the styles the operation declares, as its type says; required for each location given that declares any ([Styles](#styles)) |
+| `parseAs`                           | `json`, `text`, `blob`, `arrayBuffer` or `stream`: read the response this way                                               |
+| `headers`                           | headers for this call                                                                                                       |
+| `arrayFormat`, `objectFormat`       | override the client's, for parameters and fields without a style                                                            |
+| fetch options                       | as in the config; a call's win. The client sets `method`, `headers` and `body` itself                                       |
 
 ## Result
 
@@ -101,7 +101,7 @@ async function get200<Path extends PathsOf<paths, "get">>(
 
 ## Styles
 
-The client serializes a parameter or form field by OpenAPI's defaults (see [Details](#details)). It has no document at run time, so where an operation declares another `style`, `explode` or `allowReserved`, or a form field another content type, its type says which (see [Generated types](types.md#styles)), and the call names it under `style`, which is then required:
+The client serializes a parameter or form field by OpenAPI's defaults (see [Details](#details)). It has no document at run time, so where an operation declares another `style`, `explode` or `allowReserved`, or a form field another content type, its type says which (see [Generated types](types.md#styles)), and the call names it under `style`, which is then required where the call passes those parameters or that body:
 
 ```ts
 await stripe.get("/v1/customers", {
@@ -120,7 +120,7 @@ await stripe.post("/v1/customers", {
 });
 ```
 
-- `style` has a key for each location that declares one (`path`, `query`, `header`, `cookie`), and `body` for a form body's fields. A location's value is one style for every parameter in it, or the styles by name; the editor offers what the type requires. A call names the styles whether or not it passes the parameters they are for.
+- `style` has a key for each location that declares one (`path`, `query`, `header`, `cookie`), and `body` for a form body's fields. A location's value is one style for every parameter in it, or the styles by name; the editor offers what the type requires. A call names a location's styles when it passes that location (path parameters are always passed), all of them, whichever of its parameters it passes; a location it leaves out sends nothing, so its styles may be left out too: `await stripe.get("/v1/customers")` takes no `style`.
 - A style is named as the type writes it: the style, `-exploded` or `-unexploded` where `explode` is not its default (true for `form` and `cookie`, false for the others), and `+reserved` for `allowReserved`: `deepObject`, `form-unexploded`, `spaceDelimited`, `label-exploded`, `form+reserved`.
 - A named style is written as OpenAPI's style table writes it, each part percent-encoded:
   - `form`: exploded, `ids=a&ids=b` and `R=100&G=200`; otherwise `ids=a,b` and `color=R,100,G,200`. `spaceDelimited` and `pipeDelimited` join so with `%20` and `%7C`.
