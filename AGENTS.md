@@ -84,6 +84,7 @@ pnpm build      # dist/
 | `src/regex.ts`                               | `pattern` read: its characters, sequences, alternatives and repetitions; patterns compiled once               |
 | `src/machine.ts`                             | machines over characters: whether a pattern matches every string of a template                                |
 | `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                        |
+| `src/spell.ts`                               | short spellings the printer writes: integer ranges, rows of equal items, lengths; the helper types            |
 | `src/cli.ts`, `src/node-io.ts`, `src/bin.ts` | CLI over an injected `Io`; the real `Io`; exit codes                                                          |
 | `src/error.ts`                               | `GenerateError`, the one error generation throws: its `kind` (`json`, `yaml`, `input`) and located message    |
 | `src/client.ts`                              | the runtime client; the generator imports its media type rules and `METHODS` so types and runtime agree       |
