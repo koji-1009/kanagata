@@ -1,0 +1,7 @@
+openapi: 3.1.0
+components:
+  schemas:
+    Ratio:
+      type: number
+      minimum: 0
+      maximum: .inf

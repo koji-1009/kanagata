@@ -7,11 +7,11 @@ How to change kanagata without breaking README.md and `docs/`, which are the use
 kanagata makes two things from an OpenAPI 3.0 / 3.1 / 3.2 document, and only these:
 
 - `kanagata generate`: one `.d.ts` of TypeScript types.
-- `kanagata/client` (`src/client.ts`): one function over `fetch`, typed by those types; `kanagata init` copies it into a project.
+- `kanagata/client` (`src/client.ts`, through `src/client-entry.ts`): one function over `fetch`, typed by those types; `kanagata init` copies it into a project.
 
 Do not add what README lists under "Not supported"; point to it when asked.
 The only runtime dependency is `yaml`, used only by the CLI. `src/client.ts` imports nothing, so an app bundles only the client (`tests/package.test.ts`).
-The exports of `src/index.ts` and `src/client.ts` are public API under semver.
+The exports of `src/index.ts` and `src/client-entry.ts` (`kanagata/client`) are public API under semver; `src/client.ts` also exports, marked `@internal`, what the generator shares with it.
 
 ## Layout
 
@@ -23,7 +23,7 @@ The exports of `src/index.ts` and `src/client.ts` are public API under semver.
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `tsconfig.json`                    | `src/` and tests as Node runs them; needs no build, so `pnpm test` works on a clean clone                        |
 | `tsconfig.build.json`              | compiles `src/` into `dist/`                                                                                     |
-| `tests/ts/tsconfig.json`           | the client and expected declarations, as a strict browser project, with and without `exactOptionalPropertyTypes` |
+| `tests/ts/tsconfig.json`           | the client and expected declarations, as a strict browser library, with and without `exactOptionalPropertyTypes` |
 | `scripts/real-specs.tsconfig.json` | the `test:real` output, and a call through the built `kanagata/client`                                           |
 | `vitest.config.ts`                 | the tests, at 100% coverage of `src/` (lines, functions, and both sides of every branch)                         |
 
@@ -63,6 +63,7 @@ pnpm build      # dist/
 | `src/cli.ts`, `src/node-io.ts`, `src/bin.ts` | CLI over an injected `Io`; the real `Io`; exit codes                                                           |
 | `src/error.ts`                               | `GenerateError`, the one error generation throws: its `kind` (`json`, `yaml`, `input`) and located message     |
 | `src/client.ts`                              | the runtime client; the generator imports its media type rules and `METHODS` so types and runtime agree        |
+| `src/client-entry.ts`                        | `kanagata/client`: the client's exports but the internal ones                                                  |
 | `tests/spec/<name>/`                         | the specification: hand-written `input.json` / `input.yaml` → `expected.d.ts`, `expected.warn`                 |
 | `tests/errors/<name>/`                       | inputs the CLI rejects: `expected.err`, `expected.code`                                                        |
 | `tests/unit/`                                | what spec cases cannot show: `generate`, `ty`, patterns, JSON syntax errors                                    |

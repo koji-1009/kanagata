@@ -64,7 +64,7 @@ export function parseYaml(src: string, warnings: Diag[]): Value {
 			);
 		if (isSeq(node))
 			return node.items.map((item, i) => convert(item, child(at, String(i))));
-		return scalar(node as Scalar);
+		return scalar(node as Scalar, at);
 	};
 	// A document of comments alone has no node: its value is null (YAML 1.2, 9.1.4).
 	if (doc.contents === null) return null;
@@ -89,10 +89,16 @@ function keyText(key: Scalar): string {
 	return typeof key.value === "string" ? key.value : source(key);
 }
 
-/** Numbers keep the notation they are written in when it is a JSON number; YAML-only forms (0x1F, 0o17) become the number they mean. */
-function scalar(node: Scalar): Value {
+/**
+ * Numbers keep the notation they are written in when it is a JSON number; YAML-only forms
+ * (0x1F, 0o17) become the number they mean. `.inf` and `.nan`, which JSON has no number
+ * for, are an error.
+ */
+function scalar(node: Scalar, at: string): Value {
 	const { value } = node;
 	if (typeof value !== "number") return value as Value;
 	const written = source(node);
+	if (!Number.isFinite(value))
+		throw new DiagError(at, `${written} is not a JSON number`);
 	return new JsonNumber(isJsonNumber(written) ? written : String(value));
 }

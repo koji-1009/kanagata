@@ -12,4 +12,7 @@ export interface schemas {
 export type Optional = string | [] | [string, ...lazy<Optional[]>[]];
 
 /** `T`, which TypeScript resolves only where it is used: a tuple's rest of it may reach the type being declared. */
-export type lazy<T> = T extends unknown ? T : never;
+type lazy<T> = T extends unknown ? T : never;
+
+// Keeps the helper types above out of the file's exports.
+export {};

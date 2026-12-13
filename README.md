@@ -44,9 +44,9 @@ kanagata generates no code per operation. It translates the OpenAPI schema into 
 ## Install
 
 - The CLI needs Node 24 or later (`engines`). Its one dependency is [`yaml`](https://github.com/eemeli/yaml), which has none.
-- The client needs only the Fetch API (with `URL`, `FormData`, `Blob`, `File`, `ReadableStream`) and ES2022.
+- The client needs only the Fetch API (with `URL`, `FormData`, `Blob`, `File`, `ReadableStream`, `TextDecoder`) and ES2022.
 - The package is ES modules only.
-- A dev dependency is enough when the app is bundled. Put kanagata in `dependencies` when `kanagata/client` is loaded from `node_modules` at run time: a Node server installed without dev dependencies, or a library you publish.
+- A dev dependency is enough when the app is bundled. Put kanagata in `dependencies` when `kanagata/client` is loaded from `node_modules` at run time: a Node server installed without dev dependencies, or a library you publish. A library that publishes the generated types pins the version that generated them (`"kanagata": "1.2.3"`, not `^1.2.3`), so that its users' kanagata, which may be another version, does not read them.
 
 ## CLI
 
@@ -57,7 +57,7 @@ kanagata generate - < openapi.yaml > src/api/schema.d.ts       # stdin to stdout
 kanagata init -o src/api/client.ts                             # copy the client into your project
 ```
 
-`--loose-nullable` reads 3.0 `nullable: true` as "this schema or null", and `--binary-format` reads 3.1 and 3.2 `format: binary` as bytes (see [Generated types](#generated-types)). The file's first line names the kanagata version that wrote it (`--omit-version` leaves it out): after upgrading, a regenerated file that differs only in that line has the same types. Every option, the exit codes and messages, and `generate` as a library: [docs/cli.md](docs/cli.md).
+`--loose-nullable` reads 3.0 `nullable: true` as "this schema or null", and `--binary-format` reads 3.1 and 3.2 `format: binary` as bytes (see [Generated types](#generated-types)). The file's first line names the kanagata version that wrote it: after upgrading, a regenerated file that differs only in that line has the same types. Every option, the exit codes and messages, and `generate` as a library: [docs/cli.md](docs/cli.md).
 
 ## Client
 
@@ -81,7 +81,7 @@ const events = await api.get("/events", { parseAs: "stream" }); // events.data: 
 
 - `api.get`, `api.post`, … take the path template and the operation's parameters and body; a method of `additionalOperations` (3.2) goes through `api.request("COPY", …)`.
 - Parameters and form fields are serialized by OpenAPI's defaults. Where an operation declares another `style`, `explode` or `allowReserved`, or a form field another content type, the call names it, as the types require (`style: { query: "deepObject" }`, `style: { body: { sdp: "application/sdp" } }`), and the client serializes each one so.
-- The result is `{ status, ok, data, response }`, a union over the statuses fetch returns: each one the operation documents, the others of a range (`4XX`) or `default`, and without `default`, the undocumented ones, whose `data` is `unknown`. Comparing `status` narrows `data` to that status's body; `ok` narrows to the 2xx results, which include an undocumented 2xx unless `2XX` or `default` covers it. HTTP error statuses never throw.
+- The result is `{ status, data, response }`, a union over the statuses fetch returns: each one the operation documents, the others of a range (`4XX`) or `default`, and without `default`, the undocumented ones, whose `data` is `unknown`. Comparing `status` narrows `data` to that status's body; `StatusResult` and `NotStatusResult` name what each side of the comparison leaves. HTTP error statuses never throw.
 - `kanagata init` copies the client's source into your project to edit as you like.
 
 Config, call options, results, typing a wrapper, how requests are built, and errors: [docs/client.md](docs/client.md).

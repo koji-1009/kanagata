@@ -25,7 +25,7 @@ const HELP = `kanagata - TypeScript types from OpenAPI 3.0 / 3.1 / 3.2 (JSON or 
 
 Usage:
   kanagata generate <openapi.json|yaml> [-o <out.d.ts>] [--check]
-                    [--loose-nullable] [--binary-format] [--omit-version]
+                    [--loose-nullable] [--binary-format]
   kanagata init [-o <client.ts>] [--force]
 
 Commands:
@@ -42,7 +42,6 @@ Options:
   --binary-format
                  In 3.1 and 3.2, read format: binary as bytes, as 3.0 does,
                  where OpenAPI 3.1 gives it no effect
-  --omit-version Leave the kanagata version out of the first line
   --force        Let init overwrite an existing file
   -h, --help     Show this help
   -V, --version  Show the version
@@ -133,7 +132,6 @@ interface Flags {
 	force: boolean;
 	looseNullable: boolean;
 	binaryFormat: boolean;
-	omitVersion: boolean;
 	help: boolean;
 }
 
@@ -147,7 +145,6 @@ function parseFlags(
 		force: false,
 		looseNullable: false,
 		binaryFormat: false,
-		omitVersion: false,
 		help: false,
 	};
 	const rest = args[Symbol.iterator]();
@@ -164,7 +161,6 @@ function parseFlags(
 		else if (a === "--force") f.force = true;
 		else if (a === "--loose-nullable") f.looseNullable = true;
 		else if (a === "--binary-format") f.binaryFormat = true;
-		else if (a === "--omit-version") f.omitVersion = true;
 		else if (isHelp) f.help = true;
 		else f.positional.push(a);
 	}
@@ -182,7 +178,6 @@ function generateCommand(
 		"--check",
 		"--loose-nullable",
 		"--binary-format",
-		"--omit-version",
 	]);
 	if (f.help) {
 		out(HELP);
@@ -209,7 +204,7 @@ function generateCommand(
 		{
 			looseNullable: f.looseNullable,
 			binaryFormat: f.binaryFormat,
-			...(f.omitVersion ? {} : { version: version(io) }),
+			version: version(io),
 		},
 	);
 	for (const w of generated.warnings) err(`${w.at}: warning: ${w.msg}`);

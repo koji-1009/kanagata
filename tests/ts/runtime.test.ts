@@ -5,15 +5,16 @@ import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 
 import {
-	type ClientConfig,
 	createClient,
-	type DataCall,
-	type Method,
 	type ParseAs,
 	PathParameterError,
-	type RequestOptions,
 	ResponseBodyError,
 } from "../../src/client.ts";
+
+// The client exports none of these; they are the shapes createClient takes and gives.
+type ClientConfig = Parameters<typeof createClient>[0];
+type DataCall = Parameters<NonNullable<ClientConfig["onData"]>>[1];
+type ClientMethod = Exclude<keyof ReturnType<typeof createClient>, "request">;
 
 interface Recorder {
 	requests: Request[];
@@ -43,7 +44,9 @@ function recorder(
 
 // The runtime does not depend on the schema type, so these tests call it through the
 // untyped shape it has at runtime: any path, any init. Types are tested in types.test.ts.
-interface LooseInit extends RequestOptions {
+interface LooseInit extends Omit<RequestInit, "method" | "body"> {
+	arrayFormat?: string;
+	objectFormat?: string;
 	baseUrl?: string;
 	path?: Record<string, unknown>;
 	query?: Record<string, unknown>;
@@ -60,12 +63,11 @@ interface LooseInit extends RequestOptions {
 }
 interface LooseResult {
 	status: number;
-	ok: boolean;
 	data: unknown;
 	response: Response;
 }
 type LooseClient = Record<
-	Exclude<Method, "trace">,
+	ClientMethod,
 	(path: string, init?: LooseInit) => Promise<LooseResult>
 > & {
 	request: (
@@ -231,6 +233,35 @@ test("a path parameter that would change the path throws PathParameterError, a T
 	// Dots inside a segment are fine.
 	await client(rec).get("/files/{name}/meta", { path: { name: "a..b" } });
 	assert.equal(rec.request(0).url, "https://api.test/v1/files/a..b/meta");
+});
+
+test("a reserved path parameter's encoded dots are dots: one that would change the path throws", async () => {
+	const rec = recorder();
+	// +reserved keeps percent-encoded triples, and the URL parser reads %2e as a dot.
+	for (const [style, name] of [
+		["simple+reserved", "%2e"],
+		["simple+reserved", "%2E%2E"],
+		["simple+reserved", ".%2e"],
+		["label+reserved", "%2e"],
+	] as const) {
+		await assert.rejects(
+			client(rec).get("/files/{name}/meta", {
+				path: { name },
+				style: { path: { name: style } },
+			}),
+			{
+				name: "PathParameterError",
+				message: `path parameter name would change the path: ${JSON.stringify(name)}`,
+			},
+			`${style} ${name}`,
+		);
+	}
+	assert.equal(rec.requests.length, 0);
+	await client(rec).get("/files/{name}/meta", {
+		path: { name: "a%2eb" },
+		style: { path: { name: "simple+reserved" } },
+	});
+	assert.equal(rec.request(0).url, "https://api.test/v1/files/a%2eb/meta");
 });
 
 test("query skips undefined and null, repeats arrays by default", async () => {
@@ -484,6 +515,24 @@ test("a baseUrl with a query keeps it, and the path goes before it", async () =>
 		"/x",
 	);
 	assert.equal(rec.request(1).url, "https://api.test/x?key=k");
+});
+
+test("a path's own query goes after the baseUrl's and before the call's", async () => {
+	const rec = recorder();
+	const api = loose({ baseUrl: "https://api.test/v1?key=k", fetch: rec.fetch });
+	await api.get("/responses/{id}?beta=true", {
+		path: { id: "a?b" },
+		query: { stream: true },
+		querystring: "s",
+	});
+	assert.equal(
+		rec.request(0).url,
+		"https://api.test/v1/responses/a%3Fb?key=k&beta=true&stream=true&s",
+	);
+	await loose({ baseUrl: "https://api.test", fetch: rec.fetch }).get(
+		"/responses?beta=true",
+	);
+	assert.equal(rec.request(1).url, "https://api.test/responses?beta=true");
 });
 
 test("trailing slashes of a baseUrl make no difference", async () => {
@@ -1680,8 +1729,9 @@ test("JSON responses are parsed, including +json", async () => {
 		const res = await client(recorder(json(type))).get("/r");
 		assert.deepEqual(res.data, { ok: 1 }, type);
 		assert.equal(res.status, 200);
-		assert.equal(res.ok, true);
 		assert.ok(res.response instanceof Response);
+		// fetch's ok is on the response, not the result.
+		assert.deepEqual(Object.keys(res), ["status", "data", "response"]);
 	}
 });
 
@@ -1965,7 +2015,6 @@ test("HTTP errors do not throw", async () => {
 		);
 		const res = await client(rec).get("/r");
 		assert.equal(res.status, status);
-		assert.equal(res.ok, false);
 		assert.deepEqual(res.data, { message: "no" });
 	}
 });

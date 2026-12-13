@@ -81,7 +81,6 @@ test("an error anywhere in the document stops generation and names its location"
 	for (const [src, at] of cases) {
 		const e = error(src);
 		assert.equal(e.kind, "input");
-		assert.equal(e.diag?.at, at, src);
 		assert.ok(e.message.startsWith(`${at}: `), `${src}\n${e.message}`);
 	}
 });
@@ -275,13 +274,11 @@ test("error kinds and messages", () => {
 	const json = error("{");
 	assert.equal(json.kind, "json");
 	assert.equal(json.message, "1:2: unexpected end of input");
-	assert.equal(json.diag, undefined);
 
 	// Input that does not start with `{` is YAML.
 	const yaml = error("openapi: 3.1.0\npaths: [1\n");
 	assert.equal(yaml.kind, "yaml");
 	assert.match(yaml.message, /^\d+:\d+: \S/);
-	assert.equal(yaml.diag, undefined);
 	assert.equal(
 		generate("\u{FEFF} \t\r\n  openapi: 3.1.0\n").code,
 		`${HEAD}
@@ -291,13 +288,18 @@ export interface schemas {}
 
 	const input = error('{"openapi":"2.0"}');
 	assert.equal(input.kind, "input");
-	assert.deepEqual(input.diag, {
-		at: "#/openapi",
-		msg: 'unsupported OpenAPI version "2.0" (3.0.x, 3.1.x or 3.2.x required)',
-	});
+	assert.equal(
+		input.message,
+		'#/openapi: unsupported OpenAPI version "2.0" (3.0.x, 3.1.x or 3.2.x required)',
+	);
 
 	// Every kind is named GenerateError, which is what logs and String() show.
 	for (const e of [json, yaml, input]) assert.equal(e.name, "GenerateError");
+	// Its API is its kind and the message, which holds the location.
+	const api: Exclude<keyof GenerateError, keyof Error> extends "kind"
+		? true
+		: false = true;
+	assert.ok(api);
 	assert.equal(String(json), "GenerateError: 1:2: unexpected end of input");
 });
 
@@ -471,7 +473,6 @@ test("a source URL that is not an absolute URL, or whose percent-encoding does n
 		const e = error2(src, { url, read });
 		assert.equal(e.kind, "input");
 		assert.equal(e.message, message);
-		assert.equal(e.diag, undefined);
 	}
 });
 

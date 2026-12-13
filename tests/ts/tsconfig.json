@@ -10,6 +10,8 @@
 		"lib": ["es2022", "dom", "dom.iterable"],
 		"types": [],
 		"noEmit": true,
+		// A library emits declarations, which name the types of what it exports.
+		"declaration": true,
 		"allowImportingTsExtensions": true,
 		"erasableSyntaxOnly": true,
 
