@@ -78,6 +78,7 @@ pnpm build      # dist/
 | `src/oneof.ts`                               | `oneOf`: what each member leaves out of what another admits                                                                                  |
 | `src/evaluated.ts`                           | what the schemas beside `unevaluated*` evaluate, and the cases of what evaluates the items                                                   |
 | `src/unevaluated.ts`                         | `unevaluatedProperties` / `unevaluatedItems`: their types, from what evaluated.ts reads                                                      |
+| `src/contained.ts`                           | the items a `contains` matches beside `unevaluatedItems: false`, and how many                                                                |
 | `src/number.ts`                              | numbers read exactly: bounds, `multipleOf`, count keywords; literals against a schema's own keywords                                         |
 | `src/operation.ts`                           | paths, webhooks and operations → `Ty`                                                                                                        |
 | `src/media.ts`                               | `content` of bodies and responses, parameter and header types, response headers → `Ty`                                                       |

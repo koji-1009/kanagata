@@ -11,11 +11,12 @@
 // property-names.ts (`propertyNames`), kinds.ts (which kinds a schema is), passing.ts (how
 // other kinds pass a member), keys.ts (keys), not.ts (`not` and `if`), accepts.ts (whether
 // a schema admits a value), rejected.ts (the literals a schema rejects), oneof.ts,
-// evaluated.ts and unevaluated.ts (`unevaluated*`), number.ts.
+// evaluated.ts, unevaluated.ts and contained.ts (`unevaluated*`), number.ts.
 
 import { union } from "./algebra.ts";
 import { array } from "./array.ts";
 import { isBinaryString } from "./binary.ts";
+import { saying } from "./contained.ts";
 import type { Ctx } from "./ctx.ts";
 import { DiagError } from "./diag.ts";
 import { type Evaluation, evaluation } from "./evaluated.ts";
@@ -45,7 +46,6 @@ import {
 	type Ty,
 	UNKNOWN,
 } from "./ty.ts";
-import { saying } from "./unevaluated.ts";
 import { KIND_TY, type ValueKind } from "./value-kinds.ts";
 
 /**

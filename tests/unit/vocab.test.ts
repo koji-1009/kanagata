@@ -34,6 +34,7 @@ const READERS = [
 	"property-names.ts",
 	"evaluated.ts",
 	"unevaluated.ts",
+	"contained.ts",
 	"number.ts",
 ];
 
