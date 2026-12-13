@@ -1,7 +1,7 @@
 // What the package publishes: src/ is the library, compiled one to one into dist/.
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 
 const root = new URL("../", import.meta.url);
@@ -37,6 +37,59 @@ test("every entry point is a dist/ file built from a source in src/", () => {
 
 test("the package ships dist/ and the client's source, which init copies", () => {
 	assert.deepEqual(pkg.files, ["dist", "src/client.ts"]);
+});
+
+/** The names src/client.ts exports, and whether their doc comment marks them `@internal`. */
+function clientExports(): Map<string, boolean> {
+	const exports = new Map<string, boolean>();
+	for (const m of read("src/client.ts").matchAll(
+		/(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?^export (?:type|interface|const|function|class) (\w+)/gm,
+	))
+		exports.set(m[2] as string, m[1]?.includes("@internal") === true);
+	return exports;
+}
+
+test("the client's public API is its exports but the internal ones, which the build strips", () => {
+	assert.equal(build.compilerOptions.stripInternal, true);
+	const exports = clientExports();
+	assert.deepEqual(
+		[...exports].filter(([, internal]) => !internal).map(([name]) => name),
+		[
+			"Method",
+			"PathsOf",
+			"ParseAs",
+			"ArrayFormat",
+			"ObjectFormat",
+			"FetchOptions",
+			"RequestOptions",
+			"ArgsOf",
+			"Result",
+			"ResultOf",
+			"StatusResult",
+			"NotStatusResult",
+			"ClientConfig",
+			"DataCall",
+			"Client",
+			"createClient",
+			"PathParameterError",
+			"ResponseBodyError",
+		],
+	);
+	// What the generator shares with the client, so types and runtime agree, is internal.
+	const shared = new Set<string>();
+	for (const file of readdirSync(new URL("src/", root)))
+		for (const m of read(`src/${file}`).matchAll(
+			/import \{([^}]*)\} from "\.\/client\.ts"/g,
+		))
+			for (const name of (m[1] as string).split(","))
+				if (name.trim() !== "") shared.add(name.trim());
+	assert.deepEqual(
+		[...shared].sort(),
+		[...exports]
+			.filter(([, internal]) => internal)
+			.map(([name]) => name)
+			.sort(),
+	);
 });
 
 test("the client imports nothing, so an app bundles only the client", () => {

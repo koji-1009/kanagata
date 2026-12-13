@@ -629,7 +629,10 @@ function fetchOptions(options: object): FetchOptions {
 	);
 }
 
-/** The HTTP methods of a Path Item, in OpenAPI's order. The generator reads them from here too. */
+/**
+ * The HTTP methods of a Path Item, in OpenAPI's order. The generator reads them from here too.
+ * @internal
+ */
 export const METHODS: readonly Method[] = [
 	"get",
 	"put",
@@ -1679,6 +1682,7 @@ function isJsonMedia(mediaType: string): boolean {
  * Whether a body of this media type is raw bytes: anything but JSON, text, XML, forms
  * and wildcards that could be any of those (`*\/*`, `application/*`). The client reads
  * such responses as Blob, and the generator types such content as Blob, by this one rule.
+ * @internal
  */
 export function isBinaryMedia(mediaType: string): boolean {
 	const mt = essence(mediaType);
@@ -1698,6 +1702,7 @@ export function isBinaryMedia(mediaType: string): boolean {
  * multipart types other than multipart/form-data, whose parts are by position. The client
  * reads such content as that array, and sends an array so, and the generator types it as
  * that array (by its schema in 3.2).
+ * @internal
  */
 export function isSequentialMedia(mediaType: string): boolean {
 	return sequentialEssence(essence(mediaType));
@@ -1707,6 +1712,7 @@ export function isSequentialMedia(mediaType: string): boolean {
  * Whether a body of this media type is a form: sent from an object (URL-encoded, or
  * as FormData), and, as a response, read as its text. The generator types form
  * responses as `string` by this rule.
+ * @internal
  */
 export function isFormMedia(mediaType: string): boolean {
 	return formEssence(essence(mediaType));
@@ -1715,6 +1721,7 @@ export function isFormMedia(mediaType: string): boolean {
 /**
  * Whether a body of this media type is text the client reads and sends as a string:
  * `text/*` and XML. The generator types such content as `string` by this rule.
+ * @internal
  */
 export function isTextMedia(mediaType: string): boolean {
 	return textEssence(essence(mediaType));

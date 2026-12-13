@@ -11,7 +11,7 @@ kanagata makes two things from an OpenAPI 3.0 / 3.1 / 3.2 document, and only the
 
 Do not add what README lists under "Not supported"; point to it when asked.
 The only runtime dependency is `yaml`, used only by the CLI. `src/client.ts` imports nothing, so an app bundles only the client (`tests/package.test.ts`).
-The exports of `src/index.ts` and `src/client.ts` are public API under semver.
+The exports of `src/index.ts` and `src/client.ts`, but those marked `@internal`, are public API under semver.
 
 ## Layout
 
