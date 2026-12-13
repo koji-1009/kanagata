@@ -74,6 +74,7 @@ pnpm build      # dist/
 | `src/fields.ts`                              | OpenAPI fields read as their kind or a located error; properties with their JSDoc                             |
 | `src/ty.ts`                                  | the type IR: its forms, the types every stage builds, size limits, what a type's structure says               |
 | `src/algebra.ts`                             | `union` and `inter`, normalized; `narrow`; required keys of any JSON value (`presentKeys`)                    |
+| `src/distinct.ts`                            | the distinct members of a union or intersection: types TypeScript reads as one are one                        |
 | `src/value-kinds.ts`                         | the kinds of JSON value a type admits                                                                         |
 | `src/literal.ts`                             | JSON values as types: a value's exact type, keys equal for equal values                                       |
 | `src/ref-kinds.ts`                           | references with the kinds of their components, and the intersections around them built again                  |
