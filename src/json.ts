@@ -126,6 +126,11 @@ export function escapeToken(s: string): string {
 	return s.replaceAll("~", "~0").replaceAll("/", "~1");
 }
 
+/** Appends a token to a JSON Pointer. */
+export function child(at: string, token: string): string {
+	return `${at}/${escapeToken(token)}`;
+}
+
 /** Parses a JSON document. Throws ParseError. */
 export function parse(src: string): Value {
 	const p = new Parser(src);

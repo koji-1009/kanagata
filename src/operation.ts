@@ -7,8 +7,10 @@ import {
 	isTextMedia,
 	METHODS,
 } from "./client.ts";
-import { get, JsonObject, str, stringsIn, type Value } from "./json.ts";
-import { type Ctx, child, DiagError, type Located } from "./pointer.ts";
+import type { Ctx } from "./ctx.ts";
+import { DiagError } from "./diag.ts";
+import type { Located } from "./documents.ts";
+import { child, get, JsonObject, str, stringsIn, type Value } from "./json.ts";
 import { binaryAt, doc, docText, schema } from "./schema.ts";
 import { render } from "./template.ts";
 import {
@@ -69,7 +71,7 @@ export function paths(cx: Ctx, root: JsonObject): Paths {
 	};
 	// `webhooks` is an OpenAPI 3.1 field, no field of a 3.0 document (whose schemas ignore
 	// the keywords next to `$ref`).
-	if (cx.refSiblings && root.get("webhooks") !== undefined)
+	if (cx.version.refSiblings && root.get("webhooks") !== undefined)
 		out.webhooks = pathItems(cx, root, "webhooks", operations);
 	out.operations = [...operations.values()].map((o) => o.prop);
 	out.operationsAt = [...operations.values()].map((o) => o.at);
@@ -147,8 +149,9 @@ function pathItemsIn(
 			// ignore one; a request the API sends (a webhook's, a 3.1 or 3.2 callback's)
 			// keeps its body there.
 			const body =
-				(byApi && cx.refSiblings) || (method !== "get" && method !== "head");
-			const ty = cx.withBase(base, () =>
+				(byApi && cx.version.refSiblings) ||
+				(method !== "get" && method !== "head");
+			const ty = cx.refs.withBase(base, () =>
 				operation(cx, operations, {
 					layers,
 					itemAt,
@@ -196,7 +199,7 @@ function itemLayers(cx: Ctx, raw: Value, itemAt: string): Layer[] {
 	const layers: Layer[] = [];
 	const seen = new Set<string>();
 	let cur = raw;
-	let base = cx.base;
+	let base = cx.refs.base;
 	for (;;) {
 		const item = objectAt(cur, itemAt, "a path item");
 		for (const [k] of item.entries) {
@@ -211,7 +214,7 @@ function itemLayers(cx: Ctx, raw: Value, itemAt: string): Layer[] {
 		layers.push({ item, base });
 		const r = item.str("$ref");
 		if (r === undefined) return layers;
-		const target = cx.withBase(base, () => cx.locate(r, itemAt));
+		const target = cx.docs.locate(r, base, itemAt);
 		cur = target.value;
 		base = target.base;
 	}
@@ -235,13 +238,13 @@ function itemOperations(
 ): [method: string, op: JsonObject, at: string][] {
 	const out: [string, JsonObject, string][] = [];
 	for (const method of METHODS) {
-		if (method === "query" && !cx.v32) continue;
+		if (method === "query" && !cx.version.v32) continue;
 		const op = item.get(method);
 		const at = child(itemAt, method);
 		if (op !== undefined)
 			out.push([method, objectAt(op, at, "an operation"), at]);
 	}
-	const more = cx.v32 ? item.get("additionalOperations") : undefined;
+	const more = cx.version.v32 ? item.get("additionalOperations") : undefined;
 	const moreAt = child(itemAt, "additionalOperations");
 	if (more !== undefined && !(more instanceof JsonObject))
 		throw new DiagError(moreAt, "additionalOperations must be an object");
@@ -271,7 +274,7 @@ type Param = [p: JsonObject, at: string, base: string, doc: string | undefined];
  * replaces the referenced one's in 3.1 and 3.2; 3.0 ignores a Reference Object's other fields.
  */
 function refDescription(cx: Ctx, raw: Value): string | undefined {
-	if (!cx.refSiblings || !(raw instanceof JsonObject)) return undefined;
+	if (!cx.version.refSiblings || !(raw instanceof JsonObject)) return undefined;
 	return raw.get("$ref") === undefined ? undefined : raw.str("description");
 }
 
@@ -312,7 +315,7 @@ function operation(
 	// Path-level parameters first; an operation parameter with the same in + name replaces it.
 	const params: Param[] = [];
 	for (const l of layers)
-		cx.withBase(l.base, () => collectParams(cx, params, l.item, itemAt));
+		cx.refs.withBase(l.base, () => collectParams(cx, params, l.item, itemAt));
 	collectParams(cx, params, o, at);
 	// Each template expression names a path parameter (OpenAPI requires it), which the call fills in.
 	for (const [, name] of (path ?? "").matchAll(/\{([^}]*)\}/g))
@@ -326,14 +329,14 @@ function operation(
 	const styles: Prop[] = [];
 	for (const loc of LOCATIONS) {
 		// `in: querystring` is OpenAPI 3.2.
-		if (loc === "querystring" && !cx.v32) continue;
+		if (loc === "querystring" && !cx.version.v32) continue;
 		const props: Prop[] = [];
 		const fields: StyledField[] = [];
 		for (const [p, pAt, base, pDoc] of params) {
 			if (p.str("in") !== loc) continue;
 			if (path !== undefined && loc !== "querystring")
 				fields.push(
-					cx.withBase(base, () => ({
+					cx.refs.withBase(base, () => ({
 						name: p.str("name") as string,
 						...paramStyle(cx, loc, p, pAt),
 					})),
@@ -343,7 +346,7 @@ function operation(
 			const optional = loc !== "path" && !required;
 			const whole = loc === "querystring";
 			const ty = cx.inMode(sent, () =>
-				cx.withBase(base, () => paramType(cx, p, pAt, "parameter")),
+				cx.refs.withBase(base, () => paramType(cx, p, pAt, "parameter")),
 			);
 			// The whole query string (3.2) is one value; its name is not sent.
 			if (whole) groups.push(documented(loc, ty, optional, pDoc));
@@ -365,7 +368,7 @@ function operation(
 	if (rawBody !== undefined && hasBody) {
 		const bodyAt = child(at, "requestBody");
 		const described = refDescription(cx, rawBody);
-		cx.derefIn(rawBody, bodyAt, (value) => {
+		cx.refs.derefIn(rawBody, bodyAt, (value) => {
 			const body = objectAt(value, bodyAt, "a request body");
 			if (body.get("content") === undefined)
 				throw new DiagError(bodyAt, "a request body must have content");
@@ -390,9 +393,10 @@ function operation(
 		// fetch sends no body with GET or HEAD, so the call cannot be the request a
 		// required body asks for. A 3.0 callback's is ignored, as OpenAPI 3.0 says.
 		const r = str(rawBody, "$ref");
-		const body = r === undefined ? rawBody : cx.tryLocate(r)?.value;
+		const body =
+			r === undefined ? rawBody : cx.docs.tryLocate(r, cx.refs.base)?.value;
 		if (get(body, "required") === true)
-			cx.warn(
+			cx.diags.warn(
 				child(at, "requestBody"),
 				"a required request body on GET or HEAD is left out: fetch cannot send one",
 			);
@@ -401,21 +405,21 @@ function operation(
 	const responses: Prop[] = [];
 	const rs = o.get("responses");
 	// OpenAPI 3.0 requires responses; 3.1 and 3.2 do not. Without them, none is typed.
-	if (rs === undefined && !cx.refSiblings)
-		cx.warn(at, "OpenAPI 3.0 requires responses; none is typed");
+	if (rs === undefined && !cx.version.refSiblings)
+		cx.diags.warn(at, "OpenAPI 3.0 requires responses; none is typed");
 	const base = child(at, "responses");
 	const statuses =
 		rs === undefined ? [] : objectAt(rs, base, "responses").entries;
 	// A Responses Object must have a response (OpenAPI 3.0 to 3.2); an extension is none.
 	if (rs !== undefined && statuses.every(([status]) => status.startsWith("x-")))
-		cx.warn(
+		cx.diags.warn(
 			base,
 			"OpenAPI requires at least one response code in responses; none is typed",
 		);
 	for (const [status, raw] of statuses) {
 		if (status.startsWith("x-")) continue; // a specification extension, not a status
 		const rAt = child(base, status);
-		const parts = cx.derefIn(raw, rAt, (value) => {
+		const parts = cx.refs.derefIn(raw, rAt, (value) => {
 			const r = objectAt(value, rAt, "a response");
 			const parts: Prop[] = [];
 			const h = cx.inMode(received, () => headers(cx, r, rAt));
@@ -439,7 +443,7 @@ function operation(
 		const named: Prop[] = [];
 		for (const [name, raw] of objectAt(callbacks, cbAt, "callbacks").entries) {
 			const nameAt = child(cbAt, name);
-			const items = cx.derefIn(raw, nameAt, (value) =>
+			const items = cx.refs.derefIn(raw, nameAt, (value) =>
 				pathItemsIn(
 					cx,
 					// A Callback Object may have specification extensions.
@@ -508,7 +512,7 @@ function collectParams(
 	arrayAt(owner.get("parameters"), base, "parameters").forEach((raw, i) => {
 		const pAt = child(base, String(i));
 		const described = refDescription(cx, raw);
-		cx.derefIn(raw, pAt, (p) => collectParam(cx, out, p, pAt, described));
+		cx.refs.derefIn(raw, pAt, (p) => collectParam(cx, out, p, pAt, described));
 	});
 }
 
@@ -536,7 +540,7 @@ function collectParam(
 		([q]) => q.str("in") === loc && same(q.str("name") as string),
 	);
 	// Its schema is converted later, against the document the parameter is in.
-	const param: Param = [p, pAt, cx.base, doc(p, described)];
+	const param: Param = [p, pAt, cx.refs.base, doc(p, described)];
 	if (slot >= 0) out[slot] = param;
 	else out.push(param);
 }
@@ -598,12 +602,12 @@ function paramStyle(
 	const scalar = scalarOnly(cx, s, new Set());
 	const rule = PARAM_STYLES[loc] as { fallback: string; styles: string[] };
 	const style = declared.style ?? rule.fallback;
-	if (!rule.styles.includes(style) || (style === "cookie" && !cx.v32))
+	if (!rule.styles.includes(style) || (style === "cookie" && !cx.version.v32))
 		return { scalar };
 	// allowReserved: in a query before 3.2; in 3.2 wherever the style percent-encodes.
 	const reserved =
 		declared.allowReserved === true &&
-		(cx.v32 ? loc !== "header" && style !== "cookie" : loc === "query");
+		(cx.version.v32 ? loc !== "header" && style !== "cookie" : loc === "query");
 	const literal = styleLiteral(style, declared.explode, reserved);
 	if (literal === undefined || literal === rule.fallback) return { scalar };
 	if (scalar && !reserved && !SCALAR_STYLES.has(style)) return { scalar };
@@ -627,7 +631,7 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 		const form = essence(mt) === "application/x-www-form-urlencoded";
 		if (!form && !essence(mt).startsWith("multipart/")) continue;
 		const styled =
-			form || (essence(mt) === "multipart/form-data" && cx.refSiblings);
+			form || (essence(mt) === "multipart/form-data" && cx.version.refSiblings);
 		const mAt = child(base, mt);
 		const style = mediaType(cx, raw, mAt, (m) => {
 			const encoding = m.get("encoding");
@@ -635,7 +639,7 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 			// multipart/form-data such parts are named by the Encoding Object's headers,
 			// which are not read: the client sends a form-data body from an object only.
 			const multipart =
-				!form && cx.v32 && essence(mt) !== "multipart/form-data";
+				!form && cx.version.v32 && essence(mt) !== "multipart/form-data";
 			const prefix = multipart ? m.get("prefixEncoding") : undefined;
 			const rest = multipart ? m.get("itemEncoding") : undefined;
 			if (prefix !== undefined || rest !== undefined) {
@@ -676,7 +680,9 @@ function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 						: fieldMedia(
 								cx,
 								contentType,
-								schema === undefined ? [] : [{ value: schema, base: cx.base }],
+								schema === undefined
+									? []
+									: [{ value: schema, base: cx.refs.base }],
 								true,
 							);
 				return media === undefined ? { name, scalar } : { name, scalar, media };
@@ -720,7 +726,7 @@ function positionalMedia(
 ): Ty | undefined {
 	const item = m.get("itemSchema");
 	const each: PartSchema[] =
-		item === undefined ? [] : [{ value: item, base: cx.base }];
+		item === undefined ? [] : [{ value: item, base: cx.refs.base }];
 	const [heads, tail] = partSchemas(cx, m.get("schema"));
 	const media = (enc: Value, eAt: string, schema: PartSchema | undefined) => {
 		const contentType = contentTypeOf(objectAt(enc, eAt, "an encoding"), eAt);
@@ -763,10 +769,10 @@ function partSchemas(
 	const r = str(s, "$ref");
 	if (r !== undefined) {
 		// The body's content, converted before, has resolved it.
-		const target = cx.tryLocate(r) as Located;
-		return cx.withBase(target.base, () => partSchemas(cx, target.value));
+		const target = cx.docs.tryLocate(r, cx.refs.base) as Located;
+		return cx.refs.withBase(target.base, () => partSchemas(cx, target.value));
 	}
-	const located = (value: Value): PartSchema => ({ value, base: cx.base });
+	const located = (value: Value): PartSchema => ({ value, base: cx.refs.base });
 	const prefix = get(s, "prefixItems");
 	const items = get(s, "items");
 	return [
@@ -791,7 +797,7 @@ function fieldMedia(
 	perItem: boolean,
 ): Ty | undefined {
 	const any = (ask: (s: Value) => boolean) =>
-		schemas.some((s) => cx.withBase(s.base, () => ask(s.value)));
+		schemas.some((s) => cx.refs.withBase(s.base, () => ask(s.value)));
 	if (any((s) => binaryAt(cx, s, perItem ? "part" : "item"))) return undefined;
 	const types = declared
 		.split(",")
@@ -833,8 +839,8 @@ function eachItem(
 	const r = str(written, "$ref");
 	if (r !== undefined) {
 		// The body's content, converted before, has resolved it.
-		const target = cx.tryLocate(r) as Located;
-		return cx.withBase(target.base, () => eachItem(cx, target.value, ask));
+		const target = cx.docs.tryLocate(r, cx.refs.base) as Located;
+		return cx.refs.withBase(target.base, () => eachItem(cx, target.value, ask));
 	}
 	const type = get(written, "type");
 	const array =
@@ -869,7 +875,7 @@ function formProperties(
 ): [Map<string, Value>, boolean] {
 	let s = written;
 	for (let r = str(s, "$ref"); r !== undefined; r = str(s, "$ref"))
-		s = cx.tryLocate(r)?.value;
+		s = cx.docs.tryLocate(r, cx.refs.base)?.value;
 	const named = get(s, "properties");
 	const props = new Map(named instanceof JsonObject ? named.entries : []);
 	return [props, get(s, "additionalProperties") === false];
@@ -982,14 +988,16 @@ function kindSchema(
 ): boolean {
 	const r = s.str("$ref");
 	if (r !== undefined) {
-		const target = cx.tryLocate(r);
+		const target = cx.docs.tryLocate(r, cx.refs.base);
 		if (
 			target !== undefined &&
-			cx.withBase(target.base, () => onlyKind(cx, target.value, json, seen))
+			cx.refs.withBase(target.base, () =>
+				onlyKind(cx, target.value, json, seen),
+			)
 		)
 			return true;
 		// OpenAPI 3.0 ignores the keywords beside a $ref.
-		if (!cx.refSiblings) return false;
+		if (!cx.version.refSiblings) return false;
 	}
 	// A value of the kind asked: null is left out of a form, so it is either.
 	const ofKind = (v: Value) => v === null || isComposite(v) === json;
@@ -1080,8 +1088,8 @@ function mediaType<T>(
 	f: (m: JsonObject) => T,
 ): T {
 	const media = (m: Value) => f(objectAt(m, at, "a media type"));
-	if (!cx.v32) return media(raw);
-	return cx.derefIn(raw, at, media);
+	if (!cx.version.v32) return media(raw);
+	return cx.refs.derefIn(raw, at, media);
 }
 
 /** `v` as an object, or an error: `what` (`a response`) must be one. */
@@ -1114,7 +1122,7 @@ function headers(cx: Ctx, response: JsonObject, at: string): Ty | undefined {
 		if (name.toLowerCase() === "content-type") continue;
 		const hAt = child(base, name);
 		const described = refDescription(cx, raw);
-		cx.derefIn(raw, hAt, (value) => {
+		cx.refs.derefIn(raw, hAt, (value) => {
 			const h = objectAt(value, hAt, "a header");
 			props.push(
 				documented(
@@ -1172,7 +1180,7 @@ function content(
 		// their fields, others as they are.
 		const value = essence(mt) === "text/event-stream" ? EVENT : UNKNOWN;
 		const ty = mediaType(cx, raw, mAt, (m) => {
-			const item = cx.v32 ? m.get("itemSchema") : undefined;
+			const item = cx.version.v32 ? m.get("itemSchema") : undefined;
 			// A multipart item is a part.
 			const itemTy =
 				item === undefined
@@ -1191,7 +1199,7 @@ function content(
 		// and sends; a multipart request body there is sent from an object, by name.
 		const untyped =
 			sequential &&
-			!cx.v32 &&
+			!cx.version.v32 &&
 			(clientReads || !essence(mt).startsWith("multipart/"));
 		const text =
 			isTextMedia(mt) || (clientReads && isFormMedia(mt) && !sequential);

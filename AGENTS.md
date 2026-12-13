@@ -46,7 +46,12 @@ pnpm build      # dist/
 | `src/index.ts`                               | `generate`: parse, convert both views, reject cycles TypeScript rejects, read references' kinds, name, render  |
 | `src/json.ts`                                | JSON parser keeping key order and number notation, rejecting repeated keys; JSON Pointer helpers               |
 | `src/yaml.ts`                                | YAML 1.2 → the same values (via `yaml`)                                                                        |
-| `src/pointer.ts`                             | `Ctx`: `$ref` / `$dynamicRef` resolution and look-through, base URI, view, hoisting, aliasing, warnings        |
+| `src/ctx.ts`                                 | `Ctx`: the parts below, and the conversion's state: view, position (raw body, part), the schemas around one    |
+| `src/version.ts`                             | `Version`: what the OpenAPI version and the options say a schema is; 3.0 Schema Objects                        |
+| `src/documents.ts`                           | `Documents`: the documents read, their `$id`s and anchors; what a `$ref` reaches from a base URI               |
+| `src/resolver.ts`                            | `Resolver`: base URI and dynamic scope; `$ref` / `$dynamicRef` look-through from there                         |
+| `src/components.ts`                          | `Components`: component keys, aliases (a component that is only a `$ref`), schemas hoisted from other files    |
+| `src/diag.ts`                                | `DiagError`; `Diagnostics`: the warnings and notes a conversion raises                                         |
 | `src/vocab.ts`                               | the schema keywords kanagata reads, each classified once; the lists readers ask for derive from it             |
 | `src/schema.ts`                              | JSON Schema → `Ty`: entry points, the parts of a schema, references, the type of each kind                     |
 | `src/kinds.ts`                               | which kinds of value a schema is, the values of a kind its keywords say; how other kinds pass a member         |

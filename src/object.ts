@@ -6,12 +6,12 @@
 // by the strings it admits (`propertyKeys`); `minProperties` / `maxProperties` count the
 // properties of a closed object (`counted`).
 
-import { JsonObject, stringsIn, type Value } from "./json.ts";
+import type { Ctx } from "./ctx.ts";
+import { child, JsonObject, stringsIn, type Value } from "./json.ts";
 import { closedKeys, forbid, valueKeys } from "./keys.ts";
 import { widen } from "./kinds.ts";
 import { accepts } from "./not.ts";
 import { count, matches } from "./number.ts";
-import { type Ctx, child } from "./pointer.ts";
 import { type Reading, schema, schemaDoc } from "./schema.ts";
 import {
 	admits,
@@ -150,7 +150,7 @@ export function propertyNamesParts(
 			(lengths.length > 0 ||
 				(pattern !== undefined && valueType(pattern) === undefined)))
 	)
-		cx.warn(
+		cx.diags.warn(
 			child(at, "propertyNames"),
 			"propertyNames cannot be expressed in TypeScript; ignored",
 		);
@@ -160,7 +160,7 @@ export function propertyNamesParts(
 		)
 	)
 		for (const key of lengths)
-			cx.warn(
+			cx.diags.warn(
 				child(child(at, "propertyNames"), key),
 				`${key} cannot be expressed in TypeScript; ignored`,
 			);
@@ -460,11 +460,14 @@ function sortPatterns(d: Draft): void {
 	});
 	// Past the keys kanagata keys an object type by, no template says them.
 	const over = keyTotal(keying.flat().map((t) => t.key)) > MAX_KEYS;
-	if (over) d.cx.info(child(d.at, "patternProperties"), MANY_KEYED);
+	if (over) d.cx.diags.info(child(d.at, "patternProperties"), MANY_KEYED);
 	for (const [i, [pattern, ty]] of d.patterns.entries()) {
 		const keys = patternType(pattern);
 		if (tooManyStrings(pattern))
-			d.cx.info(child(child(d.at, "patternProperties"), pattern), MANY_KEYS);
+			d.cx.diags.info(
+				child(child(d.at, "patternProperties"), pattern),
+				MANY_KEYS,
+			);
 		if (keys === undefined || (over && (keying[i] as Template[]).length > 0))
 			d.unwritten.push({ pattern, ty });
 		else if (keys.kind === "string") d.everyKey.push(ty);
@@ -586,7 +589,7 @@ function keyedObject(d: Draft, keys: Ty): Ty {
 			? [k.t]
 			: own.map((n) => meet(n, k.t));
 		if (both.some((m) => m === "many"))
-			d.cx.info(
+			d.cx.diags.info(
 				child(child(d.at, "patternProperties"), k.pattern),
 				manyNote(MAX_VALUES, "keys", "typed by the pattern's keys"),
 			);
@@ -636,7 +639,7 @@ function keyedObject(d: Draft, keys: Ty): Ty {
 	if (keyTotal(out.map((s) => s.key)) <= MAX_KEYS)
 		return { kind: "map", props, keyed: out };
 	// Past the keys kanagata keys an object type by, any key has their types.
-	d.cx.info(child(d.at, "propertyNames"), MANY_KEYED);
+	d.cx.diags.info(child(d.at, "propertyNames"), MANY_KEYED);
 	return {
 		kind: "map",
 		props,
@@ -722,7 +725,7 @@ function counted(d: Draft, props: Prop[], closed = true): Ty {
 		if (choices(optional.length, size, most) <= most)
 			parts.push(union(subsets(optional, size).map(f)));
 		else
-			d.cx.info(
+			d.cx.diags.info(
 				child(d.at, key),
 				manyNote(
 					MAX_WRITTEN,

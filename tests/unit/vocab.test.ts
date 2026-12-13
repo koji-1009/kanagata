@@ -9,8 +9,10 @@ test("every keyword is classified once", () => {
 	assert.deepEqual(repeated, []);
 });
 
-/** The modules that read schemas by their keywords (operation.ts and pointer.ts read OpenAPI fields too). */
+/** The modules that read schemas by their keywords (operation.ts, documents.ts and components.ts read OpenAPI fields too). */
 const READERS = [
+	"version.ts",
+	"resolver.ts",
 	"schema.ts",
 	"kinds.ts",
 	"keys.ts",

@@ -6,6 +6,7 @@
 // a list (`refuted`, `excluded`). Whether a schema admits a literal is decided
 // by its keywords where they say (`accepts`).
 
+import type { Ctx } from "./ctx.ts";
 import {
 	get,
 	JsonNumber,
@@ -16,7 +17,6 @@ import {
 } from "./json.ts";
 import { leftOutKeys } from "./keys.ts";
 import { admitting, count } from "./number.ts";
-import type { Ctx } from "./pointer.ts";
 import { regex } from "./template.ts";
 import {
 	absent,
@@ -165,18 +165,18 @@ export function refuted(
 	if (cond === false) return UNKNOWN;
 	// true, and anything else read as a schema that admits every value.
 	if (!(cond instanceof JsonObject)) return NEVER;
-	return cx.inOwnResource(cond, () => {
+	return cx.refs.inOwnResource(cond, () => {
 		const here = left && new Set([...left, ...leftOutKeys(cx, cond)]);
 		// One reached again on the way to it is not said.
 		const terms = [
-			...cx.pathTargets(
+			...cx.refs.pathTargets(
 				cond,
 				seen,
 				(t, path) => refuted(cx, t.value, parents, path, here),
 				undefined,
 			),
 		];
-		if (cx.readsSiblings(cond))
+		if (cx.version.readsSiblings(cond))
 			for (const [k, x] of cond.entries)
 				if (!idle(cond, k) && !REFS.has(k))
 					terms.push(leaves(cx, cond, k, x, parents, seen, here));
@@ -287,12 +287,12 @@ function declared(
 				: out.filter((x) => values.some((y) => sameValue(x, y)));
 	};
 	for (const s of schemas)
-		cx.inOwnResource(s, () => {
+		cx.refs.inOwnResource(s, () => {
 			// Only `if` asks (3.1 and later), so the keywords next to a $ref are read.
 			meet(listed(cx, get(get(s, "properties"), key), new Set()));
 			const allOf = get(s, "allOf");
 			if (Array.isArray(allOf)) meet(declared(cx, allOf, key, seen));
-			for (const values of cx.eachTarget(s, seen, (t) =>
+			for (const values of cx.refs.eachTarget(s, seen, (t) =>
 				declared(cx, [t.value], key, seen),
 			))
 				meet(values);
@@ -311,8 +311,8 @@ export function listed(
 	seen: Set<string>,
 ): Value[] | undefined {
 	if (!(s instanceof JsonObject)) return undefined;
-	const values = cx.inOwnResource(s, () => {
-		for (const values of cx.eachTarget(s, seen, (t) =>
+	const values = cx.refs.inOwnResource(s, () => {
+		for (const values of cx.refs.eachTarget(s, seen, (t) =>
 			listed(cx, t.value, seen),
 		))
 			if (values !== undefined) return values;
@@ -337,9 +337,9 @@ export function listed(
  * ignores; or anywhere with `looseNullable` (see `parts`).
  */
 const nullAdded = (cx: Ctx, s: JsonObject): boolean =>
-	!cx.refSiblings &&
+	!cx.version.refSiblings &&
 	s.get("nullable") === true &&
-	(cx.looseNullable ||
+	(cx.version.looseNullable ||
 		(s.get("type") !== undefined &&
 			s.get("enum") === undefined &&
 			s.get("$ref") === undefined));
@@ -374,8 +374,8 @@ const ARRAY_KEYWORDS = new Set(onlyOf("array"));
  */
 export function accepts(cx: Ctx, s: JsonObject, x: Value): boolean | undefined {
 	const kind = jsonKind(x);
-	const nullable = !cx.refSiblings && s.get("nullable") === true;
-	if (x === null && nullable && cx.looseNullable) return true;
+	const nullable = !cx.version.refSiblings && s.get("nullable") === true;
+	if (x === null && nullable && cx.version.looseNullable) return true;
 	let decided = true;
 	for (const [k, y] of s.entries) {
 		if (idle(s, k) || VALUE_KEYWORDS.has(k)) continue;

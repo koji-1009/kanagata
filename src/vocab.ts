@@ -47,7 +47,7 @@ export type Keyword =
 			readonly conditional?: true;
 			readonly makes?: "type" | "member";
 	  }
-	/** Reaches another schema for the same value (see `Ctx.reached`). */
+	/** Reaches another schema for the same value (see `Documents.reached`). */
 	| { readonly is: "reference" }
 	/**
 	 * Names a schema resource, an anchor or the dialect. `holds`: schemas by name that only
@@ -332,7 +332,7 @@ export const SUBSCHEMAS: ReadonlyMap<string, Holds> = new Map(
 /**
  * The keywords kanagata reads for what they say that a 3.0 Schema Object does not define:
  * JSON Schema keywords OpenAPI 3.0 leaves unsupported. In a 3.0 document they say nothing,
- * as a keyword kanagata does not know says nothing (see `Ctx.schemaObject`). No other 3.0
+ * as a keyword kanagata does not know says nothing (see `Version.schemaObject`). No other 3.0
  * object has a field of these names; the annotations, which say nothing anyway, are left
  * in (`examples` is a field of a 3.0 Parameter Object).
  */

@@ -1,18 +1,14 @@
 // Generate TypeScript declarations from OpenAPI 3.0 / 3.1 / 3.2 (JSON or YAML).
 
+import type { Hoisted } from "./components.ts";
+import { Ctx } from "./ctx.ts";
+import { type Diag, DiagError } from "./diag.ts";
+import { decodes } from "./documents.ts";
 import { type Decl, render } from "./emit.ts";
 import { GenerateError } from "./error.ts";
 import { inputNames, typeNames } from "./ident.ts";
-import { get, JsonObject, parse, type Value } from "./json.ts";
+import { child, get, JsonObject, parse, type Value } from "./json.ts";
 import { paths } from "./operation.ts";
-import {
-	Ctx,
-	child,
-	type Diag,
-	DiagError,
-	decodes,
-	type Hoisted,
-} from "./pointer.ts";
 import { readDialect, schema, schemaDoc } from "./schema.ts";
 import {
 	admitsAny,
@@ -36,8 +32,8 @@ import {
 } from "./ty.ts";
 import { parseYaml } from "./yaml.ts";
 
+export type { Diag } from "./diag.ts";
 export { GenerateError } from "./error.ts";
-export type { Diag } from "./pointer.ts";
 
 /**
  * Generated declarations, the warnings raised on the way, and notes of the parts typed
@@ -106,19 +102,19 @@ export function generate(
 	const cx: Ctx = new Ctx(
 		root,
 		new Set(schemas.map(([k]) => k)),
-		// 3.1 and 3.2 Schema Objects are JSON Schema 2020-12.
-		!(root.get("openapi") as string).startsWith("3.0."),
 		source && {
 			url: source.url,
 			load: (url) => loadText(cx, url, source.read(url)),
 		},
-		options.looseNullable === true,
-		options.binaryFormat === true,
+		{
+			looseNullable: options.looseNullable === true,
+			binaryFormat: options.binaryFormat === true,
+		},
 	);
 
 	// The default $schema of the document's schemas (3.1, 3.2).
 	const dialect = root.get("jsonSchemaDialect");
-	if (cx.refSiblings && dialect !== undefined)
+	if (cx.version.refSiblings && dialect !== undefined)
 		readDialect("#/jsonSchemaDialect", dialect);
 
 	// Whether what is built meets a reference in an intersection (see `refKinds`).
@@ -140,10 +136,13 @@ export function generate(
 		]);
 		return { key, value, at, read, write, met };
 	});
-	for (let i = 0; i < cx.hoisted.length; i++) {
-		const { key, value, base, where } = cx.hoisted[i] as Hoisted;
+	const { hoisted } = cx.components;
+	for (let i = 0; i < hoisted.length; i++) {
+		const { key, value, base, where } = hoisted[i] as Hoisted;
 		const view = (mode: View) =>
-			cx.withBase(base, () => cx.inMode(mode, () => schema(cx, value, where)));
+			cx.refs.withBase(base, () =>
+				cx.inMode(mode, () => schema(cx, value, where)),
+			);
 		const [[read, write], met] = meeting(() => [view("read"), view("write")]);
 		converted.push({ key, value, at: where, read, write, met });
 	}
@@ -156,7 +155,7 @@ export function generate(
 	// the type is declared.
 	const kinds = (t: Ty, at: string): Ty => {
 		const [built, left] = leavingOut(() => refKinded(t));
-		if (left) cx.info(at, COMBINATIONS_LEFT_OUT);
+		if (left) cx.diags.info(at, COMBINATIONS_LEFT_OUT);
 		return built;
 	};
 	const kinded = (t: Ty, at: string) => (pathsMet ? kinds(t, at) : t);
@@ -208,7 +207,11 @@ export function generate(
 	};
 
 	const code = render({ ...ops, schemas: index, decls }, name, options.version);
-	return { code, warnings: [...read, ...cx.warnings], infos: cx.infos };
+	return {
+		code,
+		warnings: [...read, ...cx.diags.warnings],
+		infos: cx.diags.infos,
+	};
 }
 
 /**
@@ -230,11 +233,11 @@ function checkSource(url: string): void {
 
 /** Parses another document; its problems are located in that file (`defs/a.yaml:3:1`, `defs/a.yaml#/b`). */
 function loadText(cx: Ctx, url: string, text: string): Value {
-	const file = cx.where(url);
+	const file = cx.docs.where(url);
 	const warnings: Diag[] = [];
 	try {
 		const doc = parseText(text, warnings);
-		for (const w of warnings) cx.warn(`${file}${w.at}`, w.msg);
+		for (const w of warnings) cx.diags.warn(`${file}${w.at}`, w.msg);
 		return doc;
 	} catch (e) {
 		// A problem at a node is located by its pointer in that file; a syntax error, by line and column.

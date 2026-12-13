@@ -11,7 +11,12 @@
 // (keys and object types), not.ts (`not` and `if`), oneof.ts, unevaluated.ts, number.ts.
 
 import { isBinaryMedia } from "./client.ts";
+import type { Hoisted } from "./components.ts";
+import type { Ctx, RawPosition } from "./ctx.ts";
+import { DiagError } from "./diag.ts";
+import type { Located } from "./documents.ts";
 import {
+	child,
 	escapeToken,
 	get,
 	JsonObject,
@@ -69,13 +74,6 @@ import {
 	readsKeys,
 } from "./object.ts";
 import { booleansListed, oneOfMembers } from "./oneof.ts";
-import {
-	type Ctx,
-	child,
-	DiagError,
-	type Hoisted,
-	type RawPosition,
-} from "./pointer.ts";
 import { wideForSize } from "./template.ts";
 import {
 	absent,
@@ -145,7 +143,7 @@ const OAS_DIALECTS = [
 
 /** Converts a schema. */
 export function schema(cx: Ctx, written: Value, at: string): Ty {
-	const v = cx.schemaObject(written, at);
+	const v = cx.version.schemaObject(written, at);
 	if (v === false) return NEVER;
 	if (!(v instanceof JsonObject)) return UNKNOWN; // true, or not a schema
 	const dialect = v.get("$schema");
@@ -157,7 +155,7 @@ export function schema(cx: Ctx, written: Value, at: string): Ty {
 		return cx.inSchema(() =>
 			cx.withRaw(undefined, () => {
 				// Most schemas are no resource of their own: they are read where they are.
-				return cx.inOwnResource(v, () => convert(cx, v, at));
+				return cx.refs.inOwnResource(v, () => convert(cx, v, at));
 			}),
 		);
 	} finally {
@@ -176,7 +174,7 @@ export function binaryAt(
 	seen = new Set<string>(),
 ): boolean {
 	if (!(v instanceof JsonObject)) return false;
-	return cx.inOwnResource(v, () => bytesIn(cx, v, pos, seen));
+	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, seen));
 }
 
 function bytesIn(
@@ -186,12 +184,12 @@ function bytesIn(
 	seen: Set<string>,
 ): boolean {
 	if (
-		cx
+		cx.refs
 			.eachTarget(v, seen, (t) => binaryAt(cx, t.value, pos, seen))
 			.some(Boolean)
 	)
 		return true;
-	if (!cx.readsSiblings(v)) return false;
+	if (!cx.version.readsSiblings(v)) return false;
 	if (members(v).some((m) => binaryAt(cx, m, pos, seen))) return true;
 	const prefix = v.get("prefixItems");
 	// The items of a part by name, or of a multipart body that is an array, are parts.
@@ -232,19 +230,19 @@ function resolveRefs(
 ): void {
 	if (!(v instanceof JsonObject)) return;
 	const follow = (r: string): void => {
-		const target = cx.locate(r, at);
-		if (seen.has(target.uri) || cx.componentKey(target.value) !== undefined)
+		const target = cx.docs.locate(r, cx.refs.base, at);
+		if (seen.has(target.uri) || cx.components.key(target.value) !== undefined)
 			return;
 		seen.add(target.uri);
-		cx.inTarget(target, () =>
+		cx.refs.inTarget(target, () =>
 			resolveRefs(cx, target.value, target.where, seen),
 		);
 	};
-	cx.inOwnResource(v, () => {
+	cx.refs.inOwnResource(v, () => {
 		const r = v.str("$ref");
 		if (r !== undefined) follow(r);
 		// In 3.0 the keywords next to $ref are ignored.
-		if (!cx.readsSiblings(v)) return;
+		if (!cx.version.readsSiblings(v)) return;
 		const dr = v.str("$dynamicRef");
 		if (dr !== undefined) follow(dr);
 		for (const [k, x] of v.entries) {
@@ -328,7 +326,8 @@ export function doc(
  * `deprecated` among them, as OpenAPI 3.0 says.
  */
 export function schemaDoc(cx: Ctx, v: Value): string | undefined {
-	if (!(v instanceof JsonObject) || !cx.readsSiblings(v)) return undefined;
+	if (!(v instanceof JsonObject) || !cx.version.readsSiblings(v))
+		return undefined;
 	return doc(v);
 }
 
@@ -351,7 +350,7 @@ function referenced(cx: Ctx, v: JsonObject, ref: string, at: string): Ty {
 	// written without anyway (`leftOutTarget` leaves them aside).
 	const beside = leftOutGroup(cx, v);
 	return cx.withAround(
-		cx.readsSiblings(v) ? v : undefined,
+		cx.version.readsSiblings(v) ? v : undefined,
 		() => leftOutTarget(cx, ref, at, beside) ?? reference(cx, ref, at),
 	);
 }
@@ -368,14 +367,14 @@ function leftOutTarget(
 	group: ReadonlySet<string>,
 ): Ty | undefined {
 	if (group.size === 0) return undefined;
-	const target = cx.locate(r, at);
+	const target = cx.docs.locate(r, cx.refs.base, at);
 	const { value, uri, where } = target;
-	const named = cx.inTarget(target, () => namedKeys(cx, value));
-	const own = cx.inTarget(target, () => leftOutKeys(cx, value));
+	const named = cx.refs.inTarget(target, () => namedKeys(cx, value));
+	const own = cx.refs.inTarget(target, () => leftOutKeys(cx, value));
 	if (!named.some((k) => group.has(k) && !own.has(k)) || !cx.enter(uri))
 		return undefined;
 	try {
-		return cx.inTarget(target, () =>
+		return cx.refs.inTarget(target, () =>
 			cx.withLeftOut([value], group, () => schema(cx, value, where)),
 		);
 	} finally {
@@ -392,17 +391,17 @@ function leftOutTarget(
  */
 function parts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 	const [t, left] = leavingOut(() => ownParts(cx, v, at, read));
-	if (left) cx.info(at, COMBINATIONS_LEFT_OUT);
+	if (left) cx.diags.info(at, COMBINATIONS_LEFT_OUT);
 	return t;
 }
 
 function ownParts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
-	const nullable = !cx.refSiblings && v.get("nullable") === true;
-	const loose = nullable && cx.looseNullable;
+	const nullable = !cx.version.refSiblings && v.get("nullable") === true;
+	const loose = nullable && cx.version.looseNullable;
 	const r = v.str("$ref");
 	// In 3.1 (JSON Schema 2020-12) the keywords next to $ref apply too; in 3.0 they are
 	// ignored, nullable among them unless loose.
-	if (r !== undefined && !cx.readsSiblings(v)) {
+	if (r !== undefined && !cx.version.readsSiblings(v)) {
 		const t = referenced(cx, v, r, at);
 		return loose ? union([t, NULL]) : t;
 	}
@@ -453,13 +452,13 @@ function ownParts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 function noteSizes(cx: Ctx, v: JsonObject, at: string): void {
 	const pattern = v.str("pattern");
 	if (pattern !== undefined && wideForSize(pattern))
-		cx.info(
+		cx.diags.info(
 			child(at, "pattern"),
 			manyNote(MAX_VALUES, "strings", "typed wider"),
 		);
 	const most = boundsPast(v);
 	if (most !== undefined)
-		cx.info(
+		cx.diags.info(
 			at,
 			manyNote(
 				most,
@@ -472,9 +471,9 @@ function noteSizes(cx: Ctx, v: JsonObject, at: string): void {
 			? x.length > MAX_ITEMS || x.some(long)
 			: x instanceof JsonObject && x.entries.some(([, y]) => long(y));
 	const array = manyNote(MAX_ITEMS, "items", "typed as an array");
-	if (long(v.get("const"))) cx.info(child(at, "const"), array);
+	if (long(v.get("const"))) cx.diags.info(child(at, "const"), array);
 	const e = v.get("enum");
-	if (Array.isArray(e) && e.some(long)) cx.info(child(at, "enum"), array);
+	if (Array.isArray(e) && e.some(long)) cx.diags.info(child(at, "enum"), array);
 }
 
 /** Whether a type is of values other than objects, which have no keys. */
@@ -533,8 +532,8 @@ function referenceParts(
 	const out: Ty[] = [];
 	const target = (to: string, t: Ty) => {
 		const [met] = admitted([v], [t]) as [Ty];
-		return cx.onlyTarget(v) === undefined
-			? passingTarget(cx, v, cx.locate(to, at), met)
+		return cx.refs.onlyTarget(v) === undefined
+			? passingTarget(cx, v, cx.docs.locate(to, cx.refs.base, at), met)
 			: met;
 	};
 	const r = v.str("$ref");
@@ -543,7 +542,9 @@ function referenceParts(
 	// one of that name in the outermost resource the value was reached through.
 	const dr = v.str("$dynamicRef");
 	if (dr !== undefined) {
-		const to = cx.dynamicAnchorOf(cx.locate(dr, at)) ?? dr;
+		const { base, scope } = cx.refs;
+		const found = cx.docs.locate(dr, base, at);
+		const to = cx.docs.dynamicAnchorOf(found, scope) ?? dr;
 		out.push(target(to, referenced(cx, v, to, at)));
 	}
 	return out;
@@ -636,7 +637,7 @@ function choiceParts(
 		// another is left wider for it.
 		for (const [i, t] of each.entries())
 			if (t.kind === "never" && !unsaid.has(i))
-				cx.matchesNowhere(
+				cx.diags.matchesNowhere(
 					cx.memberKey(child(child(at, key), String(i)), group, v),
 				);
 		out.push(union(each));
@@ -679,13 +680,15 @@ function countsPast(
 	seen = new Set<string>(),
 ): void {
 	if (!(cond instanceof JsonObject)) return;
-	cx.inOwnResource(cond, () => {
-		cx.eachTarget(cond, seen, (t) => countsPast(cx, t.value, t.where, seen));
-		if (!cx.readsSiblings(cond)) return;
+	cx.refs.inOwnResource(cond, () => {
+		cx.refs.eachTarget(cond, seen, (t) =>
+			countsPast(cx, t.value, t.where, seen),
+		);
+		if (!cx.version.readsSiblings(cond)) return;
 		for (const k of ["minItems", "maxItems"]) {
 			const n = count(cond, k);
 			if (n !== undefined && refutedPast(k, n))
-				cx.info(child(at, k), MANY_ITEMS);
+				cx.diags.info(child(at, k), MANY_ITEMS);
 		}
 		for (const key of ["allOf", "anyOf", "oneOf"]) {
 			const members = cond.get(key);
@@ -717,11 +720,11 @@ function conditionalParts(
 	if (said !== undefined) countsPast(cx, cond, child(at, "if"));
 	const otherwise = v.get("else") ?? true;
 	if (said === undefined && otherwise === true) {
-		cx.ifIgnored(child(at, "if"));
+		cx.diags.ifIgnored(child(at, "if"));
 		for (const key of CONDITIONAL) resolveRefs(cx, v.get(key), child(at, key));
 		return [];
 	}
-	if (said === undefined) cx.elseRead(child(at, "if"));
+	if (said === undefined) cx.diags.elseRead(child(at, "if"));
 	const not = said ?? UNKNOWN;
 	const branches = [cond, v.get("then") ?? true, v.get("else") ?? true];
 	const [i, t, e] = membersIn(cx, v, branches, group, at, CONDITIONAL).map(
@@ -762,7 +765,7 @@ function exclusions(
 		if (values !== undefined) out.push({ at: child(at, "not"), values });
 	}
 	for (const [i, m] of (Array.isArray(all) ? all : []).entries())
-		if (m instanceof JsonObject && cx.readsSiblings(m))
+		if (m instanceof JsonObject && cx.version.readsSiblings(m))
 			out.push(
 				...exclusions(cx, m, child(child(at, "allOf"), String(i)), [
 					v,
@@ -822,13 +825,13 @@ function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 		const whole = stay.length > 0 && !members.some(lists);
 		// A member's type gave its own warnings: those this type does not give are taken back.
 		if (src.at !== child(at, "not")) {
-			if (!whole) cx.unwarn(src.at, NOT_IGNORED);
+			if (!whole) cx.diags.unwarn(src.at, NOT_IGNORED);
 			for (const x of src.values)
 				if (whole || !stay.includes(x))
-					cx.unwarn(`${src.at}/${x.at}`, VALUE_KEPT);
+					cx.diags.unwarn(`${src.at}/${x.at}`, VALUE_KEPT);
 		}
-		if (whole) cx.warn(src.at, NOT_IGNORED);
-		else for (const x of stay) cx.warn(`${src.at}/${x.at}`, VALUE_KEPT);
+		if (whole) cx.diags.warn(src.at, NOT_IGNORED);
+		else for (const x of stay) cx.diags.warn(`${src.at}/${x.at}`, VALUE_KEPT);
 	}
 	return kept;
 }
@@ -843,8 +846,8 @@ function withAllOf(
 	v: JsonObject,
 	seen = new Set<string>(),
 ): JsonObject[] {
-	const out = cx.readsSiblings(v) ? [v] : [];
-	for (const reached of cx.eachTarget(v, seen, (t) =>
+	const out = cx.version.readsSiblings(v) ? [v] : [];
+	for (const reached of cx.refs.eachTarget(v, seen, (t) =>
 		t.value instanceof JsonObject ? withAllOf(cx, t.value, seen) : [],
 	))
 		out.push(...reached);
@@ -889,10 +892,13 @@ function choicesAdmitting(cx: Ctx, schemas: JsonObject[]): (t: Ty) => boolean {
 
 /** The schema a reference's key names: a component, or one hoisted from another file. */
 function componentSchema(cx: Ctx, key: string): Value | undefined {
-	if (!cx.schemas.has(key))
-		return (cx.hoisted.find((h) => h.key === key) as Hoisted).value;
-	const raw = get(get(get(cx.root, "components"), "schemas"), key) as Value;
-	return cx.schemaObject(raw, child(SCHEMA_PREFIX.slice(0, -1), key));
+	if (!cx.components.keys.has(key))
+		return (cx.components.hoisted.find((h) => h.key === key) as Hoisted).value;
+	const raw = get(
+		get(get(cx.docs.root, "components"), "schemas"),
+		key,
+	) as Value;
+	return cx.version.schemaObject(raw, child(SCHEMA_PREFIX.slice(0, -1), key));
 }
 
 /**
@@ -923,7 +929,7 @@ function arrayTargets(cx: Ctx, out: Ty[], at: string): Ty[] {
 	);
 	const refs = out.filter(
 		(t): t is Extract<Ty, { kind: "ref" }> =>
-			t.kind === "ref" && cx.schemas.has(t.schema),
+			t.kind === "ref" && cx.components.keys.has(t.schema),
 	);
 	if (refs.length + arrays.length < 2) return [];
 	const targets: Arrays[] = [];
@@ -937,17 +943,22 @@ function arrayTargets(cx: Ctx, out: Ty[], at: string): Ty[] {
 
 /** The arrays of a component that names arrays, through the components it is a `$ref` to. */
 function arrayOf(cx: Ctx, name: string, at: string): Arrays | undefined {
-	const located = cx.withBase(cx.documentBase, () =>
-		cx.locate(SCHEMA_PREFIX + escapeToken(name), at),
+	const located = cx.docs.locate(
+		SCHEMA_PREFIX + escapeToken(name),
+		cx.docs.documentBase,
+		at,
 	);
 	const { value, uri, where } = located;
 	// Only a schema that names arrays has array types; others are not converted for them.
-	if (!cx.inTarget(located, () => namesArrays(cx, value)) || !cx.enter(uri))
+	if (
+		!cx.refs.inTarget(located, () => namesArrays(cx, value)) ||
+		!cx.enter(uri)
+	)
 		return undefined;
 	try {
 		return arraysIn(
 			cx,
-			cx.inTarget(located, () => schema(cx, value, where)),
+			cx.refs.inTarget(located, () => schema(cx, value, where)),
 			at,
 		);
 	} finally {
@@ -958,7 +969,7 @@ function arrayOf(cx: Ctx, name: string, at: string): Arrays | undefined {
 /** The arrays of a type: an array or tuple, those of a component it refers to, or those among a union's members. */
 function arraysIn(cx: Ctx, t: Ty, at: string): Arrays | undefined {
 	if (t.kind === "array" || t.kind === "tuple") return { ty: t, rest: [] };
-	if (t.kind === "ref" && cx.schemas.has(t.schema))
+	if (t.kind === "ref" && cx.components.keys.has(t.schema))
 		return arrayOf(cx, t.schema, at);
 	if (t.kind !== "union") return undefined;
 	const arrays: Ty[] = [];
@@ -985,7 +996,7 @@ function namesArrays(
 	seen: ReadonlySet<string> = new Set(),
 ): boolean {
 	if (!(v instanceof JsonObject)) return false;
-	return cx.inOwnResource(v, () => ownNamesArrays(cx, v, seen));
+	return cx.refs.inOwnResource(v, () => ownNamesArrays(cx, v, seen));
 }
 
 function ownNamesArrays(
@@ -993,11 +1004,11 @@ function ownNamesArrays(
 	v: JsonObject,
 	seen: ReadonlySet<string>,
 ): boolean {
-	const viaRef = cx
+	const viaRef = cx.refs
 		.pathTargets(v, seen, (t, path) => namesArrays(cx, t.value, path))
 		.some(Boolean);
 	// In 3.0 the keywords next to $ref are ignored.
-	if (viaRef || !cx.readsSiblings(v)) return viaRef;
+	if (viaRef || !cx.version.readsSiblings(v)) return viaRef;
 	const type = v.get("type");
 	if (type === "array" || (Array.isArray(type) && type.includes("array")))
 		return true;
@@ -1068,7 +1079,7 @@ function matchedOne(
 	let written = 0;
 	for (let length = from; length <= n; length++) written += length * length;
 	if (written > MAX_WRITTEN) {
-		cx.info(
+		cx.diags.info(
 			child(at, "contains"),
 			manyNote(
 				MAX_WRITTEN,
@@ -1110,7 +1121,7 @@ function containsParts(cx: Ctx, v: JsonObject, at: string): Ty[] {
 		// A count of more items than kanagata writes a tuple of is not typed, as in `array`.
 		const fits = (key: string, n: number): boolean => {
 			if (n <= MAX_ITEMS) return true;
-			cx.info(child(at, key), MANY_ITEMS);
+			cx.diags.info(child(at, key), MANY_ITEMS);
 			return false;
 		};
 		// The arrays of min items or more.
@@ -1142,12 +1153,12 @@ function containsParts(cx: Ctx, v: JsonObject, at: string): Ty[] {
 			// minContains 0 without maxContains asks nothing; the type of the schema with the
 			// unevaluatedItems that says which items match says how many.
 			if ((min > 0 || max !== undefined) && !cx.containsSaid(v)) {
-				cx.warn(
+				cx.diags.warn(
 					child(at, "contains"),
 					"contains: which items match it cannot be expressed in TypeScript; only how many is typed",
 				);
 				if (max !== undefined)
-					cx.warn(
+					cx.diags.warn(
 						child(at, "maxContains"),
 						"maxContains cannot be expressed in TypeScript; ignored",
 					);
@@ -1176,13 +1187,14 @@ function notParts(
 		n,
 		[v, ...cx.around],
 		new Set(),
-		cx.requiredOneSided ? left : undefined,
+		cx.version.requiredOneSided ? left : undefined,
 	);
 	if (t !== undefined) {
 		countsPast(cx, n, child(at, "not"));
 		return [t];
 	}
-	if (excluded(cx, v) === undefined) cx.warn(child(at, "not"), NOT_IGNORED);
+	if (excluded(cx, v) === undefined)
+		cx.diags.warn(child(at, "not"), NOT_IGNORED);
 	return [];
 }
 
@@ -1202,7 +1214,7 @@ export function membersIn(
 			const where = child(at, tokens[i] as string);
 			return cx.withAround(parent, () =>
 				cx.withRaw(here, () =>
-					cx.inMember(cx.memberKey(where, group, parent), () =>
+					cx.diags.inMember(cx.memberKey(where, group, parent), () =>
 						schema(cx, m, where),
 					),
 				),
@@ -1272,40 +1284,45 @@ function list(cx: Ctx, items: Value[], at: string): Ty[] {
  * in another file, under a key of its own; any other target is expanded inline.
  */
 function reference(cx: Ctx, r: string, at: string): Ty {
+	const locate = () => cx.docs.locate(r, cx.refs.base, at);
 	// Strings read for keys are what the target admits, not a named type (see `propertyKeys`).
 	if (cx.readingKeys) {
-		const located = cx.locate(r, at);
-		return expand(cx, located, cx.componentKey(located.value));
+		const located = locate();
+		return expand(cx, located, cx.components.key(located.value));
 	}
 	// Where bytes are bytes, a schema with them is written out here: its named type,
 	// which is the same wherever it is used, has text.
 	const here = cx.here;
 	if (here !== undefined) {
-		const located = cx.locate(r, at);
-		if (cx.inTarget(located, () => binaryAt(cx, located.value, here)))
-			return expand(cx, located, cx.componentKey(located.value));
+		const located = locate();
+		if (cx.refs.inTarget(located, () => binaryAt(cx, located.value, here)))
+			return expand(cx, located, cx.components.key(located.value));
 	}
-	if (r.startsWith(SCHEMA_PREFIX) && cx.inDocument && !cx.dynamicScope) {
+	if (
+		r.startsWith(SCHEMA_PREFIX) &&
+		cx.refs.inDocument &&
+		!cx.refs.dynamicScope
+	) {
 		const name = componentName(r.slice(SCHEMA_PREFIX.length));
 		if (name !== undefined) {
-			if (!cx.schemas.has(name))
+			if (!cx.components.keys.has(name))
 				throw new DiagError(at, `$ref target not found: ${r}`);
 			return ref(name, cx.mode);
 		}
 	}
-	const located = cx.locate(r, at);
+	const located = locate();
 	const { value: target, base } = located;
 	// A named type is the target as reached from the document. Where a $dynamicRef in it
 	// reaches another $dynamicAnchor from here, it is written out here.
-	if (cx.dynamicScope && rescoped(cx, target, base))
-		return expand(cx, located, cx.componentKey(target));
+	if (cx.refs.dynamicScope && rescoped(cx, target, base))
+		return expand(cx, located, cx.components.key(target));
 	// An $anchor, $id or file naming a component schema refers to that type (except
 	// in the component's own definition, which is what defines it).
-	const key = cx.componentKey(target);
+	const key = cx.components.key(target);
 	if (key !== undefined) {
 		if (at !== child("#/components/schemas", key)) return ref(key, cx.mode);
-	} else if (cx.isFile(base) || cx.isHoisted(located)) {
-		return ref(cx.hoist(target, located), cx.mode);
+	} else if (cx.docs.isFile(base) || cx.components.isHoisted(located)) {
+		return ref(cx.components.hoist(target, located), cx.mode);
 	}
 	return expand(cx, located, key);
 }
@@ -1330,8 +1347,8 @@ function componentName(rest: string): string | undefined {
 function rescoped(cx: Ctx, target: Value, base: string): boolean {
 	for (const name of dynamicNames(cx, target, base, new Set()))
 		if (
-			cx.dynamicTarget(name, [...cx.scope, base]) !==
-			cx.dynamicTarget(name, [base])
+			cx.docs.dynamicTarget(name, [...cx.refs.scope, base]) !==
+			cx.docs.dynamicTarget(name, [base])
 		)
 			return true;
 	return false;
@@ -1351,13 +1368,12 @@ function dynamicNames(
 			return;
 		}
 		if (!(x instanceof JsonObject)) return;
-		const here = cx.ownResource(x) ?? base;
+		const here = cx.docs.ownResource(x) ?? base;
 		for (const key of REFS) {
 			const r = x.str(key);
-			const target =
-				r === undefined ? undefined : cx.withBase(here, () => cx.tryLocate(r));
+			const target = r === undefined ? undefined : cx.docs.tryLocate(r, here);
 			if (target === undefined) continue;
-			if (key === "$dynamicRef" && cx.isDynamicAnchor(target.uri))
+			if (key === "$dynamicRef" && cx.docs.isDynamicAnchor(target.uri))
 				out.add(new URL(target.uri).hash.slice(1));
 			if (!seen.has(target.uri)) {
 				seen.add(target.uri);
@@ -1371,21 +1387,21 @@ function dynamicNames(
 }
 
 /** A `$ref`'s target written out where it is used, in the position the `$ref` is in. */
-function expand(
-	cx: Ctx,
-	located: ReturnType<Ctx["locate"]>,
-	key: string | undefined,
-): Ty {
+function expand(cx: Ctx, located: Located, key: string | undefined): Ty {
 	const { value: target, base, uri, where } = located;
+	const { components } = cx;
 	// A schema reached again while it is expanded inline is a cycle: a component is
 	// its name, another schema gets one, as a schema in another file does.
-	if (!cx.enter(uri)) return ref(key ?? cx.hoist(target, located), cx.mode);
+	if (!cx.enter(uri))
+		return ref(key ?? components.hoist(target, located), cx.mode);
 	try {
-		const t = cx.inResource(base, () =>
+		const t = cx.refs.inResource(base, () =>
 			cx.withRaw(cx.here, () => schema(cx, target, where)),
 		);
 		// It reached itself, so it has a name now: every view refers to it by that.
-		return cx.isHoisted(located) ? ref(cx.hoist(target, located), cx.mode) : t;
+		return components.isHoisted(located)
+			? ref(components.hoist(target, located), cx.mode)
+			: t;
 	} finally {
 		cx.leave();
 	}
@@ -1429,7 +1445,7 @@ function typed(
  * `contentEncoding`, which OAS takes as `application/octet-stream`.
  */
 function isBinaryString(cx: Ctx, v: JsonObject): boolean {
-	if (cx.binaryFormat && v.str("format") === "binary") return true;
+	if (cx.version.binaryFormat && v.str("format") === "binary") return true;
 	const encoding = v.get("contentEncoding");
 	if (encoding !== undefined && encoding !== "binary") return false;
 	const media = v.str("contentMediaType");
@@ -1493,7 +1509,7 @@ function array(cx: Ctx, v: JsonObject, at: string): Ty {
 	if (maxItems !== undefined && maxItems < minItems) return NEVER;
 	if (rest === undefined && minItems > head.length) return NEVER;
 	if (head.length > MAX_ITEMS) {
-		cx.info(
+		cx.diags.info(
 			child(at, "prefixItems"),
 			manyNote(MAX_ITEMS, "items", "typed as an array of their types"),
 		);
@@ -1502,7 +1518,7 @@ function array(cx: Ctx, v: JsonObject, at: string): Ty {
 	// A count past them is not typed; a closed tuple ends within prefixItems.
 	const many = (key: string, n: number | undefined): boolean => {
 		const is = rest !== undefined && n !== undefined && n > MAX_ITEMS;
-		if (is) cx.info(child(at, key), MANY_ITEMS);
+		if (is) cx.diags.info(child(at, key), MANY_ITEMS);
 		return is;
 	};
 	const min = many("minItems", minItems) ? 0 : minItems;
@@ -1523,7 +1539,7 @@ function array(cx: Ctx, v: JsonObject, at: string): Ty {
 			? { kind: "tuple", items: written, min }
 			: { kind: "tuple", items: written, min, rest };
 	if (writtenItems(t) <= MAX_WRITTEN) return t;
-	cx.info(
+	cx.diags.info(
 		child(at, "prefixItems"),
 		manyNote(
 			MAX_WRITTEN,

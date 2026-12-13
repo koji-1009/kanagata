@@ -5,8 +5,8 @@
 // exact value. Bounds that admit finitely many values give their union of literals; the
 // literals a schema lists are checked against its keywords for their kind (`admitting`).
 
+import type { Ctx } from "./ctx.ts";
 import { JsonNumber, type JsonObject } from "./json.ts";
-import type { Ctx } from "./pointer.ts";
 import { regex } from "./template.ts";
 import {
 	INTEGER,
@@ -163,7 +163,8 @@ function bounds(cx: Ctx, v: JsonObject): { low?: Bound; high?: Bound } {
 			: undefined;
 	};
 	const side = (inclusive: string, exclusive: string, sign: number) => {
-		if (!cx.refSiblings) return num(inclusive, v.get(exclusive) === true);
+		if (!cx.version.refSiblings)
+			return num(inclusive, v.get(exclusive) === true);
 		const closed = num(inclusive, false);
 		const open = num(exclusive, true);
 		if (open === undefined) return closed;

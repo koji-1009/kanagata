@@ -138,7 +138,7 @@ export const array = (elem: Ty): Ty => ({ kind: "array", elem });
 export const object = (props: Prop[]): Ty => ({ kind: "object", props });
 
 // The most of each part kanagata writes one type of. Past them it writes a wider type,
-// which admits every value the schema does, and notes it (`Ctx.info`): TypeScript rejects
+// which admits every value the schema does, and notes it (`Diagnostics.info`): TypeScript rejects
 // some such types (a tuple of 10,000 items, TS2799; a union of 100,000 members, TS2590)
 // and slows down on others well before. Each is about where TypeScript 7 takes tens of
 // milliseconds to check one type.

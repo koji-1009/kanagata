@@ -5,8 +5,8 @@
 // sent and a writeOnly one is not returned (`isLeftOut`): a key one schema leaves out of a
 // view stays out where another requires it (`leftOutKeys`, `leftOutGroup`).
 
+import type { Ctx } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
-import type { Ctx } from "./pointer.ts";
 import { inter, neverProp, type Ty } from "./ty.ts";
 import { additional } from "./unevaluated.ts";
 import { branches, members } from "./vocab.ts";
@@ -61,7 +61,7 @@ function keysOf(
 	properties: boolean,
 	everywhere = false,
 ): string[] {
-	return cx.inOwnResource(s, () =>
+	return cx.refs.inOwnResource(s, () =>
 		ownKeysOf(cx, s, seen, properties, everywhere),
 	);
 }
@@ -75,7 +75,7 @@ function ownKeysOf(
 ): string[] {
 	const keys: string[] = [];
 	// In 3.0 the keywords next to $ref are ignored; only the target counts.
-	if (cx.readsSiblings(s)) {
+	if (cx.version.readsSiblings(s)) {
 		keys.push(...stringsIn(get(s, "required")));
 		const props = get(s, "properties");
 		if (properties && props instanceof JsonObject)
@@ -85,7 +85,7 @@ function ownKeysOf(
 		for (const m of members)
 			keys.push(...keysOf(cx, m, seen, properties, everywhere));
 	}
-	for (const reached of cx.eachTarget(s, seen, (t) =>
+	for (const reached of cx.refs.eachTarget(s, seen, (t) =>
 		keysOf(cx, t.value, seen, properties, everywhere),
 	))
 		keys.push(...reached);
@@ -117,7 +117,7 @@ export function outsideKeys(
 
 /**
  * The keys a closed member admits: its own, or those of the closed schema its `$ref` or
- * `$dynamicRef` alone reaches (see `Ctx.onlyTarget`), through any number of them. One reached
+ * `$dynamicRef` alone reaches (see `Resolver.onlyTarget`), through any number of them. One reached
  * again on the way (`seen`), which is an error, is not closed.
  */
 function closedMember(
@@ -126,11 +126,11 @@ function closedMember(
 	seen = new Set<string>(),
 ): Set<string> | undefined {
 	if (!(s instanceof JsonObject)) return undefined;
-	const target = cx.onlyTarget(s);
+	const target = cx.refs.onlyTarget(s);
 	if (target === undefined) return closedKeys(s);
 	if (seen.has(target.uri)) return undefined;
 	seen.add(target.uri);
-	return cx.inTarget(target, () => closedMember(cx, target.value, seen));
+	return cx.refs.inTarget(target, () => closedMember(cx, target.value, seen));
 }
 
 /** `dependentRequired`: each key and the keys it requires. */
@@ -175,18 +175,22 @@ export function forbid(t: Ty, keys: string[]): Ty {
  */
 function isLeftOut(cx: Ctx, s: Value, seen = new Set<string>()): boolean {
 	if (!(s instanceof JsonObject)) return false;
-	return cx.inOwnResource(s, () => leftOutHere(cx, s, seen));
+	return cx.refs.inOwnResource(s, () => leftOutHere(cx, s, seen));
 }
 
 function leftOutHere(cx: Ctx, s: JsonObject, seen: Set<string>): boolean {
 	// In 3.0 the keywords next to $ref are ignored; only the target counts.
-	const siblings = cx.readsSiblings(s);
+	const siblings = cx.version.readsSiblings(s);
 	if (
 		siblings &&
 		s.get(cx.mode === "write" ? "readOnly" : "writeOnly") === true
 	)
 		return true;
-	if (cx.eachTarget(s, seen, (t) => isLeftOut(cx, t.value, seen)).some(Boolean))
+	if (
+		cx.refs
+			.eachTarget(s, seen, (t) => isLeftOut(cx, t.value, seen))
+			.some(Boolean)
+	)
 		return true;
 	const allOf = s.get("allOf");
 	return (
@@ -218,14 +222,14 @@ export function leftOutKeys(
 	v: Value,
 	seen = new Set<string>(),
 ): Set<string> {
-	return cx.inOwnResource(v, () => leftOutKeysHere(cx, v, seen));
+	return cx.refs.inOwnResource(v, () => leftOutKeysHere(cx, v, seen));
 }
 
 function leftOutKeysHere(cx: Ctx, v: Value, seen: Set<string>): Set<string> {
 	const keys = new Set<string>();
 	// In 3.0 the keywords next to $ref are ignored; in 3.1 and 3.2 they and the target
 	// are one schema.
-	if (cx.readsSiblings(v)) {
+	if (cx.version.readsSiblings(v)) {
 		const props = get(v, "properties");
 		if (props instanceof JsonObject)
 			for (const [k, s] of props.entries) if (isLeftOut(cx, s)) keys.add(k);
@@ -233,7 +237,7 @@ function leftOutKeysHere(cx: Ctx, v: Value, seen: Set<string>): Set<string> {
 		for (const m of Array.isArray(allOf) ? allOf : [])
 			for (const k of leftOutKeys(cx, m, seen)) keys.add(k);
 	}
-	for (const reached of cx.eachTarget(v, seen, (t) =>
+	for (const reached of cx.refs.eachTarget(v, seen, (t) =>
 		leftOutKeys(cx, t.value, seen),
 	))
 		for (const k of reached) keys.add(k);

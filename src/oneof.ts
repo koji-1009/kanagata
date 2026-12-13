@@ -5,10 +5,10 @@
 // that ask only for keys, the objects with all of another's (`exclusive`), a value two
 // members list (`shared`), and otherwise what the other members do not leave (`apart`).
 
+import type { Ctx } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
 import { accepts, refuted, sameValue } from "./not.ts";
-import type { Ctx } from "./pointer.ts";
 import {
 	absent,
 	inter,
@@ -103,7 +103,7 @@ export function apart(
 	unsaid: Set<number> = new Set(),
 ): Ty[] {
 	const known = new Map<number, Ty | undefined>();
-	const oneSided = cx.requiredOneSided ? left : undefined;
+	const oneSided = cx.version.requiredOneSided ? left : undefined;
 	const refutes = (j: number): Ty | undefined => {
 		if (!known.has(j))
 			known.set(
@@ -133,7 +133,7 @@ export function apart(
 
 /**
  * The kinds a schema's `type` says it is, or that of the one schema it is a reference
- * to (see `Ctx.onlyTarget`); undefined where none says, or one is reached again.
+ * to (see `Resolver.onlyTarget`); undefined where none says, or one is reached again.
  */
 function saidKinds(
 	cx: Ctx,
@@ -141,8 +141,8 @@ function saidKinds(
 	seen: ReadonlySet<string> = new Set(),
 ): readonly string[] | undefined {
 	if (!(s instanceof JsonObject)) return undefined;
-	if (cx.onlyTarget(s) === undefined) return typeKinds(cx, s);
-	return cx.pathTargets(
+	if (cx.refs.onlyTarget(s) === undefined) return typeKinds(cx, s);
+	return cx.refs.pathTargets(
 		s,
 		seen,
 		(t, path) => saidKinds(cx, t.value, path),
@@ -212,7 +212,7 @@ function exclusive(keys: (string[] | undefined)[], tys: Ty[]): Ty[] {
  * for an empty one), `type: object` and properties that admit any value or, in the
  * member itself, restate the property `declared` beside the `oneOf`, with annotations, an
  * object with one of them at least (none where `required` is absent); a `$ref` or
- * `$dynamicRef`, with annotations at most, to such a schema (see `Ctx.onlyTarget`); or in
+ * `$dynamicRef`, with annotations at most, to such a schema (see `Resolver.onlyTarget`); or in
  * 3.1 and 3.2, such keywords next to references to such schemas, which require their keys
  * too. One reached again on the way (`seen`), which is an error, is none.
  */
@@ -226,7 +226,7 @@ function keysOnly(
 	// The keys each reference's target requires; undefined where one requires more, or is
 	// reached again on the way.
 	const reached = (): string[] | undefined => {
-		const each = cx.pathTargets(
+		const each = cx.refs.pathTargets(
 			s,
 			seen,
 			(t, path) => keysOnly(cx, t.value, path),
@@ -235,7 +235,7 @@ function keysOnly(
 		return each.includes(undefined) ? undefined : (each as string[][]).flat();
 	};
 	// In 3.0 the keywords next to $ref are ignored.
-	if (cx.onlyTarget(s) !== undefined) return reached();
+	if (cx.refs.onlyTarget(s) !== undefined) return reached();
 	const allowed = s.entries.every(
 		([k, x]) =>
 			REFS.has(k) ||
@@ -253,7 +253,7 @@ function keysOnly(
 	const keys = allowed ? reached() : undefined;
 	// Annotations alone admit every value, not only objects.
 	const object =
-		cx.reached(s).length > 0 ||
+		cx.docs.reached(s, cx.refs.base, cx.refs.scope).length > 0 ||
 		["required", "type", "properties"].some((k) => s.get(k) !== undefined);
 	if (keys === undefined || !object) return undefined;
 	const own = stringsIn(s.get("required"));
@@ -292,8 +292,8 @@ function admitsAnyValue(
 ): boolean {
 	if (s === true) return true;
 	if (!(s instanceof JsonObject)) return false;
-	if (cx.readsSiblings(s) && !refsAndAnnotations(s)) return false;
-	return cx
+	if (cx.version.readsSiblings(s) && !refsAndAnnotations(s)) return false;
+	return cx.refs
 		.pathTargets(s, seen, (t, path) => admitsAnyValue(cx, t.value, path), false)
 		.every(Boolean);
 }

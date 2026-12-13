@@ -7,14 +7,15 @@
 // says, in each case of what evaluates them (`itemCases`). With `unevaluatedItems: false`
 // it can say which items match a `contains` beside it, and then how many (`saying`).
 
-import { JsonObject, type Value } from "./json.ts";
+import type { Ctx } from "./ctx.ts";
+import { child, JsonObject, type Value } from "./json.ts";
 import { dependencies, leftOutGroup, namedKeys, requiredKeys } from "./keys.ts";
 import { orOther } from "./kinds.ts";
 import { accepts, listed, refuted } from "./not.ts";
 import { containsBounds, count, matches } from "./number.ts";
 import { keyLiterals, propertyKeys } from "./object.ts";
 import { oneOfMembers } from "./oneof.ts";
-import { type Ctx, child, type Place } from "./pointer.ts";
+import type { Place } from "./resolver.ts";
 import { membersIn, schema } from "./schema.ts";
 import {
 	array as arrayTy,
@@ -98,7 +99,7 @@ interface Evaluated {
 const matching = (ev: Evaluated): Evaluated["branches"] =>
 	ev.branches.filter((b) => b.nowhere?.() !== true);
 
-/** A schema with `contains`, where it is and where it is read (see `Ctx.place`). */
+/** A schema with `contains`, where it is and where it is read (see `Resolver.place`). */
 interface Holder {
 	schema: JsonObject;
 	at: string;
@@ -141,12 +142,12 @@ function evaluatesAny(e: Evaluated): boolean {
 	);
 }
 
-/** `f`, run where it is read now (see `Ctx.place`) when first asked, and remembered. */
+/** `f`, run where it is read now (see `Resolver.place`) when first asked, and remembered. */
 function later<T>(cx: Ctx, f: () => T): () => T {
-	const place = cx.place;
+	const place = cx.refs.place;
 	let value: T | undefined;
 	return () => {
-		value ??= cx.inPlace(place, f);
+		value ??= cx.refs.inPlace(place, f);
 		return value;
 	};
 }
@@ -206,10 +207,10 @@ function evaluates(
 	if (!(s instanceof JsonObject)) return ev;
 	// What a member evaluates, in its own resource.
 	const inner = (m: Value, where: string) =>
-		cx.inOwnResource(m, () => evaluates(cx, m, where, undefined, seen));
+		cx.refs.inOwnResource(m, () => evaluates(cx, m, where, undefined, seen));
 	// A schema reached again inside itself evaluates nothing more; reached again
 	// elsewhere, in another member, it evaluates there too.
-	for (const e of cx.pathTargets(s, seen, (t, path) =>
+	for (const e of cx.refs.pathTargets(s, seen, (t, path) =>
 		evaluates(cx, t.value, t.where, undefined, path),
 	))
 		evaluateBoth(ev, e);
@@ -231,7 +232,7 @@ function evaluates(
 		(!top && s.get("unevaluatedItems") !== undefined);
 	// With maxContains 0 no item matches contains, so it evaluates none.
 	if (s.get("contains") !== undefined && count(s, "maxContains") !== 0)
-		ev.contained.push({ schema: s, at, place: cx.place });
+		ev.contained.push({ schema: s, at, place: cx.refs.place });
 	for (const k of requiredKeys(cx, s)) ev.keys.add(k);
 	for (const [k, names] of dependencies(s)) {
 		ev.keys.add(k);
@@ -266,7 +267,7 @@ function evaluates(
 		// A oneOf member that admits no value the others do not (`oneOfMembers`) matches
 		// nowhere; its members' types are read here for that only.
 		const alone = later(cx, () =>
-			cx.muted(() =>
+			cx.diags.muted(() =>
 				oneOfMembers(
 					cx,
 					members,
@@ -322,7 +323,7 @@ function evaluates(
 				member(otherwise, child(at, "else")),
 			);
 		// Without else, then is read where if and then evaluate, though no type says where if fails.
-		else if (ifAdds || evaluatesAny(thenEv)) cx.thenRead(child(at, "if"));
+		else if (ifAdds || evaluatesAny(thenEv)) cx.diags.thenRead(child(at, "if"));
 	}
 	const ds = s.get("dependentSchemas");
 	for (const [k, d] of ds instanceof JsonObject ? ds.entries : [])
@@ -552,7 +553,7 @@ function saidHolders(
 					cx,
 					v,
 					at,
-					{ schema: v, at, place: cx.place },
+					{ schema: v, at, place: cx.refs.place },
 					c.length,
 				)?.every((m) => !m) === true,
 		);
@@ -578,7 +579,7 @@ function prefixMarks(
 	const prefix = Array.isArray(own) ? own : [];
 	if (prefix.length < length) return undefined;
 	const c = h.schema.get("contains") as Value;
-	if (cx.inPlace(h.place, () => refuted(cx, c, [])) === NEVER)
+	if (cx.refs.inPlace(h.place, () => refuted(cx, c, [])) === NEVER)
 		return prefix.map(() => true);
 	const item = containsTy(cx, h);
 	const marks = prefix.map((p, i): boolean | undefined => {
@@ -638,7 +639,7 @@ function containsCount(
 
 /** The type of a holder's `contains`: an item it matches. */
 function containsTy(cx: Ctx, h: Holder): Ty {
-	return cx.inPlace(h.place, () =>
+	return cx.refs.inPlace(h.place, () =>
 		schema(cx, h.schema.get("contains") as Value, child(h.at, "contains")),
 	);
 }
@@ -687,7 +688,7 @@ export function unevaluatedParts(
 	const read = asked(ui) && !ev.rest ? e.cases() : undefined;
 	// Cases past those kanagata writes (see `itemCases`).
 	if (asked(ui) && !ev.rest && read === undefined)
-		cx.info(
+		cx.diags.info(
 			child(at, "unevaluatedItems"),
 			manyNote(MAX_CASES, "cases", "not typed"),
 		);
@@ -738,7 +739,7 @@ function unevaluatedItems(
 		// A count of more items than kanagata writes a tuple of is not typed.
 		const many = (key: string, n: number | undefined) => {
 			const is = n !== undefined && n > MAX_ITEMS;
-			if (is) cx.info(child(sole.at, key), MANY_ITEMS);
+			if (is) cx.diags.info(child(sole.at, key), MANY_ITEMS);
 			return is;
 		};
 		return containsCount(

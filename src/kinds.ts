@@ -7,11 +7,12 @@
 // it some kinds constrains only values of those kinds: values of the other kinds the schema
 // is pass it as its keywords and its members' for them say (`passing`, `passed`).
 
+import type { Ctx } from "./ctx.ts";
+import type { Located } from "./documents.ts";
 import { JsonObject, jsonKind, type Value } from "./json.ts";
 import { excluded, refuted } from "./not.ts";
 import { count, numeric } from "./number.ts";
 import { apart, shared } from "./oneof.ts";
-import type { Ctx, Located } from "./pointer.ts";
 import { valueType } from "./template.ts";
 import {
 	inter,
@@ -90,7 +91,7 @@ export function passed(
 ): Ty {
 	if (!(m instanceof JsonObject))
 		return m === false ? NEVER : KIND_TY[kind as ValueKind];
-	return cx.inOwnResource(m, () => ownPassed(cx, m, kind, parents, seen));
+	return cx.refs.inOwnResource(m, () => ownPassed(cx, m, kind, parents, seen));
 }
 
 function ownPassed(
@@ -102,10 +103,10 @@ function ownPassed(
 ): Ty {
 	const inner = (n: Value, s = seen) => passed(cx, n, kind, [m, ...parents], s);
 	const parts: Ty[] = [
-		...cx.pathTargets(m, seen, (t, path) => inner(t.value, path)),
+		...cx.refs.pathTargets(m, seen, (t, path) => inner(t.value, path)),
 	];
 	// In 3.0 the keywords next to $ref are ignored.
-	if (!cx.readsSiblings(m)) return inter(parts);
+	if (!cx.version.readsSiblings(m)) return inter(parts);
 	const each = (key: string): Ty[] | undefined => {
 		const members = m.get(key);
 		return Array.isArray(members) ? members.map((n) => inner(n)) : undefined;
@@ -212,11 +213,11 @@ export function passingTarget(
 	target: Located,
 	ty: Ty,
 ): Ty {
-	const kinds = cx.inTarget(target, () => typelessKinds(cx, target.value));
+	const kinds = cx.refs.inTarget(target, () => typelessKinds(cx, target.value));
 	return kinds.length === 0
 		? ty
 		: widen(cx, v, kinds, ty, (k) =>
-				cx.inTarget(target, () =>
+				cx.refs.inTarget(target, () =>
 					passed(cx, target.value, k, [v, ...cx.around], new Set([target.uri])),
 				),
 			);
@@ -228,7 +229,7 @@ export function passingTarget(
  * `$ref`, which ignores it.
  */
 export function typeKinds(cx: Ctx, v: JsonObject): string[] | undefined {
-	if (!cx.readsSiblings(v)) return undefined;
+	if (!cx.version.readsSiblings(v)) return undefined;
 	const t = v.get("type");
 	const kinds =
 		typeof t === "string"
@@ -239,7 +240,7 @@ export function typeKinds(cx: Ctx, v: JsonObject): string[] | undefined {
 	if (kinds === undefined) return undefined;
 	// A name JSON Schema does not have admits every value (see `typed`).
 	if (!kinds.every(isValueKind)) return ALL_KINDS;
-	return !cx.refSiblings && v.get("nullable") === true
+	return !cx.version.refSiblings && v.get("nullable") === true
 		? [...kinds, "null"]
 		: kinds;
 }
@@ -347,11 +348,11 @@ function madeKinds(
 	m: Value,
 	seen: ReadonlySet<string> = new Set(),
 ): { made: Set<string>; all: Set<string> } | undefined {
-	if (m instanceof JsonObject && cx.readsSiblings(m) && has(m, SAYING))
+	if (m instanceof JsonObject && cx.version.readsSiblings(m) && has(m, SAYING))
 		return undefined;
 	const kinds = { made: new Set<string>(), all: new Set<string>() };
 	if (!(m instanceof JsonObject)) return kinds;
-	return cx.inOwnResource(m, () => ownMadeKinds(cx, m, seen, kinds));
+	return cx.refs.inOwnResource(m, () => ownMadeKinds(cx, m, seen, kinds));
 }
 
 function ownMadeKinds(
@@ -370,7 +371,7 @@ function ownMadeKinds(
 		(m.get("$ref") === undefined ? 0 : 1) +
 		(m.get("$dynamicRef") === undefined ? 0 : 1);
 	// Each reference must reach its target; one seen on the way adds nothing.
-	const read = cx.pathTargets(
+	const read = cx.refs.pathTargets(
 		m,
 		seen,
 		(t, path) => add(t.value, true, path),
@@ -378,7 +379,7 @@ function ownMadeKinds(
 	);
 	if (read.length !== refs || !read.every(Boolean)) return undefined;
 	// In 3.0 the keywords next to $ref are ignored.
-	if (!cx.readsSiblings(m)) return kinds;
+	if (!cx.version.readsSiblings(m)) return kinds;
 	for (const k of ownKinds(m)) {
 		kinds.made.add(k);
 		kinds.all.add(k);
@@ -438,15 +439,17 @@ export function keywordKinds(
 	const seen = new Set<string>();
 	const typeless = (m: Value): m is JsonObject =>
 		m instanceof JsonObject &&
-		(targets ? !cx.readsSiblings(m) || !has(m, SAYING) : !has(m, TYPING));
+		(targets
+			? !cx.version.readsSiblings(m) || !has(m, SAYING)
+			: !has(m, TYPING));
 	const read = (s: JsonObject) => {
 		if (targets)
 			// One with type, const or enum says no more: it is not read, wherever it is reached.
-			cx.eachTarget(s, seen, (t) => {
+			cx.refs.eachTarget(s, seen, (t) => {
 				if (typeless(t.value)) read(t.value);
 			});
 		// In 3.0 the keywords next to $ref are ignored.
-		if (!cx.readsSiblings(s)) return;
+		if (!cx.version.readsSiblings(s)) return;
 		for (const k of ownKinds(s)) kinds.add(k);
 		if (has(s, STRING_KEYWORDS)) kinds.add("string");
 		if (has(s, NUMBER_KEYWORDS)) kinds.add("number").add("integer");
@@ -472,7 +475,7 @@ function saidKinds(
 	// What a schema's `type`s and `const` / `enum` say, and its targets' and members'.
 	const says = (s: Value, seen: ReadonlySet<string>): string[] | undefined => {
 		if (!(s instanceof JsonObject)) return undefined;
-		return cx.inOwnResource(s, () => saysHere(s, seen));
+		return cx.refs.inOwnResource(s, () => saysHere(s, seen));
 	};
 	const saysHere = (
 		s: JsonObject,
@@ -483,9 +486,11 @@ function saidKinds(
 			if (k !== undefined) named.push(k);
 		};
 		// The target is the same value; in 3.0 the keywords next to $ref are ignored.
-		for (const k of cx.pathTargets(s, seen, (t, path) => says(t.value, path)))
+		for (const k of cx.refs.pathTargets(s, seen, (t, path) =>
+			says(t.value, path),
+		))
 			add(k);
-		if (!cx.readsSiblings(s)) return meetKinds(named);
+		if (!cx.version.readsSiblings(s)) return meetKinds(named);
 		add(typeKinds(cx, s));
 		add(valueKinds(s));
 		const allOf = s.get("allOf");

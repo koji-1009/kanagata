@@ -1,0 +1,247 @@
+// Conversion state: the parts of a conversion every stage shares, and where the schema being converted is.
+
+import { Components } from "./components.ts";
+import { Diagnostics } from "./diag.ts";
+import { Documents, type Location } from "./documents.ts";
+import type { JsonObject, Value } from "./json.ts";
+import { Resolver } from "./resolver.ts";
+import type { View } from "./ty.ts";
+import { type ReadOptions, Version } from "./version.ts";
+
+/**
+ * Runs `f` with each of `keys` mapped to `value` in `map`, then restores what each was. A
+ * schema can be read again while it is read (a YAML alias is one object wherever it is,
+ * and a `$ref` can reach a schema being read), and the inner reading leaves the outer
+ * one's entry as it found it.
+ */
+function withEntries<K, V, T>(
+	map: Map<K, V>,
+	keys: readonly K[],
+	value: V,
+	f: () => T,
+): T {
+	const saved = keys.map((k) => map.get(k));
+	for (const k of keys) map.set(k, value);
+	try {
+		return f();
+	} finally {
+		keys.forEach((k, i) => {
+			const old = saved[i];
+			if (old === undefined) map.delete(k);
+			else map.set(k, old);
+		});
+	}
+}
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/**
+ * Where bytes are bytes: a raw body, a multipart body (whose properties, or items, are
+ * its parts), a part by name (whose items are parts too: an array repeats the field), a
+ * part by position (an item of a multipart body that is an array, whose own items are
+ * not: it is one part).
+ */
+export type RawPosition = "body" | "parts" | "part" | "item";
+
+/**
+ * A conversion: the document's version (`version`), the documents read (`docs`), where
+ * the schema being converted is read (`refs`), the keys schemas are declared by
+ * (`components`), what the conversion raises (`diags`), and what it knows of the schema
+ * being converted: the view, its position, and the schemas around it.
+ */
+export class Ctx {
+	readonly version: Version;
+	readonly docs: Documents;
+	readonly refs: Resolver;
+	readonly components: Components;
+	readonly diags = new Diagnostics();
+	/** `$ref`s being expanded inline, for cycle detection. */
+	readonly #stack: string[] = [];
+
+	constructor(
+		root: Value,
+		schemas: ReadonlySet<string>,
+		location: Location | undefined,
+		options: ReadOptions,
+	) {
+		this.version = new Version(root, options);
+		this.docs = new Documents(root, this.version, location);
+		this.refs = new Resolver(this.docs, this.version);
+		this.components = new Components(schemas, this.docs, this.version);
+	}
+
+	/**
+	 * Which view a schema is converted for: `read` (responses) leaves out writeOnly
+	 * properties, `write` (request bodies, parameters) leaves out readOnly ones.
+	 */
+	mode: View = "read";
+
+	/** Converts in the given view, then restores the previous one. */
+	inMode<T>(mode: View, f: () => T): T {
+		const saved = this.mode;
+		this.mode = mode;
+		try {
+			return f();
+		} finally {
+			this.mode = saved;
+		}
+	}
+
+	/** A number for each schema a member key names (see `memberKey`). */
+	readonly #numbers = new WeakMap<JsonObject, number>();
+	#nextNumber = 0;
+
+	/**
+	 * Which member of `parent` at `at` is converted, knowing that the group leaves out
+	 * `group`: in this view, where it is, in this base URI and dynamic scope, and with the
+	 * schemas around it. Converted again with the same key, it is the same type.
+	 */
+	memberKey(
+		at: string,
+		group: ReadonlySet<string>,
+		parent: JsonObject,
+	): string {
+		const id = (s: JsonObject): number => {
+			const known = this.#numbers.get(s);
+			if (known !== undefined) return known;
+			const n = this.#nextNumber++;
+			this.#numbers.set(s, n);
+			return n;
+		};
+		return [
+			this.mode,
+			this.here ?? "",
+			this.refs.base,
+			this.refs.scope.join(" "),
+			[...this.around, parent].map(id).join(" "),
+			at,
+			[...group].sort().join(" "),
+		].join("\n");
+	}
+
+	/**
+	 * Where the schema converted next is: a raw body (a wildcard media type), a multipart
+	 * body's parts, or one part. A binary string is a `Blob` there, and text elsewhere
+	 * (inside JSON, a form, a parameter).
+	 */
+	raw: RawPosition | undefined = undefined;
+	/** Where the schema being converted is: `raw` when its conversion began. */
+	here: RawPosition | undefined = undefined;
+
+	/** Converts with `raw` as the position of the next schema, then restores it. */
+	withRaw<T>(pos: RawPosition | undefined, f: () => T): T {
+		const saved = this.raw;
+		this.raw = pos;
+		try {
+			return f();
+		} finally {
+			this.raw = saved;
+		}
+	}
+
+	/**
+	 * The schemas around the one being converted whose keywords apply to the same value:
+	 * it is their member (`allOf`, `if`, …) or `$ref` target, innermost last. A property's
+	 * or item's schema is another value, with none around it.
+	 */
+	around: readonly JsonObject[] = [];
+	/** What `around` is for the schema converted next. */
+	#nextAround: readonly JsonObject[] | undefined;
+
+	/**
+	 * Converts with `parent` (none if undefined) around the schema converted next, after
+	 * the schemas around the one being converted, then restores.
+	 */
+	withAround<T>(parent: JsonObject | undefined, f: () => T): T {
+		const saved = this.#nextAround;
+		this.#nextAround =
+			parent === undefined ? this.around : [...this.around, parent];
+		try {
+			return f();
+		} finally {
+			this.#nextAround = saved;
+		}
+	}
+
+	/** Converts a schema with what `withAround` gave it, or nothing, around it. */
+	inSchema<T>(f: () => T): T {
+		const saved = this.around;
+		this.around = this.#nextAround ?? [];
+		this.#nextAround = undefined;
+		try {
+			return f();
+		} finally {
+			this.around = saved;
+		}
+	}
+
+	/**
+	 * The `propertyNames` schemas being read for the strings they admit, which are an
+	 * object's keys: their references are written out rather than named.
+	 */
+	readonly #keysRead = new Map<Value, true>();
+
+	/** Whether a `propertyNames` is being read for its keys. */
+	get readingKeys(): boolean {
+		return this.#keysRead.size > 0;
+	}
+
+	/** Whether this `propertyNames` is being read already: its reading reached itself. */
+	readsKeysOf(names: Value): boolean {
+		return this.#keysRead.has(names);
+	}
+
+	/** Reads a `propertyNames` for its keys, then restores. */
+	withKeysRead<T>(names: Value, f: () => T): T {
+		return withEntries(this.#keysRead, [names], true, f);
+	}
+
+	/** Properties left out of the current view by the other members of the `allOf` a schema is in. */
+	readonly #leftOut = new Map<Value, ReadonlySet<string>>();
+
+	leftOutIn(v: Value): ReadonlySet<string> {
+		return this.#leftOut.get(v) ?? NO_KEYS;
+	}
+
+	/** Converts `allOf` members knowing the properties the group leaves out. */
+	withLeftOut<T>(
+		members: readonly Value[],
+		keys: ReadonlySet<string>,
+		f: () => T,
+	): T {
+		return withEntries(this.#leftOut, members, keys, f);
+	}
+
+	/**
+	 * The schemas with `contains` whose matching items the type of a schema being converted
+	 * says (by its `unevaluatedItems: false`), by that schema; read when first asked for.
+	 */
+	readonly #said = new Map<JsonObject, () => ReadonlySet<JsonObject>>();
+
+	/** Whether the type of the schema being converted or of one around it says which items match `holder`'s `contains`. */
+	containsSaid(holder: JsonObject): boolean {
+		return [holder, ...this.around].some(
+			(s) => this.#said.get(s)?.().has(holder) === true,
+		);
+	}
+
+	/** Converts `s` knowing the schemas with `contains` whose matching items its type says. */
+	withSaid<T>(
+		s: JsonObject,
+		holders: () => ReadonlySet<JsonObject>,
+		f: () => T,
+	): T {
+		return withEntries(this.#said, [s], holders, f);
+	}
+
+	/** Marks `r` as being expanded. Returns false if it already is (a cycle). */
+	enter(r: string): boolean {
+		if (this.#stack.includes(r)) return false;
+		this.#stack.push(r);
+		return true;
+	}
+
+	leave(): void {
+		this.#stack.pop();
+	}
+}
