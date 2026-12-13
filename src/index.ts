@@ -1,43 +1,37 @@
 // Generate TypeScript declarations from OpenAPI 3.0 / 3.1 / 3.2 (JSON or YAML).
 
+import { leavingOut, refsMet } from "./algebra.ts";
+import type { Hoisted } from "./components.ts";
+import {
+	type Component,
+	type Converted,
+	differingViews,
+	presentIn,
+	refKinds,
+	rejectBareCycles,
+} from "./converted.ts";
+import { Ctx } from "./ctx.ts";
+import { type Diag, DiagError } from "./diag.ts";
 import { type Decl, render } from "./emit.ts";
 import { GenerateError } from "./error.ts";
 import { inputNames, typeNames } from "./ident.ts";
-import { get, JsonObject, parse, type Value } from "./json.ts";
+import { schemaDoc } from "./jsdoc.ts";
+import { child, get, JsonObject, parse, type Value } from "./json.ts";
 import { paths } from "./operation.ts";
+import { readDialect, schema } from "./schema.ts";
 import {
-	Ctx,
-	child,
-	type Diag,
-	DiagError,
-	decodes,
-	type Hoisted,
-} from "./pointer.ts";
-import { readDialect, schema, schemaDoc } from "./schema.ts";
-import {
-	admitsAny,
-	bareRefs,
 	COMBINATIONS_LEFT_OUT,
-	combinations,
-	equal,
-	kindsWith,
-	leavingOut,
 	type Prop,
-	presentKeys,
 	prop,
-	type RefTy,
 	ref,
-	refs,
-	refsMet,
 	type Ty,
-	type ValueKind,
 	type View,
-	withRefKinds,
 } from "./ty.ts";
+import { decodes } from "./uri.ts";
 import { parseYaml } from "./yaml.ts";
 
+export type { Diag } from "./diag.ts";
 export { GenerateError } from "./error.ts";
-export type { Diag } from "./pointer.ts";
 
 /**
  * Generated declarations, the warnings raised on the way, and notes of the parts typed
@@ -106,19 +100,20 @@ export function generate(
 	const cx: Ctx = new Ctx(
 		root,
 		new Set(schemas.map(([k]) => k)),
-		// 3.1 and 3.2 Schema Objects are JSON Schema 2020-12.
-		!(root.get("openapi") as string).startsWith("3.0."),
 		source && {
 			url: source.url,
 			load: (url) => loadText(cx, url, source.read(url)),
 		},
-		options.looseNullable === true,
-		options.binaryFormat === true,
+		{
+			looseNullable: options.looseNullable === true,
+			binaryFormat: options.binaryFormat === true,
+		},
+		schema,
 	);
 
 	// The default $schema of the document's schemas (3.1, 3.2).
 	const dialect = root.get("jsonSchemaDialect");
-	if (cx.refSiblings && dialect !== undefined)
+	if (cx.version.refSiblings && dialect !== undefined)
 		readDialect("#/jsonSchemaDialect", dialect);
 
 	// Whether what is built meets a reference in an intersection (see `refKinds`).
@@ -135,15 +130,18 @@ export function generate(
 	const converted: Converted[] = schemas.map(([key, value]) => {
 		const at = child("#/components/schemas", key);
 		const [[read, write], met] = meeting(() => [
-			cx.inMode("read", () => schema(cx, value, at)),
-			cx.inMode("write", () => schema(cx, value, at)),
+			cx.inMode("read", () => cx.schema(value, at)),
+			cx.inMode("write", () => cx.schema(value, at)),
 		]);
 		return { key, value, at, read, write, met };
 	});
-	for (let i = 0; i < cx.hoisted.length; i++) {
-		const { key, value, base, where } = cx.hoisted[i] as Hoisted;
+	const { hoisted } = cx.components;
+	for (let i = 0; i < hoisted.length; i++) {
+		const { key, value, base, where } = hoisted[i] as Hoisted;
 		const view = (mode: View) =>
-			cx.withBase(base, () => cx.inMode(mode, () => schema(cx, value, where)));
+			cx.refs.withBase(base, () =>
+				cx.inMode(mode, () => cx.schema(value, where)),
+			);
 		const [[read, write], met] = meeting(() => [view("read"), view("write")]);
 		converted.push({ key, value, at: where, read, write, met });
 	}
@@ -156,7 +154,7 @@ export function generate(
 	// the type is declared.
 	const kinds = (t: Ty, at: string): Ty => {
 		const [built, left] = leavingOut(() => refKinded(t));
-		if (left) cx.info(at, COMBINATIONS_LEFT_OUT);
+		if (left) cx.diags.info(at, COMBINATIONS_LEFT_OUT);
 		return built;
 	};
 	const kinded = (t: Ty, at: string) => (pathsMet ? kinds(t, at) : t);
@@ -208,7 +206,11 @@ export function generate(
 	};
 
 	const code = render({ ...ops, schemas: index, decls }, name, options.version);
-	return { code, warnings: [...read, ...cx.warnings], infos: cx.infos };
+	return {
+		code,
+		warnings: [...read, ...cx.diags.warnings],
+		infos: cx.diags.infos,
+	};
 }
 
 /**
@@ -230,11 +232,11 @@ function checkSource(url: string): void {
 
 /** Parses another document; its problems are located in that file (`defs/a.yaml:3:1`, `defs/a.yaml#/b`). */
 function loadText(cx: Ctx, url: string, text: string): Value {
-	const file = cx.where(url);
+	const file = cx.docs.where(url);
 	const warnings: Diag[] = [];
 	try {
 		const doc = parseText(text, warnings);
-		for (const w of warnings) cx.warn(`${file}${w.at}`, w.msg);
+		for (const w of warnings) cx.diags.warn(`${file}${w.at}`, w.msg);
 		return doc;
 	} catch (e) {
 		// A problem at a node is located by its pointer in that file; a syntax error, by line and column.
@@ -243,130 +245,6 @@ function loadText(cx: Ctx, url: string, text: string): Value {
 		const err = e as GenerateError;
 		throw new GenerateError(err.kind, `${file}:${err.message}`);
 	}
-}
-
-interface Converted {
-	key: string;
-	value: Value;
-	/** Where it is defined, for messages. */
-	at: string;
-	read: Ty;
-	write: Ty;
-	/** Whether its views met a reference in an intersection (`refsMet`). */
-	met: boolean;
-}
-
-interface Component extends Converted {
-	name: string;
-}
-
-/**
- * Rejects a schema that reaches itself through unions, intersections and references
- * only (`Tree: { oneOf: [{ type: string }, { $ref: Tree }] }`): TypeScript rejects
- * `type Tree = string | Tree` (TS2456). A reference inside an object, array or tuple
- * type is deferred, so a cycle through one is a type. Each view is checked: one can
- * leave out what breaks a cycle in the other (an `allOf` member that is `never` in one).
- */
-function rejectBareCycles(converted: readonly Converted[]): void {
-	const byKey = new Map(converted.map((c) => [c.key, c]));
-	const done = new Set<string>();
-	const path: string[] = [];
-	const visit = (key: string, view: View): void => {
-		const id = `${view} ${key}`;
-		const start = path.indexOf(id);
-		if (start >= 0) {
-			const cycle = [...path.slice(start), id]
-				.map((p) => p.slice(view.length + 1))
-				.join(" → ");
-			const sent = view === "write" ? ", in what is sent to the API" : "";
-			throw new DiagError(
-				(byKey.get(key) as Converted).at,
-				`circular reference without an object, array or tuple in between, which TypeScript rejects${sent}: ${cycle}`,
-			);
-		}
-		if (done.has(id)) return;
-		path.push(id);
-		for (const r of bareRefs((byKey.get(key) as Converted)[view]))
-			visit(r.schema, r.view);
-		path.pop();
-		done.add(id);
-	};
-	for (const c of converted) visit(c.key, "read");
-	for (const c of converted) visit(c.key, "write");
-}
-
-/**
- * `withRefKinds`, each reference's component its type in the reference's view, of the
- * kinds read with those of the references in it (`kindsWith`). A component reaches none
- * of them again through unions, intersections and references alone (`rejectBareCycles`).
- */
-function refKinds(converted: readonly Converted[]): (t: Ty) => Ty {
-	const byKey = new Map(converted.map((c) => [c.key, c]));
-	const type = ({ schema, view }: RefTy): Ty =>
-		(byKey.get(schema) as Converted)[view];
-	const known = new Map<string, ValueKind[] | undefined>();
-	const of = (r: RefTy): ValueKind[] | undefined => {
-		const id = `${r.view} ${r.schema}`;
-		if (known.has(id)) return known.get(id);
-		const kinds = kindsWith(type(r), of);
-		known.set(id, kinds);
-		return kinds;
-	};
-	const done = [new Map<Ty, Ty>(), new Map<Ty, Ty>()] as const;
-	const kinded = (t: Ty): Ty =>
-		withRefKinds(t, { kinds: of, type, size }, done);
-	// The combinations of a component's type; one that reaches itself counts once.
-	const sizes = new Map<string, number>();
-	const size = (r: RefTy): number => {
-		const id = `${r.view} ${r.schema}`;
-		const known = sizes.get(id);
-		if (known !== undefined) return known;
-		sizes.set(id, 1);
-		const n = combinations(kinded(type(r)), size);
-		sizes.set(id, n);
-		return n;
-	};
-	return kinded;
-}
-
-/** `presentKeys`, with references resolved to the components' types in their view. */
-function presentIn(components: readonly Component[]): (t: Ty) => Ty {
-	const byKey = new Map(components.map((c) => [c.key, c]));
-	const known = new Map<string, boolean>();
-	const any = (t: Ty): boolean =>
-		admitsAny(t, ({ schema, view }) => {
-			const id = `${view} ${schema}`;
-			const seen = known.get(id);
-			if (seen !== undefined) return seen;
-			// A component that reaches itself is an object, array or tuple, not any value.
-			known.set(id, false);
-			const c = byKey.get(schema) as Component;
-			const result = any(view === "write" ? c.write : c.read);
-			known.set(id, result);
-			return result;
-		});
-	return (t) => presentKeys(t, any);
-}
-
-/**
- * The schemas whose read and write views differ: in their own conversion (ignoring
- * which view their references point to), or through a schema they reference.
- */
-function differingViews(components: readonly Component[]): Set<string> {
-	const differing = new Set(
-		components.filter((c) => !equal(c.read, c.write, false)).map((c) => c.key),
-	);
-	const referrers = new Map<string, string[]>();
-	for (const c of components)
-		for (const r of refs(c.write)) {
-			const list = referrers.get(r) ?? [];
-			list.push(c.key);
-			referrers.set(r, list);
-		}
-	// The closure over "is referred to by": a Set's iteration visits what is added during it.
-	for (const key of differing)
-		for (const r of referrers.get(key) ?? []) differing.add(r);
-	return differing;
 }
 
 function checkVersion(root: JsonObject): void {

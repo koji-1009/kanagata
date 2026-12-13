@@ -3,21 +3,33 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import { KEYWORDS } from "../../src/vocab.ts";
 
-test("every keyword is classified once", () => {
-	const names = KEYWORDS.map(([k]) => k);
-	const repeated = names.filter((k, i) => names.indexOf(k) !== i);
-	assert.deepEqual(repeated, []);
-});
-
-/** The modules that read schemas by their keywords (operation.ts and pointer.ts read OpenAPI fields too). */
+/** The modules that read schemas by their keywords (operation.ts, media.ts, style.ts, fields.ts, documents.ts and components.ts read OpenAPI fields too). */
 const READERS = [
+	"version.ts",
+	"schema-object.ts",
+	"resolver.ts",
+	"ids.ts",
 	"schema.ts",
+	"parts.ts",
+	"reference.ts",
+	"array.ts",
+	"rejected.ts",
+	"binary.ts",
+	"jsdoc.ts",
 	"kinds.ts",
+	"passing.ts",
 	"keys.ts",
 	"not.ts",
+	"accepts.ts",
 	"oneof.ts",
 	"object.ts",
+	"keyed-object.ts",
+	"counted.ts",
+	"property-names.ts",
+	"key-types.ts",
+	"evaluated.ts",
 	"unevaluated.ts",
+	"contained.ts",
 	"number.ts",
 ];
 

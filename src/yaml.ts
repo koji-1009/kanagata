@@ -9,9 +9,15 @@ import {
 	type Scalar,
 	type YAMLError,
 } from "yaml";
+import { type Diag, DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
-import { isJsonNumber, JsonNumber, JsonObject, type Value } from "./json.ts";
-import { child, type Diag, DiagError } from "./pointer.ts";
+import {
+	child,
+	isJsonNumber,
+	JsonNumber,
+	JsonObject,
+	type Value,
+} from "./json.ts";
 
 /**
  * Parses a YAML 1.2 document (core schema). Syntax errors throw a GenerateError of

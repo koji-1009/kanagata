@@ -1,96 +1,26 @@
 // Turns `Ty` into TypeScript source text.
 
+import { union } from "./algebra.ts";
+import { containers, eagerRefs, type Namer, reach } from "./eager.ts";
 import { isIdent, isNumericKey } from "./ident.ts";
+import {
+	HELPERS,
+	type Helper,
+	integerOf,
+	lengths,
+	runs,
+	spell,
+} from "./spell.ts";
 import {
 	array,
 	equal,
 	type Keyed,
 	MAX_ITEMS,
 	type Prop,
+	type TupleTy,
 	type Ty,
 	tupleShape,
-	union,
-	type View,
 } from "./ty.ts";
-
-/**
- * The helper types the output declares where it uses them, not exported. Their names are
- * lower case, which no schema's name is (see `typeNames`).
- */
-const HELPERS = {
-	repeated: `/** \`N\` times the items of \`T\`, by the digits \`D\` of \`N\`: \`repeated<[string?], 3>\` is \`[string?, string?, string?]\`. */
-type repeated<T extends unknown[], N extends number, D extends string = \`\${N}\`, R extends unknown[] = []> = D extends \`\${infer F extends number}\${infer E}\`
-  ? repeated<T, N, E, [...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...R, ...[[], T, [...T, ...T], [...T, ...T, ...T], [...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T], [...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T, ...T]][F]]>
-  : R;
-`,
-	lazy: `/** \`T\`, which TypeScript resolves only where it is used: a tuple's rest of it may reach the type being declared. */
-type lazy<T> = T extends unknown ? T : never;
-`,
-	integers: `/** The integers the decimal texts \`S\` spell: \`\`integers<\`1\${0 | 1}\`>\`\` is \`10 | 11\`. */
-type integers<S extends string> = S extends \`\${infer N extends number}\` ? N : never;
-`,
-};
-
-type Helper = keyof typeof HELPERS;
-
-/** An integer literal TypeScript reads back from its text (`${infer N extends number}`), as a number. */
-function integerOf(t: Ty): number | undefined {
-	if (
-		t.kind !== "lit" ||
-		!/^-?(0|[1-9][0-9]*)$/.test(t.text) ||
-		t.text === "-0"
-	)
-		return undefined;
-	const n = Number(t.text);
-	return Number.isSafeInteger(n) ? n : undefined;
-}
-
-/** Template literal types of the decimal texts of the integers from `lo` to `hi`. */
-function spell(lo: number, hi: number): string[] {
-	const out: string[] = [];
-	if (lo < 0)
-		for (const s of unsigned(Math.max(1, -hi), -lo)) out.push(`-${s}`);
-	if (hi >= 0) out.push(...unsigned(Math.max(0, lo), hi));
-	return out.map((s) => `\`${s}\``);
-}
-
-/** The texts of the non-negative integers from `lo` to `hi`, by their number of digits. */
-function unsigned(lo: number, hi: number): string[] {
-	const [a, b] = [String(lo), String(hi)];
-	const out: string[] = [];
-	for (let n = a.length; n <= b.length; n++)
-		out.push(
-			...sameLength(
-				n === a.length ? a : `1${"0".repeat(n - 1)}`,
-				n === b.length ? b : "9".repeat(n),
-			),
-		);
-	return out;
-}
-
-/** The texts from `lo` to `hi`, of one length, as digits and sets of digits. */
-function sameLength(lo: string, hi: string): string[] {
-	if (lo === "") return [""];
-	const [a, b] = [Number(lo[0]), Number(hi[0])];
-	const [restLo, restHi] = [lo.slice(1), hi.slice(1)];
-	if (a === b) return sameLength(restLo, restHi).map((r) => `${a}${r}`);
-	const zeros = "0".repeat(restLo.length);
-	const nines = "9".repeat(restLo.length);
-	// The first and last digits take every rest only from or up to the bound.
-	const from = restLo === zeros ? a : a + 1;
-	const to = restHi === nines ? b : b - 1;
-	const out: string[] = [];
-	if (from !== a) out.push(...sameLength(restLo, nines).map((r) => `${a}${r}`));
-	if (from <= to) {
-		const set = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-		const d = set.length === 1 ? `${from}` : `\${${set.join(" | ")}}`;
-		out.push(...sameLength(zeros, nines).map((r) => `${d}${r}`));
-	}
-	if (to !== b) out.push(...sameLength(zeros, restHi).map((r) => `${b}${r}`));
-	return out;
-}
-
-type Tuple = Extract<Ty, { kind: "tuple" }>;
 
 /** A member of the union a tuple is written as. */
 interface Member {
@@ -103,52 +33,6 @@ interface Member {
 	lazy: boolean;
 }
 
-/**
- * Items in a row. TypeScript bounds a length only item by item, so equal items in a row
- * are `...repeated<[T], n>` where that is shorter than writing each, and the item does not
- * reach the type being declared (`back`): TypeScript resolves an argument of `repeated` as
- * it resolves the type, so one that reaches it is a circular type (TS2456).
- */
-function runs(
-	items: string[],
-	back: readonly boolean[] = [],
-): { parts: string[]; repeated: boolean } {
-	const parts: string[] = [];
-	let repeated = false;
-	for (let i = 0; i < items.length; ) {
-		const item = items[i] as string;
-		let j = i + 1;
-		while (j < items.length && items[j] === item) j++;
-		const n = j - i;
-		const run = `...repeated<[${item}], ${n}>`;
-		if (!back[i] && run.length < n * item.length + (n - 1) * 2) {
-			repeated = true;
-			parts.push(run);
-		} else for (let k = 0; k < n; k++) parts.push(item);
-		i = j;
-	}
-	return { parts, repeated };
-}
-
-/**
- * The lengths from `lo` to `hi`: listed, or the length of a tuple of `lo` items and
- * `hi - lo` optional ones where that is shorter.
- */
-function lengths(lo: number, hi: number): { text: string; repeated: boolean } {
-	const row = runs([
-		...Array<string>(lo).fill("unknown"),
-		...Array<string>(hi - lo).fill("unknown?"),
-	]);
-	const tuple = `[${row.parts.join(", ")}]["length"]`;
-	let listed = String(lo);
-	let n = lo + 1;
-	// The list stops once it is the longer: then it is not written.
-	for (; n <= hi && listed.length <= tuple.length; n++) listed += ` | ${n}`;
-	return listed.length <= tuple.length
-		? { text: listed, repeated: false }
-		: { text: tuple, repeated: row.repeated };
-}
-
 /** The first line, naming the kanagata version when one is given. */
 function header(version: string | undefined): string {
 	const by = version === undefined ? "kanagata" : `kanagata ${version}`;
@@ -158,9 +42,6 @@ function header(version: string | undefined): string {
 /** Context precedence. A type binding looser than its context is parenthesized. */
 const Prec = { Union: 0, Inter: 1, Postfix: 2 } as const;
 type Prec = (typeof Prec)[keyof typeof Prec];
-
-/** The declared name of a view of a component schema. */
-type Namer = (schema: string, view: View) => string;
 
 class Out {
 	buf = "";
@@ -255,7 +136,7 @@ class Out {
 	}
 
 	/** A tuple's members (see `members`), parenthesized where they bind looser than `ctx`. */
-	private tuple(t: Tuple, ctx: Prec): void {
+	private tuple(t: TupleTy, ctx: Prec): void {
 		const members = this.members(t);
 		const paren =
 			members.length > 1
@@ -279,7 +160,7 @@ class Out {
 	 * `const` that lists them) is an array of their types, which admits every array it
 	 * does, and more.
 	 */
-	private members(t: Tuple): Member[] {
+	private members(t: TupleTy): Member[] {
 		if (t.items.length > MAX_ITEMS) {
 			const all = t.rest === undefined ? t.items : [...t.items, t.rest];
 			const text = this.text(array(union(all)), Prec.Union);
@@ -514,55 +395,6 @@ interface Document {
 	/** Schema name → its declared type. */
 	schemas: Prop[];
 	decls: Decl[];
-}
-
-type RefTy = Extract<Ty, { kind: "ref" }>;
-
-/**
- * The references TypeScript may resolve as it resolves a type: those it is a union or
- * intersection of, and those of a tuple's items and rest and of an array's items, which
- * may be arguments of `repeated` or a rest. One inside an object type waits until it is
- * used.
- */
-function eagerRefs(t: Ty, out: RefTy[] = []): RefTy[] {
-	if (t.kind === "ref") out.push(t);
-	else if (t.kind === "union" || t.kind === "inter")
-		for (const i of t.items) eagerRefs(i, out);
-	else if (t.kind === "tuple")
-		for (const i of t.rest === undefined ? t.items : [...t.items, t.rest])
-			eagerRefs(i, out);
-	else if (t.kind === "array") eagerRefs(t.elem, out);
-	return out;
-}
-
-/** The array and tuple types a type is, or is a union or intersection of. */
-function containers(t: Ty): Ty[] {
-	if (t.kind === "array" || t.kind === "tuple") return [t];
-	return t.kind === "union" || t.kind === "inter"
-		? t.items.flatMap(containers)
-		: [];
-}
-
-/** The declared types each declared type reaches through `eagerRefs`, by name. */
-function reach(decls: Decl[], name: Namer): (from: string) => Set<string> {
-	const tys = new Map(decls.map((d) => [d.name, d.ty]));
-	const known = new Map<string, Set<string>>();
-	return (from) => {
-		const done = known.get(from);
-		if (done !== undefined) return done;
-		const found = new Set<string>();
-		const stack = [from];
-		while (stack.length > 0)
-			for (const r of eagerRefs(tys.get(stack.pop() as string) as Ty)) {
-				const n = name(r.schema, r.view);
-				if (!found.has(n)) {
-					found.add(n);
-					stack.push(n);
-				}
-			}
-		known.set(from, found);
-		return found;
-	};
 }
 
 export function render(

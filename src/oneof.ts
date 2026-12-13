@@ -5,22 +5,23 @@
 // that ask only for keys, the objects with all of another's (`exclusive`), a value two
 // members list (`shared`), and otherwise what the other members do not leave (`apart`).
 
+import { accepts, sameValue } from "./accepts.ts";
+import { inter, union } from "./algebra.ts";
+import type { Ctx, Reader } from "./ctx.ts";
 import { get, JsonObject, stringsIn, type Value } from "./json.ts";
 import { typeKinds } from "./kinds.ts";
-import { accepts, refuted, sameValue } from "./not.ts";
-import type { Ctx } from "./pointer.ts";
+import { jsonValueKey, literal, literalValue } from "./literal.ts";
+import { refuted } from "./not.ts";
 import {
 	absent,
-	inter,
-	jsonValueKey,
-	literal,
-	literalValue,
 	NEVER,
 	type Prop,
 	type Ty,
 	UNKNOWN,
-	union,
+	unionMembers,
+	type ValueKind,
 } from "./ty.ts";
+import { meets } from "./value-kinds.ts";
 import { isAnnotation, lone, REFS, refsAndAnnotations } from "./vocab.ts";
 
 /**
@@ -33,12 +34,11 @@ import { isAnnotation, lone, REFS, refsAndAnnotations } from "./vocab.ts";
  * say what a keyword leaves out (an `if` it ignores). Other members, refs among them,
  * are not counted.
  */
-export function shared(cx: Ctx, schemas: Value[], tys: Ty[]): Ty[] {
-	const listed = (t: Ty): Ty[] => (t.kind === "union" ? t.items : [t]);
+export function shared(cx: Reader, schemas: Value[], tys: Ty[]): Ty[] {
 	// A value by its value (`1` is `1.0`, `{ a, b }` is `{ b, a }`), so that each is counted once per member.
 	const key = jsonValueKey;
-	const values = tys.flatMap(listed);
-	const members = tys.map((t) => booleansListed(listed(t), values));
+	const values = tys.flatMap(unionMembers);
+	const members = tys.map((t) => booleansListed(unionMembers(t), values));
 	// The members that list each value, and of those listed by two, the members whose
 	// schema admits it.
 	const count = (admitted: (i: number, m: Ty) => boolean) => {
@@ -103,7 +103,7 @@ export function apart(
 	unsaid: Set<number> = new Set(),
 ): Ty[] {
 	const known = new Map<number, Ty | undefined>();
-	const oneSided = cx.requiredOneSided ? left : undefined;
+	const oneSided = cx.version.requiredOneSided ? left : undefined;
 	const refutes = (j: number): Ty | undefined => {
 		if (!known.has(j))
 			known.set(
@@ -133,16 +133,16 @@ export function apart(
 
 /**
  * The kinds a schema's `type` says it is, or that of the one schema it is a reference
- * to (see `Ctx.onlyTarget`); undefined where none says, or one is reached again.
+ * to (see `Resolver.onlyTarget`); undefined where none says, or one is reached again.
  */
 function saidKinds(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: ReadonlySet<string> = new Set(),
 ): readonly string[] | undefined {
 	if (!(s instanceof JsonObject)) return undefined;
-	if (cx.onlyTarget(s) === undefined) return typeKinds(cx, s);
-	return cx.pathTargets(
+	if (cx.refs.onlyTarget(s) === undefined) return typeKinds(cx, s);
+	return cx.refs.pathTargets(
 		s,
 		seen,
 		(t, path) => saidKinds(cx, t.value, path),
@@ -150,14 +150,13 @@ function saidKinds(
 	)[0];
 }
 
-/** Whether no value is of kinds `a` and of kinds `b` both (an integer is a number). */
+/** Whether no value is of kinds `a` and of kinds `b` both (see `meets`). */
 function apartKinds(
 	a: readonly string[] | undefined,
 	b: readonly string[] | undefined,
 ): boolean {
 	if (a === undefined || b === undefined) return false;
-	const of = (x: string) => (x === "integer" ? "number" : x);
-	return !a.some((x) => b.some((y) => of(x) === of(y)));
+	return !a.some((x) => b.some((y) => meets(x as ValueKind, y as ValueKind)));
 }
 
 /** `members`, `boolean` among them as `true` and `false` where `values` has one of them: TypeScript can leave either out. */
@@ -212,12 +211,12 @@ function exclusive(keys: (string[] | undefined)[], tys: Ty[]): Ty[] {
  * for an empty one), `type: object` and properties that admit any value or, in the
  * member itself, restate the property `declared` beside the `oneOf`, with annotations, an
  * object with one of them at least (none where `required` is absent); a `$ref` or
- * `$dynamicRef`, with annotations at most, to such a schema (see `Ctx.onlyTarget`); or in
+ * `$dynamicRef`, with annotations at most, to such a schema (see `Resolver.onlyTarget`); or in
  * 3.1 and 3.2, such keywords next to references to such schemas, which require their keys
  * too. One reached again on the way (`seen`), which is an error, is none.
  */
 function keysOnly(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: ReadonlySet<string> = new Set(),
 	declared?: Value,
@@ -226,7 +225,7 @@ function keysOnly(
 	// The keys each reference's target requires; undefined where one requires more, or is
 	// reached again on the way.
 	const reached = (): string[] | undefined => {
-		const each = cx.pathTargets(
+		const each = cx.refs.pathTargets(
 			s,
 			seen,
 			(t, path) => keysOnly(cx, t.value, path),
@@ -235,7 +234,7 @@ function keysOnly(
 		return each.includes(undefined) ? undefined : (each as string[][]).flat();
 	};
 	// In 3.0 the keywords next to $ref are ignored.
-	if (cx.onlyTarget(s) !== undefined) return reached();
+	if (cx.refs.onlyTarget(s) !== undefined) return reached();
 	const allowed = s.entries.every(
 		([k, x]) =>
 			REFS.has(k) ||
@@ -253,7 +252,7 @@ function keysOnly(
 	const keys = allowed ? reached() : undefined;
 	// Annotations alone admit every value, not only objects.
 	const object =
-		cx.reached(s).length > 0 ||
+		cx.refs.reached(s).length > 0 ||
 		["required", "type", "properties"].some((k) => s.get(k) !== undefined);
 	if (keys === undefined || !object) return undefined;
 	const own = stringsIn(s.get("required"));
@@ -286,14 +285,14 @@ function restates(s: Value, declared: Value | undefined): boolean {
  * schema reached again on the way (`seen`), which is an error, is not one.
  */
 function admitsAnyValue(
-	cx: Ctx,
+	cx: Reader,
 	s: Value,
 	seen: ReadonlySet<string> = new Set(),
 ): boolean {
 	if (s === true) return true;
 	if (!(s instanceof JsonObject)) return false;
-	if (cx.readsSiblings(s) && !refsAndAnnotations(s)) return false;
-	return cx
+	if (cx.version.readsSiblings(s) && !refsAndAnnotations(s)) return false;
+	return cx.refs
 		.pathTargets(s, seen, (t, path) => admitsAnyValue(cx, t.value, path), false)
 		.every(Boolean);
 }

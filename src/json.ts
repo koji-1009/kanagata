@@ -22,6 +22,28 @@ export function isJsonNumber(text: string): boolean {
 	return /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/.test(text);
 }
 
+/**
+ * A key that is equal for equal numbers, from a number's text: its exact value, so `1`,
+ * `1.0`, `10e-1` and `-0` / `0` meet, without the rounding of a JavaScript number.
+ */
+export function numberKey(text: string): string {
+	const [, sign, int, frac = "", exp = "0"] =
+		/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text) as RegExpExecArray;
+	let digits = `${int}${frac}`.replace(/^0+/, "");
+	let e = Number(exp) - frac.length;
+	if (digits === "") return "#0";
+	while (digits.endsWith("0")) {
+		digits = digits.slice(0, -1);
+		e++;
+	}
+	return `#${sign}${digits}e${e}`;
+}
+
+/** Whether a number's text is a whole number by its exact value (`1e400` is, `1e-400` is not). */
+export function isWholeText(text: string): boolean {
+	return !numberKey(text).includes("e-");
+}
+
 /** An object with its members in input order; its keys are unique (the JSON and YAML readers reject repeats). */
 export class JsonObject {
 	readonly entries: [string, Value][];
@@ -124,6 +146,11 @@ export function unescapeToken(raw: string): string {
 /** Encodes one JSON Pointer token (`~` → `~0`, `/` → `~1`). */
 export function escapeToken(s: string): string {
 	return s.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+
+/** Appends a token to a JSON Pointer. */
+export function child(at: string, token: string): string {
+	return `${at}/${escapeToken(token)}`;
 }
 
 /** Parses a JSON document. Throws ParseError. */
