@@ -61,6 +61,7 @@ pnpm build      # dist/
 | `src/template.ts`                            | `pattern` → template literal types, where they say its strings exactly; template intersections, regex machines |
 | `src/emit.ts`, `src/ident.ts`                | printing TypeScript; names and quoting                                                                         |
 | `src/cli.ts`, `src/node-io.ts`, `src/bin.ts` | CLI over an injected `Io`; the real `Io`; exit codes                                                           |
+| `src/error.ts`                               | `GenerateError`, the one error generation throws: its `kind` (`json`, `yaml`, `input`) and located message     |
 | `src/client.ts`                              | the runtime client; the generator imports its media type rules and `METHODS` so types and runtime agree        |
 | `tests/spec/<name>/`                         | the specification: hand-written `input.json` / `input.yaml` → `expected.d.ts`, `expected.warn`                 |
 | `tests/errors/<name>/`                       | inputs the CLI rejects: `expected.err`, `expected.code`                                                        |
