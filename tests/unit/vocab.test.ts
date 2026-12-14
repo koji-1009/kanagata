@@ -1,42 +1,42 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "vitest";
-import { KEYWORDS } from "../../src/vocab.ts";
+import { KEYWORDS } from "../../src/input/vocab.ts";
 
-/** The modules that read schemas by their keywords (operation.ts, media.ts, style.ts, fields.ts, documents.ts and components.ts read OpenAPI fields too). */
+/** The modules that read schemas by their keywords (openapi/, input/documents.ts and input/components.ts read OpenAPI fields too). */
 const READERS = [
-	"version.ts",
-	"schema-object.ts",
-	"resolver.ts",
-	"ids.ts",
-	"schema.ts",
-	"parts.ts",
-	"reference.ts",
-	"array.ts",
-	"rejected.ts",
-	"binary.ts",
-	"jsdoc.ts",
-	"kinds.ts",
-	"passing.ts",
-	"keys.ts",
-	"not.ts",
-	"accepts.ts",
-	"oneof.ts",
-	"object.ts",
-	"keyed-object.ts",
-	"counted.ts",
-	"property-names.ts",
-	"key-types.ts",
-	"evaluated.ts",
-	"unevaluated.ts",
-	"contained.ts",
-	"number.ts",
+	"input/version.ts",
+	"input/schema-object.ts",
+	"input/resolver.ts",
+	"input/ids.ts",
+	"schema/schema.ts",
+	"schema/parts.ts",
+	"schema/reference.ts",
+	"schema/array.ts",
+	"schema/rejected.ts",
+	"schema/binary.ts",
+	"schema/jsdoc.ts",
+	"schema/kinds.ts",
+	"schema/passing.ts",
+	"schema/keys.ts",
+	"schema/not.ts",
+	"schema/accepts.ts",
+	"schema/oneof.ts",
+	"schema/object.ts",
+	"schema/keyed-object.ts",
+	"schema/counted.ts",
+	"schema/property-names.ts",
+	"schema/key-types.ts",
+	"schema/evaluated.ts",
+	"schema/unevaluated.ts",
+	"schema/contained.ts",
+	"schema/number.ts",
 ];
 
 test("every keyword a schema reader names is classified", () => {
 	const src = new URL("../../src/", import.meta.url);
 	assert.deepEqual(
-		READERS.filter((f) => !readdirSync(src).includes(f)),
+		READERS.filter((f) => !existsSync(new URL(f, src))),
 		[],
 		"the readers are there",
 	);

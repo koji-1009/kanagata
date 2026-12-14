@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { inter, refsMet, union } from "../../src/algebra.ts";
-import { JsonObject } from "../../src/json.ts";
-import { equalValues, literal } from "../../src/literal.ts";
-import { withRefKinds } from "../../src/ref-kinds.ts";
+import { JsonObject } from "../../src/input/json.ts";
+import { inter, refsMet, union } from "../../src/ty/algebra.ts";
+import { equalValues, literal } from "../../src/ty/literal.ts";
+import { withRefKinds } from "../../src/ty/ref-kinds.ts";
 import {
 	array,
 	BOOLEAN,
@@ -28,8 +28,8 @@ import {
 	UNDEFINED,
 	UNKNOWN,
 	type ValueKind,
-} from "../../src/ty.ts";
-import { kindsWith } from "../../src/value-kinds.ts";
+} from "../../src/ty/ty.ts";
+import { kindsWith } from "../../src/ty/value-kinds.ts";
 
 const schemaRef = (schema: string) => ref(schema);
 

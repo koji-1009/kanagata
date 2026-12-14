@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "vitest";
 import { generate, type Options } from "../../src/index.ts";
-import { JsonObject, parse, toJson, type Value } from "../../src/json.ts";
-import { parseYaml } from "../../src/yaml.ts";
+import { JsonObject, parse, toJson, type Value } from "../../src/input/json.ts";
+import { parseYaml } from "../../src/input/yaml.ts";
 
 const SPEC = join(import.meta.dirname, "..", "spec");
 

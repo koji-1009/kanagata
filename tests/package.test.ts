@@ -65,11 +65,15 @@ test("kanagata/client is the client's exports but the internal ones", async () =
 	);
 	// What the generator shares with the client, so types and runtime agree, is internal.
 	const shared = new Set<string>();
-	for (const file of readdirSync(new URL("src/", root)))
-		for (const m of read(`src/${file}`).matchAll(
-			/import \{([^}]*)\} from "\.\/client\.ts"/g,
-		))
-			for (const name of (m[1] as string).split(","))
-				if (name.trim() !== "") shared.add(name.trim());
+	for (const file of readdirSync(new URL("src/", root), {
+		encoding: "utf8",
+		recursive: true,
+	}))
+		if (file.endsWith(".ts"))
+			for (const m of read(`src/${file}`).matchAll(
+				/import \{([^}]*)\} from "\.\.?\/client\.ts"/g,
+			))
+				for (const name of (m[1] as string).split(","))
+					if (name.trim() !== "") shared.add(name.trim());
 	assert.deepEqual([...shared].sort(), internal.sort());
 });
