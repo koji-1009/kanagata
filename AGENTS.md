@@ -18,15 +18,15 @@ The exports of `src/index.ts` and `src/client-entry.ts` (`kanagata/client`) are 
 - `src/` is the whole library, compiled one to one into `dist/` by `tsconfig.build.json`; every `bin` and `exports` entry is a file there. The package ships `dist/` and `src/client.ts` (for `init`).
 - `src/` is in layers, a directory each, and a module imports only from its own layer and those it lists (Biome rejects any other import: `biome.json`):
 
-| Directory      | What it holds                                                                                        | Imports from                          |
-| -------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `src/input/`   | the documents read: JSON, YAML, URIs, `$id`s and `$ref` targets, components, the keywords, errors    | nothing else                          |
-| `src/ty/`      | the type IR, `union` and `inter`, the components once converted                                      | input                                 |
-| `src/pattern/` | `pattern` read, and the template literal types it says                                               | input, ty                             |
-| `src/emit/`    | printing TypeScript                                                                                  | input, ty, pattern                    |
-| `src/schema/`  | JSON Schema → `Ty`, through `Ctx`                                                                    | input, ty, pattern, `client.ts`       |
-| `src/openapi/` | paths, operations and media types → `Ty`                                                             | input, ty, pattern, schema, `client.ts` |
-| `src/`         | the entry points (`index.ts`, `cli.ts`, `bin.ts`, `client-entry.ts`), `node-io.ts`, and `client.ts`  | any (`client.ts`: nothing)            |
+| Directory      | What it holds                                                                                       | Imports from                            |
+| -------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `src/input/`   | the documents read: JSON, YAML, URIs, `$id`s and `$ref` targets, components, the keywords, errors   | nothing else                            |
+| `src/ty/`      | the type IR, `union` and `inter`, the components once converted                                     | input                                   |
+| `src/pattern/` | `pattern` read, and the template literal types it says                                              | input, ty                               |
+| `src/emit/`    | printing TypeScript                                                                                 | input, ty, pattern                      |
+| `src/schema/`  | JSON Schema → `Ty`, through `Ctx`                                                                   | input, ty, pattern, `client.ts`         |
+| `src/openapi/` | paths, operations and media types → `Ty`                                                            | input, ty, pattern, schema, `client.ts` |
+| `src/`         | the entry points (`index.ts`, `cli.ts`, `bin.ts`, `client-entry.ts`), `node-io.ts`, and `client.ts` | any (`client.ts`: nothing)              |
 - `tests/`, `scripts/` and `docs/` are never published; README links to `docs/`, which npm resolves to the repository.
 - `dist/` and `.real-specs/` are generated and ignored by git.
 
