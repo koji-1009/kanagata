@@ -1640,17 +1640,23 @@ async function readParts(
 		throw new TypeError(`a ${essence(type)} response without a boundary`);
 	const text = new TextDecoder("latin1").decode(bytes);
 	const delimiter = `--${boundary}`;
+	const unclosed = () =>
+		new TypeError(`a ${essence(type)} response without its closing boundary`);
 	const parts: unknown[] = [];
 	let start = text.indexOf(delimiter);
-	while (start >= 0 && !text.startsWith("--", start + delimiter.length)) {
+	if (start < 0) throw unclosed();
+	while (!text.startsWith("--", start + delimiter.length)) {
 		// The delimiter line, then header lines up to a blank line, then the body.
 		const line = text.indexOf("\r\n", start);
+		if (line < 0) throw unclosed();
 		const end = text.indexOf(`\r\n${delimiter}`, line);
-		if (end < 0)
-			throw new TypeError(
-				`a ${essence(type)} response without its closing boundary`,
-			);
+		if (end < 0) throw unclosed();
+		// Without a body, the blank line ends in the CRLF that begins the next delimiter.
 		const split = text.indexOf("\r\n\r\n", line);
+		if (split < 0 || split > end)
+			throw new TypeError(
+				`a ${essence(type)} response with a part without a blank line after its headers`,
+			);
 		const headers = text.slice(line + 2, split);
 		const body = bytes.slice(split + 4, end);
 		const partType =
