@@ -138,3 +138,5 @@ pnpm build      # dist/
 ## Commits
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `type(scope): description`, imperative, lower case, no period. Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`; scopes: `client`, `cli`, `yaml`, `ref`. A behaviour change goes in one commit with its tests and docs; a breaking change uses `!` and a `BREAKING CHANGE:` footer.
+
+The pull request of a user-observable change (rule 6) adds a short line for it under `## Unreleased` in CHANGELOG.md, below the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) heading for its kind (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), with the pull request's link. The release pull request (`chore: release x.y.z`) picks the version from what `Unreleased` holds, by semver, sets it in package.json, renames `Unreleased` to it (`## x.y.z`), and starts an empty `Unreleased` above it; the tag (`vx.y.z`) then stages the release on npm (`.github/workflows/release.yml`).
