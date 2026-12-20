@@ -15,7 +15,7 @@
 		"url": "git+https://github.com/koji-1009/kanagata.git"
 	},
 	"type": "module",
-	"packageManager": "pnpm@12.29.0",
+	"packageManager": "pnpm@12.30.1",
 	"engines": {
 		"node": ">=24"
 	},
