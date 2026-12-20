@@ -5,13 +5,7 @@
 
 /** A kind of JSON value; `integer` is the whole numbers among `number`. */
 export type ValueKind =
-	| "string"
-	| "number"
-	| "integer"
-	| "boolean"
-	| "null"
-	| "object"
-	| "array";
+	"string" | "number" | "integer" | "boolean" | "null" | "object" | "array";
 
 export interface Prop {
 	readonly key: string;
