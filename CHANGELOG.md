@@ -6,7 +6,8 @@ All notable changes to kanagata are recorded here. The format follows [Keep a Ch
 
 ### Fixed
 
-- `kanagata/client`: a multipart response that ends before its closing boundary is a TypeError, as documented; one cut at a delimiter looped until the process ran out of memory, and one without any delimiter was read as no parts. A part whose headers do not end in a blank line is a TypeError too, where it was read as a wrong value. A client copied by `kanagata init` has the fix once it is copied again. ([#161](https://github.com/koji-1009/kanagata/pull/161))
+- Client: throw a TypeError for a truncated multipart response instead of looping until out of memory ([#161](https://github.com/koji-1009/kanagata/pull/161))
+- Client: throw a TypeError for a multipart part without a blank line after its headers instead of returning a wrong value ([#161](https://github.com/koji-1009/kanagata/pull/161))
 
 ## [1.0.0] - 2026-12-14
 
