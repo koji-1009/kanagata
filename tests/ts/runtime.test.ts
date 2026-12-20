@@ -1885,6 +1885,46 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 		name: "TypeError",
 		message: "a multipart/mixed response without its closing boundary",
 	});
+	// A part without headers or body, and one with headers and no body: the blank line ends in
+	// the CRLF that begins the next delimiter.
+	assert.deepEqual(
+		await read("multipart/mixed; boundary=b", "--b\r\n\r\n--b--"),
+		[""],
+	);
+	assert.deepEqual(
+		await read(
+			"multipart/mixed; boundary=b",
+			"--b\r\nContent-Type: text/plain\r\n\r\n--b--",
+		),
+		[""],
+	);
+	// A part whose headers do not end in a blank line, before another part's or none.
+	for (const body of [
+		'--b\r\nContent-Type: application/json\r\n{"a":1}\r\n--b\r\n\r\nx\r\n--b--',
+		"--b\r\nContent-Type: text/plain\r\nx\r\n--b--",
+	])
+		await assert.rejects(read("multipart/mixed; boundary=b", body), {
+			name: "TypeError",
+			message:
+				"a multipart/mixed response with a part without a blank line after its headers",
+		});
+	// A response cut anywhere before the end of its closing boundary: in the preamble (no
+	// delimiter), at a delimiter with no line break after it, or inside a part.
+	const whole =
+		'preamble\r\n--b\r\nContent-Type: application/json\r\n\r\n{"a":1}\r\n--b\r\n\r\nx\r\n--b--';
+	assert.deepEqual(await read("multipart/mixed; boundary=b", whole), [
+		{ a: 1 },
+		"x",
+	]);
+	for (let n = 1; n < whole.length; n++)
+		await assert.rejects(
+			read("multipart/mixed; boundary=b", whole.slice(0, n)),
+			{
+				name: "TypeError",
+				message: "a multipart/mixed response without its closing boundary",
+			},
+			JSON.stringify(whole.slice(0, n)),
+		);
 	// multipart/form-data is a form, read as its text.
 	assert.equal(await read("multipart/form-data; boundary=b", "--b--"), "--b--");
 });
