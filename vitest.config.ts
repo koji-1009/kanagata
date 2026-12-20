@@ -1,4 +1,4 @@
-// The tests, run as Node runs src/ (type stripping, nothing built first).
+// The tests, run on src/ as it is (Vitest transforms it; nothing built first).
 
 import { defineConfig } from "vitest/config";
 
