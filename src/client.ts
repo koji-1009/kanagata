@@ -806,7 +806,7 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 
 /**
  * A querystring parameter (OpenAPI 3.2), the whole query: an object is URL-encoded as
- * a query is; a string, the text of another media type, is percent-encoded as one value.
+ * a body is; a string, the text of another media type, is percent-encoded as one value.
  */
 function queryString(value: unknown, formats: Formats): string {
 	if (value == null) return "";
