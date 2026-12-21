@@ -36,23 +36,31 @@ export function parseYaml(src: string, warnings: Diag[]): Value {
 		);
 	}
 
-	// An alias is the node anchored with its name, not a copy: both are one value.
-	const anchored = new Map<unknown, Value>();
+	// An alias is the last node before it anchored with its name, not a copy: both are one
+	// value, which the node has once it is converted.
+	const anchored = new Map<string, { value?: Value }>();
 	const convert = (node: unknown, at: string): Value => {
 		if (isAlias(node)) {
-			// An anchored node is converted before its aliases, unless one is inside it.
-			const value = anchored.get(node.resolve(doc));
-			if (value === undefined)
+			const named = anchored.get(node.source);
+			if (named === undefined)
+				throw new DiagError(
+					at,
+					`alias *${node.source} names no node anchored before it`,
+				);
+			if (named.value === undefined)
 				throw new DiagError(
 					at,
 					`alias *${node.source} is inside the node it names`,
 				);
-			return value;
+			return named.value;
 		}
-		const value = convertNode(node, at);
-		if ((node as { anchor?: string }).anchor !== undefined)
-			anchored.set(node, value);
-		return value;
+		const { anchor } = node as { anchor?: string };
+		if (anchor === undefined) return convertNode(node, at);
+		// Before the nodes inside it, which come after it and may be anchored with its name.
+		const named: { value?: Value } = {};
+		anchored.set(anchor, named);
+		named.value = convertNode(node, at);
+		return named.value;
 	};
 	const convertNode = (node: unknown, at: string): Value => {
 		if (isMap(node))

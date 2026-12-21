@@ -1,0 +1,21 @@
+openapi: 3.1.0
+components:
+  schemas:
+    Text: &id { type: string }
+    ByText:
+      description: An alias is the last node before it anchored with its name.
+      type: object
+      properties:
+        id: *id
+    Count: &id { type: integer }
+    ByCount:
+      type: object
+      properties:
+        id: *id
+    Outer: &node
+      description: A node inside the one anchored with the same name is anchored after it.
+      type: object
+      properties:
+        inner: &node { type: boolean }
+        alias: *node
+    Last: *node
