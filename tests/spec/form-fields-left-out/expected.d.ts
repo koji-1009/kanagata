@@ -141,6 +141,23 @@ export interface paths {
       };
     };
   };
+  "/required-elsewhere-inline": {
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": Record<string, unknown>;
+        };
+        style: {
+          "multipart/form-data": {
+            note: "text/csv";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
 }
 
 export interface operations {}

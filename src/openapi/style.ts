@@ -245,12 +245,9 @@ function formStyle(
 			if (typesOf(name).some((t) => t.kind !== "never")) return true;
 			const schemas = props.get(name) ?? [];
 			if (!says(cx, schemas, (s) => isLeftOut(cx, s))) return true;
-			// A named member may be the one that requires it without leaving it out.
-			return (
-				bare.has(name) &&
-				schemas.every((s) => s.sometimes) &&
-				types.whole.flatMap(parts).some((t) => t.kind === "ref")
-			);
+			// Another member may be the one that requires it, without leaving it out: the type
+			// does not say so where that member is a reference, or one of any object.
+			return bare.has(name) && schemas.every((s) => s.sometimes);
 		};
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];

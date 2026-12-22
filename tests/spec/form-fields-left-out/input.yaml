@@ -91,6 +91,18 @@ paths:
             schema: { anyOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Signed" }] }
             encoding: { note: { contentType: text/csv } }
       responses: { "204": { description: ok } }
+  /required-elsewhere-inline:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - { type: object, properties: { note: { type: string, readOnly: true } } }
+                - { type: object, required: [note] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
 components:
   schemas:
     Signed: { type: object, required: [note] }
