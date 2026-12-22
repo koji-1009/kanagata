@@ -36,8 +36,8 @@ export interface paths {
           "multipart/mixed": {
             note?: string;
           } & {
-            "x-photo"?: Blob & string;
-            [key: `x-${string}`]: string | Blob & string | undefined;
+            "x-photo"?: Blob;
+            [key: `x-${string}`]: string | Blob | undefined;
           };
         };
         style: {
@@ -64,7 +64,7 @@ export interface paths {
             [key: string]: unknown;
           } & {
             file?: Blob | Record<string, unknown>;
-            data?: (Blob | Record<string, unknown>) & {
+            data?: {
               a?: string;
             };
           };
@@ -93,7 +93,7 @@ export interface paths {
       requestBody: {
         content: {
           "multipart/form-data": {
-            list?: unknown[] & Blob | string[];
+            list?: string[];
             pair?: [string, Blob | Record<string, unknown>];
           };
           "multipart/mixed": unknown[][];

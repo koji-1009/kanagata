@@ -1,0 +1,29 @@
+# A file is a string to JSON Schema: a schema for strings beside the one that says bytes leaves it a Blob, and one for other kinds leaves none.
+openapi: 3.1.0
+info: { title: Files beside schemas for strings, version: "1" }
+paths:
+  /pictures:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                both: { allOf: [{ type: string }, { $ref: "#/components/schemas/Png" }] }
+                beside: { $ref: "#/components/schemas/Text", type: string, contentMediaType: image/png }
+                either: { type: string, anyOf: [{ $ref: "#/components/schemas/Png" }, { const: none }] }
+                nullable: { type: [string, "null"], anyOf: [{ $ref: "#/components/schemas/Png" }, { type: "null" }] }
+                chosen: { type: string, oneOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }
+                twice: { allOf: [{ anyOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }, { type: [string, integer] }] }
+                noString: { allOf: [{ anyOf: [{ $ref: "#/components/schemas/Png" }, { type: "null" }] }, { type: [integer, "null"] }] }
+            encoding:
+              both: { contentType: image/png }
+              beside: { contentType: image/png }
+              either: { contentType: image/png }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    Text: { type: string }

@@ -86,6 +86,8 @@ export function inter(items: Ty[]): Ty {
 	const out = members.out;
 	// One type meets nothing: it is as it was built.
 	if (out.length === 1) return out[0] as Ty;
+	const bytes = meetBytes(out);
+	if (bytes !== undefined) return bytes;
 	const arrays = out.filter(isArrayTy);
 	if (arrays.length > 1)
 		return inter([...out.filter((t) => !isArrayTy(t)), meetArrays(arrays)]);
@@ -169,6 +171,31 @@ export function inter(items: Ty[]): Ty {
 	if (meetsNowhere(out)) return NEVER;
 	if (out.some(holdsRef)) metRefs++;
 	return { kind: "inter", items: out };
+}
+
+/**
+ * A `Blob` is a string's bytes, so it meets the types next to it that admit strings as
+ * itself, and a union with one meets the others member by member: `string & (Blob | "none")`
+ * is `Blob | "none"`. TypeScript reads `string & Blob` as a type no value is of. undefined
+ * without one, or past MAX_COMBINATIONS combinations of members.
+ */
+function meetBytes(items: Ty[]): Ty | undefined {
+	const isBlob = (t: Ty): boolean => t.kind === "blob";
+	const blob = items.find(isBlob);
+	if (blob !== undefined) {
+		const others = items.filter((t) => kindSet(t)?.includes("string") !== true);
+		return others.length === items.length - 1
+			? undefined
+			: inter([...others, blob]);
+	}
+	const either = items.find((t) => unionMembers(t).some(isBlob));
+	if (
+		either === undefined ||
+		items.reduce((n, t) => n * memberCount(t), 1) > MAX_COMBINATIONS
+	)
+		return undefined;
+	const rest = items.filter((t) => t !== either);
+	return union(unionMembers(either).map((m) => inter([...rest, m])));
 }
 
 /**
