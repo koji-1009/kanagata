@@ -3,35 +3,51 @@
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
 import { itemTypes, type Ty } from "../ty/ty.ts";
-import type { RawPosition, Reader } from "./ctx.ts";
+import type { Ctx, RawPosition, Reader } from "./ctx.ts";
 import { applied } from "./keys.ts";
+import { saidKinds } from "./kinds.ts";
 
 /**
  * Whether a type has a `Blob` in it. A reference has none: a schema with bytes is written
- * out where they are bytes (`reference`).
+ * out where they are bytes (`reference`). One a `Blob` meets that admits no string leaves
+ * none of it, as its kinds say once all components are converted (`withRefKinds`).
  */
-export function hasBytes(t: Ty): boolean {
+export function hasBytes(cx: Ctx, t: Ty): boolean {
+	const has = (u: Ty) => hasBytes(cx, u);
 	switch (t.kind) {
 		case "blob":
 			return true;
 		case "array":
-			return hasBytes(t.elem);
+			return has(t.elem);
 		case "tuple":
-			return itemTypes(t).some(hasBytes);
+			return itemTypes(t).some(has);
 		case "object":
-			return t.props.some((p) => hasBytes(p.ty));
+			return t.props.some((p) => has(p.ty));
 		case "map":
 			return [
 				...t.props.map((p) => p.ty),
 				...(t.keyed ?? []).map((k) => k.ty),
 				...(t.index === undefined ? [] : [t.index]),
-			].some(hasBytes);
-		case "union":
+			].some(has);
 		case "inter":
-			return t.items.some(hasBytes);
+			if (t.items.some((u) => u.kind === "ref" && noString(cx, u.schema)))
+				return t.items.some((u) => u.kind !== "blob" && has(u));
+			return t.items.some(has);
+		case "union":
+			return t.items.some(has);
 		default:
 			return false;
 	}
+}
+
+/** Whether the schema a reference's key names says kinds without strings. */
+function noString(cx: Ctx, key: string): boolean {
+	const { components } = cx;
+	const v = components.schema(key);
+	if (!(v instanceof JsonObject)) return false;
+	const place = { base: components.base(key), scope: [] };
+	const kinds = cx.refs.inPlace(place, () => saidKinds(cx, v, false));
+	return kinds?.includes("string") === false;
 }
 
 /**

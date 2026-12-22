@@ -1,0 +1,68 @@
+# A field the request's type has not, or that no value is of, has no style to name; an index signature types a field too.
+openapi: 3.1.0
+info: { title: Fields left out of a form, version: "1" }
+paths:
+  /inline:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo: { type: string, contentMediaType: image/png, readOnly: true }
+                note: { type: string, readOnly: true }
+                none: { allOf: [{ type: string, contentMediaType: image/png }, { type: integer }] }
+                count: { allOf: [{ $ref: "#/components/schemas/Count" }, { anyOf: [{ type: string, contentMediaType: image/png }, { type: integer }] }] }
+                size: { allOf: [{ $ref: "fields.yaml#/Size" }, { anyOf: [{ type: string, contentMediaType: image/png }, { type: integer }] }] }
+                file: { allOf: [{ $ref: "#/components/schemas/Anything" }, { type: string, contentMediaType: image/png }] }
+                table: { type: string }
+            encoding:
+              photo: { contentType: image/png }
+              size: { contentType: application/x-size }
+              file: { contentType: image/png }
+              note: { contentType: text/csv }
+              none: { contentType: image/png }
+              count: { contentType: application/x-count }
+              table: { contentType: text/csv }
+              unnamed: { contentType: text/csv }
+      responses: { "204": { description: ok } }
+  /named:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Report" }
+            encoding:
+              note: { contentType: text/csv }
+              table: { contentType: text/csv }
+      responses: { "204": { description: ok } }
+  /any-name:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, additionalProperties: { type: string, contentMediaType: image/png } }
+            encoding: { photo: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+  /names-by-pattern:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, patternProperties: { "^img": { type: string, contentMediaType: image/png } }, additionalProperties: false }
+            encoding: { imgA: { contentType: image/png }, other: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Anything: true
+    Count: { type: integer }
+    Report:
+      type: object
+      properties:
+        note: { type: string, readOnly: true }
+        table: { type: string }

@@ -1,0 +1,5 @@
+Error:
+  type: array
+  prefixItems:
+    - { type: object, properties: { b: { $ref: "b.yaml#/Error" } } }
+  items: { type: string, if: { maxLength: 3 }, then: { type: string, contentMediaType: image/png } }

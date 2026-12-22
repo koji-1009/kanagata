@@ -190,7 +190,11 @@ export function forbid(t: Ty, keys: string[]): Ty {
  * required. The keyword counts on the property schema, or on a schema it reaches
  * through `$ref`, `$dynamicRef` or an `allOf` member (`{ allOf: [{ $ref }], description }`).
  */
-function isLeftOut(cx: Ctx, s: Value, seen = new Set<string>()): boolean {
+export function isLeftOut(
+	cx: Ctx,
+	s: Value,
+	seen = new Set<string>(),
+): boolean {
 	if (!(s instanceof JsonObject)) return false;
 	return cx.refs.inOwnResource(s, () => leftOutHere(cx, s, seen));
 }

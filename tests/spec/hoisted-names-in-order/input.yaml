@@ -1,0 +1,12 @@
+# Two files' schemas of one name are numbered in the order they are referred to, also where the first may be a file.
+openapi: 3.1.0
+info: { title: Names of schemas in files, version: "1" }
+paths:
+  /a:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { a: { $ref: "a.yaml#/Error" } } }
+      responses: { "204": { description: ok } }

@@ -8,11 +8,12 @@ import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
 import { hasBytes } from "../schema/binary.ts";
-import type { Reader } from "../schema/ctx.ts";
-import { asserting, closedKeys } from "../schema/keys.ts";
+import type { Ctx } from "../schema/ctx.ts";
+import { asserting, closedKeys, isLeftOut } from "../schema/keys.ts";
 import { union } from "../ty/algebra.ts";
 import {
 	ANY,
+	admitsText,
 	lit,
 	NULL,
 	object,
@@ -70,7 +71,7 @@ const SAME_FOR_SCALARS = new Set([
  * combination it marks n/a, is not one: the default applies.
  */
 export function paramStyle(
-	cx: Reader,
+	cx: Ctx,
 	loc: string,
 	p: JsonObject,
 	at: string,
@@ -102,7 +103,7 @@ export function paramStyle(
  * (`fieldMedia`). `converted` holds the types of the body's `content`.
  */
 export function bodyStyles(
-	cx: Reader,
+	cx: Ctx,
 	body: JsonObject,
 	at: string,
 	converted: { content?: Ty; items?: Ty },
@@ -126,12 +127,14 @@ export function bodyStyles(
 
 /**
  * The styles and content types of the fields of a querystring parameter (OpenAPI 3.2),
- * where it is a form: its Encoding Objects are read as a URL-encoded body's.
+ * where it is a form: its Encoding Objects are read as a URL-encoded body's. `converted`
+ * is its type.
  */
 export function querystringStyle(
-	cx: Reader,
+	cx: Ctx,
 	p: JsonObject,
 	at: string,
+	converted: Ty,
 ): Ty | undefined {
 	// Without a schema, `paramType` has read its content, which has one media type.
 	if (p.get("schema") !== undefined) return undefined;
@@ -140,8 +143,7 @@ export function querystringStyle(
 	];
 	const base = child(at, "content");
 	if (essence(mt) !== URL_ENCODED) return undefined;
-	// Bytes are text in it.
-	const form = { whole: [], items: [] };
+	const form = { whole: [converted], items: [] };
 	return formStyle(cx, URL_ENCODED, raw, child(base, mt), form);
 }
 
@@ -160,14 +162,20 @@ function parts(t: Ty): Ty[] {
 		: [t];
 }
 
-/** The types a type gives a property, in each member of its unions and intersections. */
+/**
+ * The types a type gives a property, in each member of its unions and intersections: its
+ * own, or those of the index signatures its key is of.
+ */
 function propTypes(t: Ty | undefined, key: string): Ty[] {
 	if (t === undefined) return [];
-	return parts(t).flatMap((m) =>
-		m.kind === "object" || m.kind === "map"
-			? m.props.filter((p) => p.key === key).map((p) => p.ty)
-			: [],
-	);
+	return parts(t).flatMap((m) => {
+		if (m.kind !== "object" && m.kind !== "map") return [];
+		const own = m.props.filter((p) => p.key === key);
+		if (own.length > 0 || m.kind === "object") return own.map((p) => p.ty);
+		const keyed = (m.keyed ?? []).filter((k) => admitsText(k.key, key));
+		if (keyed.length > 0) return keyed.map((k) => k.ty);
+		return m.index === undefined ? [] : [m.index];
+	});
 }
 
 /** The types of an array's items from position `i` on, or at it alone (`one`), likewise. */
@@ -182,7 +190,7 @@ function itemTypesAt(t: Ty, i: number, one: boolean): Ty[] {
 
 /** The styles and content types of the fields of a form of media type `type` (its essence). */
 function formStyle(
-	cx: Reader,
+	cx: Ctx,
 	type: string,
 	raw: Value,
 	at: string,
@@ -211,6 +219,15 @@ function formStyle(
 		const eAt = child(at, "encoding");
 		const named = objectAt(encoding, eAt, "encoding").entries;
 		const [props, closed] = formProperties(cx, m.get("schema"));
+		const typesOf = (name: string) =>
+			types.whole.flatMap((t) => propTypes(t, name));
+		// A field left out of this view, or that no value is of: the call cannot send it.
+		const sent = (name: string): boolean => {
+			const tys = typesOf(name);
+			return tys.length > 0
+				? tys.some((t) => t.kind !== "never")
+				: !says(cx, props.get(name) ?? [], (s) => isLeftOut(cx, s));
+		};
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
 			const scalar = says(cx, schemas, (s) => onlyKind(cx, s, "scalar"));
@@ -232,9 +249,7 @@ function formStyle(
 					? { name, scalar }
 					: { name, scalar, literal };
 			}
-			const bytes = types.whole
-				.flatMap((t) => propTypes(t, name))
-				.some(hasBytes);
+			const bytes = typesOf(name).some((t) => hasBytes(cx, t));
 			const media =
 				contentType === undefined || bytes
 					? undefined
@@ -243,7 +258,7 @@ function formStyle(
 		};
 		const names = new Set([...props.keys(), ...named.map(([n]) => n)]);
 		return styleGroup(
-			[...names].map((name) => field(name)),
+			[...names].filter(sent).map(field),
 			closed && named.every(([n]) => props.has(n)),
 		);
 	});
@@ -276,7 +291,7 @@ interface PartSchema {
  * the conversion reports, is not followed again.
  */
 function eachApplied(
-	cx: Reader,
+	cx: Ctx,
 	s: Value | undefined,
 	read: (s: JsonObject, sometimes: boolean) => void,
 	sometimes = false,
@@ -306,7 +321,7 @@ function eachApplied(
  * a schema, nothing is said.
  */
 function says(
-	cx: Reader,
+	cx: Ctx,
 	schemas: readonly PartSchema[],
 	ask: (s: Value) => boolean,
 ): boolean {
@@ -323,7 +338,7 @@ function says(
  * are its `prefixItems` or `items` member and the `itemSchema`, which apply both.
  */
 function positionalMedia(
-	cx: Reader,
+	cx: Ctx,
 	m: JsonObject,
 	at: string,
 	prefix: Value | undefined,
@@ -345,7 +360,7 @@ function positionalMedia(
 		const bytes = [
 			...types.items,
 			...types.whole.flatMap((t) => itemTypesAt(t, i, one)),
-		].some(hasBytes);
+		].some((t) => hasBytes(cx, t));
 		return contentType === undefined || bytes
 			? undefined
 			: fieldMedia(
@@ -379,7 +394,7 @@ function positionalMedia(
  * every part past them: the `prefixItems` member, or the `items`, of each schema that
  * applies to the body.
  */
-function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
+function partSchemas(cx: Ctx, s: Value | undefined): PartSchema[][] {
 	const arrays: { prefix: PartSchema[]; rest: PartSchema[] }[] = [];
 	eachApplied(cx, s, (array, sometimes) => {
 		const schemas = (values: Value[]): PartSchema[] =>
@@ -409,7 +424,7 @@ function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
  * position (not `perItem`), an array is one part.
  */
 function fieldMedia(
-	cx: Reader,
+	cx: Ctx,
 	declared: string,
 	values: readonly (readonly PartSchema[])[],
 	perItem: boolean,
@@ -474,7 +489,7 @@ function fieldStyle(declared: {
  * always applies admits no others (`closedKeys`).
  */
 function formProperties(
-	cx: Reader,
+	cx: Ctx,
 	s: Value | undefined,
 ): [Map<string, PartSchema[]>, boolean] {
 	const props = new Map<string, PartSchema[]>();
@@ -576,7 +591,7 @@ type Kind = "scalar" | "json";
  * it is asked, so that a cycle is not followed again.
  */
 function onlyKind(
-	cx: Reader,
+	cx: Ctx,
 	s: Value | undefined,
 	kind: Kind,
 	perItem = false,
@@ -604,7 +619,7 @@ function onlyKind(
 
 /** `onlyKind` as the keywords of the schema itself say. */
 function ownKind(
-	cx: Reader,
+	cx: Ctx,
 	s: JsonObject,
 	kind: Kind,
 	perItem: boolean,

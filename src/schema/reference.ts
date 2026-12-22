@@ -72,14 +72,24 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 	// which is the same wherever it is used, has text. Only its type written out says
 	// whether it has them here (a condition may be decided by the schemas around it).
 	const here = cx.here;
+	const { components } = cx;
+	const count = components.hoisted.length;
 	let written: Ty | undefined;
+	let hoisted = false;
 	if (here !== undefined) {
 		const located = locate();
 		if (cx.refs.inTarget(located, () => binaryAt(cx, located.value, here))) {
-			written = expand(cx, located, cx.components.key(located.value));
-			if (hasBytes(written)) return written;
+			hoisted = components.isHoisted(located);
+			written = expand(cx, located, components.key(located.value));
+			if (hasBytes(cx, written)) return written;
 		}
 	}
+	// A named type in place of the one written out: the keys that gave are given again, in
+	// the order its declaration refers to them.
+	const named = (key: () => string): Ty => {
+		if (written !== undefined) components.unhoist(count);
+		return ref(key(), cx.mode);
+	};
 	if (
 		r.startsWith(SCHEMA_PREFIX) &&
 		cx.refs.inDocument &&
@@ -87,9 +97,9 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 	) {
 		const name = componentName(r.slice(SCHEMA_PREFIX.length));
 		if (name !== undefined) {
-			if (!cx.components.keys.has(name))
+			if (!components.keys.has(name))
 				throw new DiagError(at, `$ref target not found: ${r}`);
-			return ref(name, cx.mode);
+			return named(() => name);
 		}
 	}
 	const located = locate();
@@ -97,14 +107,16 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 	// A named type is the target as reached from the document. Where a $dynamicRef in it
 	// reaches another $dynamicAnchor from here, it is written out here.
 	if (cx.refs.dynamicScope && rescoped(cx, target, base))
-		return written ?? expand(cx, located, cx.components.key(target));
+		return written ?? expand(cx, located, components.key(target));
 	// An $anchor, $id or file naming a component schema refers to that type (except
 	// in the component's own definition, which is what defines it).
-	const key = cx.components.key(target);
+	const key = components.key(target);
+	// One that got its name as it was written out is that name already.
+	if (written === undefined) hoisted = components.isHoisted(located);
 	if (key !== undefined) {
-		if (at !== child("#/components/schemas", key)) return ref(key, cx.mode);
-	} else if (cx.docs.isFile(base) || cx.components.isHoisted(located)) {
-		return ref(cx.components.hoist(target, located), cx.mode);
+		if (at !== child("#/components/schemas", key)) return named(() => key);
+	} else if (cx.docs.isFile(base) || hoisted) {
+		return named(() => components.hoist(target, located));
 	}
 	return written ?? expand(cx, located, key);
 }

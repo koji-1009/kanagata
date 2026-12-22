@@ -81,6 +81,20 @@ export class Components {
 		return key;
 	}
 
+	/** Takes back the keys given after the first `count`, where the types that refer to them are not kept. */
+	unhoist(count: number): void {
+		for (const { key, value } of this.hoisted.splice(count)) {
+			this.#hoistedKeys.delete(value);
+			this.#hoistedNames.delete(key);
+		}
+	}
+
+	/** The base URI the `$ref`s of the schema a reference's key names resolve against. */
+	base(key: string): string {
+		const hoisted = this.hoisted.find((h) => h.key === key);
+		return hoisted?.base ?? this.#docs.documentBase;
+	}
+
 	/** The schema a reference's key names: a component, or one hoisted from another file. */
 	schema(key: string): Value | undefined {
 		if (!this.keys.has(key))

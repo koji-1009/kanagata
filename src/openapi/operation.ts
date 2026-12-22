@@ -340,7 +340,9 @@ function operation(
 			const style =
 				path === undefined
 					? undefined
-					: cx.refs.withBase(base, () => querystringStyle(cx, p, pAt));
+					: cx.inMode(sent, () =>
+							cx.refs.withBase(base, () => querystringStyle(cx, p, pAt, ty)),
+						);
 			if (style !== undefined) styles.push(prop(loc, style));
 		}
 		const style = styleGroup(fields, loc === "query");
@@ -365,7 +367,10 @@ function operation(
 				throw new DiagError(bodyAt, "a request body must have content");
 			// An empty content describes no representation: no body can be passed.
 			const c = cx.inMode(sent, () => content(cx, body, bodyAt, false));
-			const style = path === undefined ? [] : bodyStyles(cx, body, bodyAt, c);
+			const style =
+				path === undefined
+					? []
+					: cx.inMode(sent, () => bodyStyles(cx, body, bodyAt, c));
 			fields.push(
 				documented(
 					"requestBody",
