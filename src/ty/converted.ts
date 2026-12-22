@@ -38,12 +38,28 @@ export interface Component extends Converted {
 	name: string;
 }
 
+/** What types are, read once every component is converted. */
+export interface Settled {
+	/** A type, without what the kinds of its references rule out (`refKinds`). */
+	type: (t: Ty) => Ty;
+	/** The type of a reference's component. */
+	component: (r: RefTy) => Ty;
+}
+
 /** The converted component of each key. */
 function byKey<C extends Converted>(
 	converted: readonly C[],
 ): (key: string) => C {
 	const keyed = new Map(converted.map((c) => [c.key, c]));
 	return (key) => keyed.get(key) as C;
+}
+
+/** The type of a reference's component, in the reference's view. */
+export function componentTypes(
+	converted: readonly Converted[],
+): (r: RefTy) => Ty {
+	const component = byKey(converted);
+	return ({ schema, view }) => component(schema)[view];
 }
 
 /**
@@ -86,8 +102,7 @@ export function rejectBareCycles(converted: readonly Converted[]): void {
  * of them again through unions, intersections and references alone (`rejectBareCycles`).
  */
 export function refKinds(converted: readonly Converted[]): (t: Ty) => Ty {
-	const component = byKey(converted);
-	const type = ({ schema, view }: RefTy): Ty => component(schema)[view];
+	const type = componentTypes(converted);
 	const known = new Map<string, ValueKind[] | undefined>();
 	const of = (r: RefTy): ValueKind[] | undefined => {
 		const id = `${r.view} ${r.schema}`;

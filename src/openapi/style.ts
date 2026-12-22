@@ -11,6 +11,7 @@ import { isBinaryString } from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
 import { applied, closedKeys } from "../schema/keys.ts";
 import { union } from "../ty/algebra.ts";
+import type { Settled } from "../ty/converted.ts";
 import {
 	ANY,
 	lit,
@@ -22,7 +23,12 @@ import {
 	tuple,
 } from "../ty/ty.ts";
 import { arrayAt, booleanAt, objectAt } from "./fields.ts";
-import { type FormTypes, fieldIsFile, partsAreFiles } from "./form-files.ts";
+import {
+	type FormType,
+	fieldKinds,
+	type Kind,
+	partKinds,
+} from "./form-kinds.ts";
 import { essence, mediaType } from "./media.ts";
 
 /**
@@ -100,17 +106,24 @@ export function paramStyle(
  * is serialized as a query parameter of that style, `form` when left out: in a URL-encoded
  * body, and in a multipart/form-data one in 3.1 and later (3.0 ignores them there). Any
  * other field of a URL-encoded or multipart body is serialized by its content type
- * (`fieldMedia`). `types` holds the types of the body's `content`.
+ * (`fieldMedia`). `types` holds the types of the body's `content`, read as `settled` has
+ * them.
  */
 export function bodyStyles(
 	cx: Reader,
 	body: JsonObject,
 	at: string,
 	types: { content?: Ty; items?: Ty },
+	settled: Settled,
 ): Prop[] {
 	// A request body has content, which `content` has read.
 	const declared = body.get("content") as Value;
 	const base = child(at, "content");
+	const typeOf = (content: Ty | undefined, mt: string) => {
+		const props = content?.kind === "object" ? content.props : [];
+		const ty = props.find((p) => p.key === mt)?.ty;
+		return ty && settled.type(ty);
+	};
 	const out: Prop[] = [];
 	for (const [mt, raw] of objectAt(declared, base, "content").entries) {
 		const type = essence(mt);
@@ -118,6 +131,7 @@ export function bodyStyles(
 		const style = formStyle(cx, type, raw, child(base, mt), {
 			whole: typeOf(types.content, mt) as Ty,
 			item: typeOf(types.items, mt),
+			component: settled.component,
 		});
 		if (style !== undefined) out.push(prop(mt, style));
 	}
@@ -125,13 +139,15 @@ export function bodyStyles(
 }
 
 /**
- * The styles and content types of the fields of a querystring parameter (OpenAPI 3.2),
- * where it is a form: its Encoding Objects are read as a URL-encoded body's.
+ * The styles and content types of the fields of a querystring parameter of type `ty`
+ * (OpenAPI 3.2), where it is a form: its Encoding Objects are read as a URL-encoded body's.
  */
 export function querystringStyle(
 	cx: Reader,
 	p: JsonObject,
 	at: string,
+	ty: Ty,
+	settled: Settled,
 ): Ty | undefined {
 	// Without a schema, `paramType` has read its content, which has one media type.
 	if (p.get("schema") !== undefined) return undefined;
@@ -140,28 +156,21 @@ export function querystringStyle(
 	];
 	const base = child(at, "content");
 	if (essence(mt) !== URL_ENCODED) return undefined;
-	return formStyle(cx, URL_ENCODED, raw, child(base, mt));
+	return formStyle(cx, URL_ENCODED, raw, child(base, mt), {
+		whole: settled.type(ty),
+		component: settled.component,
+	});
 }
 
 const URL_ENCODED = "application/x-www-form-urlencoded";
 
-/** The type of a media type among those of a `content`. */
-function typeOf(content: Ty | undefined, mt: string): Ty | undefined {
-	return content?.kind === "object"
-		? content.props.find((p) => p.key === mt)?.ty
-		: undefined;
-}
-
-/**
- * The styles and content types of the fields of a form of media type `type` (its essence).
- * Without `types`, none of them is a file.
- */
+/** The styles and content types of the fields of a form of media type `type` (its essence). */
 function formStyle(
 	cx: Reader,
 	type: string,
 	raw: Value,
 	at: string,
-	types?: FormTypes,
+	ty: FormType,
 ): Ty | undefined {
 	const form = type === URL_ENCODED;
 	const styled =
@@ -171,17 +180,16 @@ function formStyle(
 		// OpenAPI 3.2: a multipart body that is an array, its parts by position. In
 		// multipart/form-data such parts are named by the Encoding Object's headers,
 		// which are not read: the client sends a form-data body from an object only.
-		const multipart = !form && cx.version.v32 && type !== "multipart/form-data";
-		const prefix = multipart ? m.get("prefixEncoding") : undefined;
-		const rest = multipart ? m.get("itemEncoding") : undefined;
+		const ordered = !form && cx.version.v32 && type !== "multipart/form-data";
+		const prefix = ordered ? m.get("prefixEncoding") : undefined;
+		const rest = ordered ? m.get("itemEncoding") : undefined;
 		if (prefix !== undefined || rest !== undefined) {
 			if (encoding !== undefined)
 				throw new DiagError(
 					child(at, "encoding"),
 					"encoding must not be present with prefixEncoding or itemEncoding",
 				);
-			// Only a body is multipart, which has types.
-			return positionalMedia(cx, m, at, prefix, rest, types as FormTypes);
+			return positionalMedia(at, prefix, rest, ty);
 		}
 		if (encoding === undefined) return undefined;
 		const eAt = child(at, "encoding");
@@ -209,11 +217,17 @@ function formStyle(
 					: { name, scalar, literal };
 			}
 			if (contentType === undefined) return { name, scalar };
-			const file = types !== undefined && fieldIsFile(types.whole, name);
-			const media = fieldMedia(cx, contentType, [{ schemas, file }], {
-				perItem: true,
-				files: !form,
-			});
+			const said = (kinds: readonly Kind[]) =>
+				says(cx, schemas, (s) => onlyKinds(cx, s, kinds, true));
+			// A field its type does not say (a `then` names it, or it is not sent) is as its
+			// schemas say, which also say what strings of a URL-encoded body are bytes.
+			const typed = fieldKinds(ty, name);
+			const text: Kind = form && said(["bytes"]) ? "bytes" : "scalar";
+			const media = fieldMedia(contentType, !form, (kinds) =>
+				typed === undefined
+					? said(kinds)
+					: typed.every((k) => kinds.includes(k === "scalar" ? text : k)),
+			);
 			return media === undefined ? { name, scalar } : { name, scalar, media };
 		};
 		const names = new Set([...props.keys(), ...named.map(([n]) => n)]);
@@ -233,10 +247,10 @@ function contentTypeOf(e: JsonObject, at: string): string | undefined {
 }
 
 /**
- * A schema of a form field or part, with where it is read, and whether it applies only
- * `sometimes` (see `eachApplied`).
+ * A schema of a form field, with where it is read, and whether it applies only `sometimes`
+ * (see `eachApplied`).
  */
-interface PartSchema {
+interface FieldSchema {
 	value: Value;
 	place: Place;
 	sometimes: boolean;
@@ -278,16 +292,17 @@ function eachApplied(
 }
 
 /**
- * Whether the schemas of a field or part say something of each of its values: one that
- * always applies does, or, without one, every one that sometimes does. Of a field without
- * a schema, nothing is said.
+ * Whether the schemas of a field say something of each of its values: one that always
+ * applies does, or, without one, every one that sometimes does. Of a field without a
+ * schema, nothing is said.
  */
 function says(
 	cx: Reader,
-	schemas: readonly PartSchema[],
+	schemas: readonly FieldSchema[],
 	ask: (s: Value) => boolean,
 ): boolean {
-	const asked = (s: PartSchema) => cx.refs.inPlace(s.place, () => ask(s.value));
+	const asked = (s: FieldSchema) =>
+		cx.refs.inPlace(s.place, () => ask(s.value));
 	const always = schemas.filter((s) => !s.sometimes);
 	if (always.length > 0) return always.some(asked);
 	return schemas.length > 0 && schemas.every(asked);
@@ -296,47 +311,30 @@ function says(
 /**
  * The content types of the parts of a multipart body that is an array (OpenAPI 3.2), as
  * the call names them: `prefixEncoding` by position, `null` where a part has none to
- * name (see `fieldMedia`), and `itemEncoding` for the parts past them. A part's schemas
- * are its `prefixItems` or `items` member and the `itemSchema`, which apply both.
+ * name (see `fieldMedia`), and `itemEncoding` for the parts past them.
  */
 function positionalMedia(
-	cx: Reader,
-	m: JsonObject,
 	at: string,
 	prefix: Value | undefined,
 	rest: Value | undefined,
-	types: FormTypes,
+	ty: FormType,
 ): Ty | undefined {
-	const item = m.get("itemSchema");
-	const each: PartSchema[] =
-		item === undefined
-			? []
-			: [{ value: item, place: cx.refs.place, sometimes: false }];
-	const parts = partSchemas(cx, m.get("schema"));
-	const own = parts.length - 1;
-	// The parts from a position to another: past the schema's own positions, all are alike.
-	const part = (from: number, to: number): PartValue => ({
-		schemas: [...(parts[Math.min(from, own)] as PartSchema[]), ...each],
-		file: partsAreFiles(types, from, to),
-	});
-	const media = (enc: Value, eAt: string, values: PartValue[]) => {
+	const media = (enc: Value, eAt: string, from: number, to: number) => {
 		const contentType = contentTypeOf(objectAt(enc, eAt, "an encoding"), eAt);
-		return contentType === undefined
-			? undefined
-			: fieldMedia(cx, contentType, values, { perItem: false, files: true });
+		if (contentType === undefined) return undefined;
+		const typed = partKinds(ty, from, to);
+		return fieldMedia(contentType, true, (kinds) =>
+			typed.every((k) => kinds.includes(k)),
+		);
 	};
 	const pAt = child(at, "prefixEncoding");
 	const positions = arrayAt(prefix, pAt, "prefixEncoding").map((enc, i) =>
-		media(enc, child(pAt, String(i)), [part(i, i)]),
+		media(enc, child(pAt, String(i)), i, i),
 	);
-	const past = positions.length;
 	const items =
 		rest === undefined
 			? undefined
-			: media(rest, child(at, "itemEncoding"), [
-					...parts.slice(past, own).map((_, n) => part(past + n, past + n)),
-					part(Math.max(past, own), Infinity),
-				]);
+			: media(rest, child(at, "itemEncoding"), positions.length, Infinity);
 	// The positions are all there, so that itemEncoding applies past them only.
 	const props: Prop[] = [];
 	if (
@@ -349,66 +347,18 @@ function positionalMedia(
 }
 
 /**
- * The schemas of each part of a multipart array body by position, the last entry those of
- * every part past them: the `prefixItems` member, or the `items`, of each schema that
- * applies to the body.
- */
-function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
-	const arrays: { prefix: PartSchema[]; rest: PartSchema[] }[] = [];
-	eachApplied(cx, s, (array, sometimes) => {
-		const schemas = (values: Value[]): PartSchema[] =>
-			values.map((value) => ({ value, place: cx.refs.place, sometimes }));
-		const { prefix, rest } = itemSchemas(array);
-		arrays.push({
-			prefix: schemas(prefix),
-			rest: schemas(rest === undefined ? [] : [rest]),
-		});
-	});
-	const longest = Math.max(0, ...arrays.map((a) => a.prefix.length));
-	return Array.from({ length: longest + 1 }, (_, i) =>
-		arrays.flatMap(({ prefix, rest }) => prefix[i] ?? rest),
-	);
-}
-
-/**
- * The schemas a schema has for an array's items: its `prefixItems` members, and `items` for
- * the others. A member that is `false` admits no item there, nor past it.
- */
-function itemSchemas(s: JsonObject): {
-	prefix: Value[];
-	rest: Value | undefined;
-} {
-	const said = s.get("prefixItems");
-	const prefix = Array.isArray(said) ? said : [];
-	const end = prefix.indexOf(false);
-	return end === -1
-		? { prefix, rest: s.get("items") }
-		: { prefix: prefix.slice(0, end), rest: false };
-}
-
-/** What a field or part may be: its schemas, and whether its type leaves it only a file. */
-interface PartValue {
-	schemas: readonly PartSchema[];
-	file: boolean;
-}
-
-/**
  * The content types a field's or part's Encoding Object declares, as the call names one:
  * a list (`image/png, image/jpeg`) is its media types, a range (`text/*` or
  * `application/*+json`, with parameters or not) any media type it covers. None where every
  * value is a file, whose own type is sent, or one the one type declared is OpenAPI's
  * default for: `text/plain` for a scalar, `application/json` for an object or array.
- * `values` holds each value it is declared for: the field, or the parts.
- * `perItem`, for a form field by name, reads an array's items each, each a part, and leaves
- * a null out; by position (not `perItem`), an array is one part, and so is a null, as JSON.
- * Bytes are `files` in a multipart body; a URL-encoded one has their text, which any type
- * but JSON writes alike.
+ * `only` says whether every value is of these kinds. Bytes are `files` in a multipart body;
+ * a URL-encoded one has their text, which any type but JSON writes alike.
  */
 function fieldMedia(
-	cx: Reader,
 	declared: string,
-	values: readonly PartValue[],
-	{ perItem, files }: { perItem: boolean; files: boolean },
+	files: boolean,
+	only: (kinds: readonly Kind[]) => boolean,
 ): Ty | undefined {
 	const types = declared
 		.split(",")
@@ -420,14 +370,7 @@ function fieldMedia(
 			: undefined;
 	const unnamed: Kind[] = kind === undefined ? [] : [kind];
 	if (files || kind !== "json") unnamed.push("bytes");
-	if (perItem || kind === "json") unnamed.push("null");
-	if (
-		values.every(
-			({ schemas, file }) =>
-				file || says(cx, schemas, (s) => onlyKinds(cx, s, unnamed, perItem)),
-		)
-	)
-		return undefined;
+	if (only(unnamed)) return undefined;
 	return union(
 		types.flatMap((t) => {
 			const range = /^([^/;\s]+)\/\*(\+[^;\s]+)?\s*(?:;.*)?$/.exec(
@@ -475,8 +418,8 @@ function fieldStyle(declared: {
 function formProperties(
 	cx: Reader,
 	s: Value | undefined,
-): [Map<string, PartSchema[]>, boolean] {
-	const props = new Map<string, PartSchema[]>();
+): [Map<string, FieldSchema[]>, boolean] {
+	const props = new Map<string, FieldSchema[]>();
 	let closed = false;
 	eachApplied(cx, s, (form, sometimes) => {
 		const named = form.get("properties");
@@ -564,11 +507,8 @@ export function styleGroup(
 	);
 }
 
-/** What a style or a form writes alike: scalars, objects and arrays (`json`), strings of bytes, and null. */
-type Kind = "scalar" | "json" | "bytes" | "null";
-
-/** The kinds a style writes as a scalar, or leaves out (null). */
-const SCALAR: readonly Kind[] = ["scalar", "bytes", "null"];
+/** The kinds a style writes as a scalar. */
+const SCALAR: readonly Kind[] = ["scalar", "bytes"];
 
 /**
  * What `onlyKinds` has asked of the schemas references reach: the answers `known`, and those
@@ -582,9 +522,10 @@ interface Asked {
 }
 
 /**
- * Whether a schema admits values of these kinds only, as its `type`, `enum`, `const`,
- * references and composition say; any other schema may admit all. `perItem` asks it of an
- * array's items, not of the array: a form's field sends them each.
+ * Whether a schema admits values of these kinds only, null aside, which a style or a form
+ * leaves out: as its `type`, `enum`, `const`, references and composition say; any other
+ * schema may admit all. `perItem` asks it of an array's items, not of the array: a form's
+ * field sends them each.
  */
 function onlyKinds(
 	cx: Reader,
@@ -626,22 +567,25 @@ function ownKinds(
 	perItem: boolean,
 	asked: Asked,
 ): boolean {
-	const ofKind = (v: Value): boolean => kinds.includes(kindOf(v));
+	const ofKind = (v: Value): boolean => v === null || kinds.includes(kindOf(v));
 	const value = (v: Value): boolean =>
 		perItem && Array.isArray(v) ? v.every(ofKind) : ofKind(v);
+	// An item that is `false` admits none there, nor past it.
 	const items = () => {
-		const { prefix, rest } = itemSchemas(s);
-		return [...prefix, rest];
+		const said = s.get("prefixItems");
+		const prefix = Array.isArray(said) ? said : [];
+		const end = prefix.indexOf(false);
+		return end === -1 ? [...prefix, s.get("items")] : prefix.slice(0, end);
 	};
 	const kindOfType = (t: Value): Kind => {
 		if (t === "object" || t === "array") return "json";
-		if (t === "null") return "null";
 		return t === "string" && isBinaryString(cx, s) ? "bytes" : "scalar";
 	};
 	const typed = (t: Value): boolean =>
-		perItem && t === "array"
+		t === "null" ||
+		(perItem && t === "array"
 			? items().every((item) => onlyKinds(cx, item, kinds))
-			: kinds.includes(kindOfType(t));
+			: kinds.includes(kindOfType(t)));
 	const type = s.get("type");
 	const types =
 		typeof type === "string" ? [type] : Array.isArray(type) ? type : undefined;
@@ -660,8 +604,7 @@ function ownKinds(
 	);
 }
 
-/** The kind of a JSON value. */
+/** The kind of a JSON value that is not null. */
 function kindOf(v: Value): Kind {
-	if (v === null) return "null";
 	return v instanceof JsonObject || Array.isArray(v) ? "json" : "scalar";
 }

@@ -1,4 +1,4 @@
-# A form's schema, a field's and a multipart array's that lead only back to themselves.
+# A form's schema, a field's, a multipart array's and a parameter's that lead only back to themselves.
 openapi: 3.2.0
 info: { title: Reference cycles in forms, version: "1" }
 paths:
@@ -21,6 +21,24 @@ paths:
             schema: { $ref: "#/components/schemas/Loop" }
             prefixEncoding:
               - { contentType: text/plain }
+      responses:
+        "204": { description: ok }
+  /search:
+    get:
+      parameters:
+        - in: querystring
+          name: form
+          content:
+            application/x-www-form-urlencoded:
+              schema: { $ref: "#/components/schemas/Loop" }
+              encoding:
+                a: { contentType: application/json }
+      responses:
+        "204": { description: ok }
+  /list:
+    get:
+      parameters:
+        - { in: query, name: filter, style: deepObject, schema: { $ref: "#/components/schemas/Loop" } }
       responses:
         "204": { description: ok }
 components:

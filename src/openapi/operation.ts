@@ -14,6 +14,7 @@ import {
 import { render } from "../pattern/template.ts";
 import type { Ctx, Reader } from "../schema/ctx.ts";
 import { doc, docText, documented, refDescription } from "../schema/jsdoc.ts";
+import type { Settled } from "../ty/converted.ts";
 import {
 	ANY,
 	object,
@@ -41,6 +42,15 @@ const LOCATIONS = ["path", "query", "querystring", "header", "cookie"];
 /** Header parameters OpenAPI says to ignore, in lower case. */
 const RESERVED_HEADERS = ["accept", "content-type", "authorization"];
 
+/** What is built once the components are converted: the styles of a form are as its type says. */
+type Late<T> = (settled: Settled) => T;
+
+/** `f`, reading references where they are read now. */
+function late<T>(cx: Reader, f: Late<T>): Late<T> {
+	const { place } = cx.refs;
+	return (settled) => cx.refs.inPlace(place, () => f(settled));
+}
+
 interface Paths {
 	paths: Prop[];
 	/** Present only when the document has `webhooks` and is 3.1 or later. */
@@ -51,23 +61,24 @@ interface Paths {
 }
 
 /** `operations` by operationId: its declaration and where it is. */
-type Operations = Map<string, { prop: Prop; at: string }>;
+type Operations = Map<string, { prop: Late<Prop>; at: string }>;
 
 /** `paths` and `webhooks`: both map names to Path Items, and share `operations`. */
-export function paths(cx: Ctx, root: JsonObject): Paths {
+export function paths(cx: Ctx, root: JsonObject): Late<Paths> {
 	const operations: Operations = new Map();
-	const out: Paths = {
-		paths: pathItems(cx, root, "paths", operations),
-		operations: [],
-		operationsAt: [],
-	};
+	const paths = pathItems(cx, root, "paths", operations);
 	// `webhooks` is an OpenAPI 3.1 field, no field of a 3.0 document (whose schemas ignore
 	// the keywords next to `$ref`).
-	if (cx.version.refSiblings && root.get("webhooks") !== undefined)
-		out.webhooks = pathItems(cx, root, "webhooks", operations);
-	out.operations = [...operations.values()].map((o) => o.prop);
-	out.operationsAt = [...operations.values()].map((o) => o.at);
-	return out;
+	const webhooks =
+		cx.version.refSiblings && root.get("webhooks") !== undefined
+			? pathItems(cx, root, "webhooks", operations)
+			: undefined;
+	return (settled) => ({
+		paths: paths(settled),
+		...(webhooks === undefined ? {} : { webhooks: webhooks(settled) }),
+		operations: [...operations.values()].map((o) => o.prop(settled)),
+		operationsAt: [...operations.values()].map((o) => o.at),
+	});
 }
 
 /**
@@ -79,7 +90,7 @@ export function paths(cx: Ctx, root: JsonObject): Paths {
 function addOperation(
 	operations: Operations,
 	id: string,
-	prop: Prop,
+	prop: Late<Prop>,
 	at: string,
 ): void {
 	const known = operations.get(id);
@@ -96,9 +107,9 @@ function pathItems(
 	root: JsonObject,
 	key: "paths" | "webhooks",
 	operations: Operations,
-): Prop[] {
+): Late<Prop[]> {
 	const entries = root.get(key);
-	if (entries === undefined) return [];
+	if (entries === undefined) return () => [];
 	if (!(entries instanceof JsonObject))
 		throw new DiagError(`#/${key}`, `${key} must be an object`);
 	// Paths may have specification extensions; webhooks is a plain map of names.
@@ -122,8 +133,8 @@ function pathItemsIn(
 	at: string,
 	byApi: boolean,
 	operations: Operations,
-): Prop[] {
-	const out: Prop[] = [];
+): Late<Prop[]> {
+	const out: Late<Prop>[] = [];
 	for (const [path, rawItem] of entries) {
 		const itemAt = child(at, path);
 		const layers = itemLayers(cx, rawItem, itemAt);
@@ -133,7 +144,7 @@ function pathItemsIn(
 			),
 		);
 		ops.sort(([a], [b]) => methodOrder(a) - methodOrder(b));
-		const methods: Prop[] = [];
+		const methods: Late<Prop>[] = [];
 		for (const [method, op, opAt, base] of ops) {
 			// A webhook is called by the API: it sends the request and reads the response.
 			const sent: View = byApi ? "read" : "write";
@@ -161,16 +172,20 @@ function pathItemsIn(
 					child(opAt, "operationId"),
 					"operationId must be a string",
 				);
+			const declared =
+				(name: string): Late<Prop> =>
+				(settled) =>
+					documented(name, ty(settled), false, opDoc);
 			if (id !== undefined) {
-				addOperation(operations, id, documented(id, ty, false, opDoc), opAt);
-				methods.push(prop(method, opRef(id)));
+				addOperation(operations, id, declared(id), opAt);
+				methods.push(() => prop(method, opRef(id)));
 			} else {
-				methods.push(documented(method, ty, false, opDoc));
+				methods.push(declared(method));
 			}
 		}
-		out.push(prop(path, object(methods)));
+		out.push((settled) => prop(path, object(methods.map((m) => m(settled)))));
 	}
-	return out;
+	return (settled) => out.map((item) => item(settled));
 }
 
 /** A Path Item object and the base URI of the document it is in. */
@@ -275,12 +290,16 @@ interface OperationAt {
 	path?: string;
 }
 
+/** A `style` of these, where there are any. */
+const styleProp = (styles: Prop[]): Prop[] =>
+	styles.length === 0 ? [] : [prop("style", object(styles))];
+
 function operation(
 	cx: Ctx,
 	operations: Operations,
 	{ layers, itemAt, op: o, at, sent, body: hasBody, path }: OperationAt,
-): Ty {
-	const fields: Prop[] = [];
+): Late<Ty> {
+	const fields: Late<Prop[]>[] = [];
 	const received: View = sent === "write" ? "read" : "write";
 
 	// The servers that serve this operation, in place of the document's: its own, or its
@@ -293,7 +312,8 @@ function operation(
 					.map((l) => serverUrls(l.item, itemAt))
 					.find((s) => s !== undefined))
 			: undefined;
-	if (servers !== undefined) fields.push(prop("servers", tuple(servers)));
+	if (servers !== undefined)
+		fields.push(() => [prop("servers", tuple(servers))]);
 
 	// Path-level parameters first; an operation parameter with the same in + name replaces it.
 	const params: Param[] = [];
@@ -309,7 +329,7 @@ function operation(
 			);
 	const groups: Prop[] = [];
 	// The styles the client needs from the call: a path's operation is called.
-	const styles: Prop[] = [];
+	const styles: Late<Prop[]>[] = [];
 	for (const loc of LOCATIONS) {
 		// `in: querystring` is OpenAPI 3.2.
 		if (loc === "querystring" && !cx.version.v32) continue;
@@ -337,14 +357,18 @@ function operation(
 			}
 			// The whole query string (3.2) is one value; its name is not sent.
 			groups.push(documented(loc, ty, optional, pDoc));
-			const style =
-				path === undefined
-					? undefined
-					: cx.refs.withBase(base, () => querystringStyle(cx, p, pAt));
-			if (style !== undefined) styles.push(prop(loc, style));
+			if (path !== undefined)
+				styles.push(
+					cx.refs.withBase(base, () =>
+						late(cx, (settled) => {
+							const style = querystringStyle(cx, p, pAt, ty, settled);
+							return style === undefined ? [] : [prop(loc, style)];
+						}),
+					),
+				);
 		}
 		const style = styleGroup(fields, loc === "query");
-		if (style !== undefined) styles.push(prop(loc, style));
+		if (style !== undefined) styles.push(() => [prop(loc, style)]);
 		if (props.length === 0) continue;
 		groups.push({
 			key: loc,
@@ -352,8 +376,9 @@ function operation(
 			optional: props.every((p) => p.optional),
 		});
 	}
-	if (groups.length > 0) fields.push(prop("parameters", object(groups)));
-	if (styles.length > 0) fields.push(prop("style", object(styles)));
+	if (groups.length > 0)
+		fields.push(() => [prop("parameters", object(groups))]);
+	fields.push((settled) => styleProp(styles.flatMap((s) => s(settled))));
 
 	const rawBody = o.get("requestBody");
 	if (rawBody !== undefined && hasBody) {
@@ -365,20 +390,21 @@ function operation(
 				throw new DiagError(bodyAt, "a request body must have content");
 			// An empty content describes no representation: no body can be passed.
 			const c = cx.inMode(sent, () => content(cx, body, bodyAt, false));
-			const style = path === undefined ? [] : bodyStyles(cx, body, bodyAt, c);
-			fields.push(
-				documented(
-					"requestBody",
-					object([
-						prop("content", c.content ?? object([])),
-						...(c.items === undefined ? [] : [prop("itemContent", c.items)]),
-						...(style.length === 0 ? [] : [prop("style", object(style))]),
-					]),
-					!booleanAt(body, bodyAt, "required"),
-					// A Request Body Object has no `deprecated`.
-					docText(described ?? body.str("description")),
-				),
-			);
+			const styles: Late<Prop[]> =
+				path === undefined
+					? () => []
+					: late(cx, (settled) => bodyStyles(cx, body, bodyAt, c, settled));
+			const optional = !booleanAt(body, bodyAt, "required");
+			// A Request Body Object has no `deprecated`.
+			const bodyDoc = docText(described ?? body.str("description"));
+			fields.push((settled) => {
+				const ty = object([
+					prop("content", c.content ?? object([])),
+					...(c.items === undefined ? [] : [prop("itemContent", c.items)]),
+					...styleProp(styles(settled)),
+				]);
+				return [documented("requestBody", ty, optional, bodyDoc)];
+			});
 		});
 	} else if (rawBody !== undefined && path !== undefined) {
 		// fetch sends no body with GET or HEAD, so the call cannot be the request a
@@ -424,13 +450,13 @@ function operation(
 		});
 		responses.push(prop(status, object(parts)));
 	}
-	fields.push(prop("responses", object(responses)));
+	fields.push(() => [prop("responses", object(responses))]);
 
 	// Callbacks: requests the API sends to an expression's URL, typed as webhooks are.
 	const callbacks = o.get("callbacks");
 	if (callbacks !== undefined) {
 		const cbAt = child(at, "callbacks");
-		const named: Prop[] = [];
+		const named: Late<Prop>[] = [];
 		for (const [name, raw] of objectAt(callbacks, cbAt, "callbacks").entries) {
 			const nameAt = child(cbAt, name);
 			const items = cx.refs.derefIn(raw, nameAt, (value) =>
@@ -445,12 +471,14 @@ function operation(
 					operations,
 				),
 			);
-			named.push(prop(name, object(items)));
+			named.push((settled) => prop(name, object(items(settled))));
 		}
-		fields.push(prop("callbacks", object(named)));
+		fields.push((settled) => [
+			prop("callbacks", object(named.map((c) => c(settled)))),
+		]);
 	}
 
-	return object(fields);
+	return (settled) => object(fields.flatMap((f) => f(settled)));
 }
 
 /**

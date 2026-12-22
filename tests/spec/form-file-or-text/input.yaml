@@ -66,7 +66,7 @@ paths:
       responses: { "204": { description: ok } }
   /url-encoded:
     post:
-      description: A file is text here, whose type is not named, but for one beside an object's.
+      description: A file is text here, whose type is not named, but for one beside an object's. An array's items are each a field, as text by default.
       requestBody:
         required: true
         content:
@@ -77,10 +77,18 @@ paths:
                 file: { $ref: "#/components/schemas/Png" }
                 xml: { anyOf: [{ type: object }, { type: string, contentMediaType: image/png }] }
                 json: { anyOf: [{ type: object }, { type: string, contentMediaType: image/png }] }
+                tags: { type: array, items: { type: string } }
+                line: { type: array, prefixItems: [{ type: string }, false], items: { type: object } }
+                row: { type: array, prefixItems: [{ type: string }], items: { type: object } }
+                preset: { enum: [[a], [a, b]] }
             encoding:
               file: { contentType: image/png }
               xml: { contentType: application/xml }
               json: { contentType: application/json }
+              tags: { contentType: text/plain }
+              line: { contentType: text/plain }
+              row: { contentType: text/plain }
+              preset: { contentType: text/plain }
       responses: { "204": { description: ok } }
   /parts:
     post:

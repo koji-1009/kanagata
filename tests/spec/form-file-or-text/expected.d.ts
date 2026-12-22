@@ -66,7 +66,7 @@ export interface paths {
     };
   };
   "/url-encoded": {
-    /** A file is text here, whose type is not named, but for one beside an object's. */
+    /** A file is text here, whose type is not named, but for one beside an object's. An array's items are each a field, as text by default. */
     post: {
       requestBody: {
         content: {
@@ -74,12 +74,17 @@ export interface paths {
             file?: Png;
             xml?: Record<string, unknown> | string;
             json?: Record<string, unknown> | string;
+            tags?: string[];
+            line?: [] | [string];
+            row?: [] | [string, ...Record<string, unknown>[]];
+            preset?: ["a"] | ["a", "b"];
           };
         };
         style: {
           "application/x-www-form-urlencoded": {
             xml: "application/xml";
             json: "application/json";
+            row: "text/plain";
           };
         };
       };
