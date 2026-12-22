@@ -1961,6 +1961,17 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 		),
 		["x"],
 	);
+	// Another parameter after it, and white space around the semicolons.
+	for (const parameters of [
+		"boundary=b ; charset=utf-8",
+		'boundary="b" ; charset=utf-8',
+		"charset=utf-8 ; boundary=b ",
+	])
+		assert.deepEqual(
+			await read(`multipart/mixed ; ${parameters}`, "--b\r\n\r\nx\r\n--b--"),
+			["x"],
+			parameters,
+		);
 	assert.equal(await read("multipart/mixed; boundary=b", ""), undefined);
 	await assert.rejects(read("multipart/mixed", "--b\r\n\r\nx\r\n--b--"), {
 		name: "TypeError",
@@ -2045,6 +2056,34 @@ test("an array body for a sequential media type is sent as its values (OpenAPI 3
 		name: "TypeError",
 		message: 'a application/jsonl body must be an array: {"a":1}',
 	});
+	// Only data has lines: in another field, what follows a line break would be a field, or
+	// an event, of its own.
+	for (const [field, value] of [
+		["event", "note\ndata: other"],
+		["event", "note\r"],
+		["id", "7\n\ndata: other"],
+		["retry", "1\nid: 8"],
+	] as const)
+		await assert.rejects(
+			send("text/event-stream", [{ data: "x", [field]: value }]),
+			{
+				name: "TypeError",
+				message: `an event's ${field} cannot have a line break: ${JSON.stringify(value)}`,
+			},
+		);
+	// undefined has no JSON, and is no event; null is a JSON value.
+	for (const type of [
+		"application/jsonl",
+		"application/json-seq",
+		"text/event-stream",
+	])
+		await assert.rejects(send(type, [undefined]), {
+			name: "TypeError",
+			message: `a value of a ${type} body cannot be undefined`,
+		});
+	assert.equal(rec.requests.length, 4);
+	await send("application/jsonl", [null]);
+	assert.equal(await rec.request(4).text(), "null\n");
 });
 
 test("cookie parameters are sent in the cookie header", async () => {
