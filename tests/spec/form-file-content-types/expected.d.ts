@@ -14,6 +14,8 @@ export interface paths {
         };
         style: {
           "multipart/form-data": {
+            file: "image/png";
+            files: "image/png";
             ignored: "image/png";
             text: "text/csv";
           };
@@ -75,6 +77,7 @@ export interface paths {
         };
         style: {
           "multipart/form-data": {
+            file: "image/png";
             data: "application/xml";
           };
           "multipart/mixed": {
@@ -105,12 +108,14 @@ export interface paths {
         style: {
           "multipart/form-data": {
             list: "text/csv";
+            pair: "image/png";
           };
           "multipart/mixed": {
             itemEncoding: "application/xml";
           };
           "multipart/related": {
             prefixEncoding: ["text/csv"];
+            itemEncoding: "image/png";
           };
         };
       };
@@ -162,8 +167,12 @@ export interface paths {
           "multipart/mixed": [string, ...(Blob | Record<string, unknown>)[]] | null;
         };
         style: {
+          "multipart/form-data": {
+            file: "image/png";
+          };
           "multipart/mixed": {
             prefixEncoding: ["text/csv"];
+            itemEncoding: "image/png";
           };
         };
       };
@@ -184,8 +193,11 @@ export interface paths {
         };
         style: {
           "multipart/mixed": {
-            prefixEncoding: ["text/csv", null];
+            prefixEncoding: ["text/csv", "image/png"];
             itemEncoding: "text/csv";
+          };
+          "multipart/related": {
+            itemEncoding: "image/png";
           };
         };
       };

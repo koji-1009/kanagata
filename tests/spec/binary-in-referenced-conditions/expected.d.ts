@@ -35,6 +35,9 @@ export interface paths {
         };
         style: {
           "multipart/form-data": {
+            named: "image/png";
+            inIf: "image/png";
+            list: "image/png";
             text: "text/csv";
           };
         };

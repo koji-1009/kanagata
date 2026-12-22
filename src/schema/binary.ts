@@ -2,55 +2,43 @@
 
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
-import { members } from "../input/vocab.ts";
 import type { RawPosition, Reader } from "./ctx.ts";
+import { applied } from "./keys.ts";
 
 /**
  * Whether a schema has bytes where it is: a binary string as a body or a part, or a
- * part that is one for a multipart body; through `$ref` and composition too, and what
- * else `beside` lists of a schema (`applied`: its conditions, which its type may not say).
+ * part that is one for a multipart body; through `$ref` and the schemas it applies too,
+ * its conditions among them, which its type may not say.
  */
-export function binaryAt(
-	cx: Reader,
-	v: Value,
-	pos: RawPosition,
-	beside: (s: Value) => Value[] = members,
-): boolean {
+export function binaryAt(cx: Reader, v: Value, pos: RawPosition): boolean {
 	const seen: Seen = {
 		body: new Set(),
 		parts: new Set(),
 		part: new Set(),
 		item: new Set(),
 	};
-	return bytesAt(cx, v, pos, beside, seen);
+	return bytesAt(cx, v, pos, seen);
 }
 
 /** The schemas references reached, by where: one with bytes as a form may have none as a part of it. */
 type Seen = Record<RawPosition, Set<string>>;
 
-function bytesAt(
-	cx: Reader,
-	v: Value,
-	pos: RawPosition,
-	beside: (s: Value) => Value[],
-	seen: Seen,
-): boolean {
+function bytesAt(cx: Reader, v: Value, pos: RawPosition, seen: Seen): boolean {
 	if (!(v instanceof JsonObject)) return false;
-	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, beside, seen));
+	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, seen));
 }
 
 function bytesIn(
 	cx: Reader,
 	v: JsonObject,
 	pos: RawPosition,
-	beside: (s: Value) => Value[],
 	seen: Seen,
 ): boolean {
-	const at = (s: Value, p: RawPosition) => bytesAt(cx, s, p, beside, seen);
+	const at = (s: Value, p: RawPosition) => bytesAt(cx, s, p, seen);
 	if (cx.refs.eachTarget(v, seen[pos], (t) => at(t.value, pos)).some(Boolean))
 		return true;
 	if (!cx.version.readsSiblings(v)) return false;
-	if (beside(v).some((m) => at(m, pos))) return true;
+	if (applied(v).some((m) => at(m, pos))) return true;
 	const prefix = v.get("prefixItems");
 	// The items of a part by name, or of a multipart body that is an array, are parts.
 	const items = [v.get("items"), ...(Array.isArray(prefix) ? prefix : [])];

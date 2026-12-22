@@ -1,118 +1,96 @@
-// Whether the type of a form's field or part admits a file (`Blob`), whose own type is sent.
-// Each says so only where the type shows it: a reference and an index signature do not (the
-// type of the latter is also that of the properties beside it).
+// Whether the type of a form leaves a field or part nothing but a file (`Blob`), whose own
+// type is sent. It does so only where the type shows it: a reference and an index signature
+// do not (the type of the latter is also that of the properties beside it).
 
-import { itemTypes, type Ty } from "../ty/ty.ts";
+import { array, itemTypes, type Ty, tupleShape } from "../ty/ty.ts";
 
-/** Whether a type admits a file: undefined where it rules none out and says none. */
-type Files = boolean | undefined;
-
-/** Of a union: what one of its members says. */
-function either(said: Files[]): Files {
-	return said.includes(true) || (said.includes(undefined) ? undefined : false);
-}
-
-/** Of an intersection: a file only where no member rules it out. */
-function both(said: Files[]): Files {
-	return !said.includes(false) && (said.includes(true) || undefined);
-}
-
-const asked = new WeakMap<Ty, { is: Files }>();
-
-/** Whether a type admits a `Blob` itself. A file is a string to JSON Schema. */
-function file(t: Ty): Files {
-	const before = asked.get(t);
-	if (before !== undefined) return before.is;
-	let is: Files;
-	if (t.kind === "union") is = either(t.items.map(file));
-	else if (t.kind === "inter") is = both(t.items.map(file));
-	else if (t.kind !== "unknown" && t.kind !== "string") is = t.kind === "blob";
-	asked.set(t, { is });
-	return is;
-}
-
-/** Whether a type admits an array of files. */
-function files(t: Ty): Files {
-	if (t.kind === "union") return either(t.items.map(files));
-	if (t.kind === "inter") return both(t.items.map(files));
-	if (t.kind === "array") return file(t.elem);
-	if (t.kind === "tuple") return either(itemTypes(t).map(file));
-	return t.kind === "unknown" ? undefined : false;
+/** The type of a form, and that of each of its items, where its `itemSchema` says one (3.2). */
+export interface FormTypes {
+	whole: Ty;
+	item: Ty | undefined;
 }
 
 /**
- * What the type of a form or an array says of a field or part, `of` telling it of the
- * members of its unions and intersections. Two unions that meet may say it in members that
- * do not: that is not shown.
+ * Whether a type admits anything but a file, null and undefined aside, which a form leaves
+ * out. `perItem`, as a form's field, whose array is a part for each item.
  */
-function within(t: Ty, of: (m: Ty) => Files): Files {
-	if (t.kind === "union") return either(t.items.map((m) => within(m, of)));
-	if (t.kind !== "inter") return of(t);
-	if (t.items.filter((m) => m.kind === "union").length > 1) return false;
-	return both(t.items.map((m) => within(m, of)));
+function admitsOther(t: Ty, perItem = false): boolean {
+	switch (t.kind) {
+		case "blob":
+		case "null":
+		case "undefined":
+		case "never":
+			return false;
+		case "union":
+			return t.items.some((m) => admitsOther(m, perItem));
+		case "inter":
+			return t.items.every((m) => admitsOther(m, perItem));
+		case "array":
+			return !perItem || admitsOther(t.elem);
+		case "tuple":
+			return !perItem || itemTypes(t).some((item) => admitsOther(item));
+		default:
+			return true;
+	}
 }
 
-/** Whether the type of a form says that its property `key` may be a file, or an array of them. */
+/** Whether a form's field or part may be anything but a file: undefined where it says none. */
+type Other = boolean | undefined;
+
+/** `Other` of a form of two types at once. */
+const met = (a: Other, b: Other): Other =>
+	a === undefined ? b : a && b !== false;
+
+/**
+ * `Other` of each form a type admits, once for those alike: null is none, and `of` says it
+ * of a type that is no union or intersection.
+ */
+function eachForm(t: Ty, of: (m: Ty) => Other): Other[] {
+	if (t.kind === "null") return [];
+	if (t.kind !== "union" && t.kind !== "inter") return [of(t)];
+	const forms = t.items.map((m) => eachForm(m, of));
+	const all =
+		t.kind === "union"
+			? forms.flat()
+			: forms.reduce((a, b) => a.flatMap((x) => b.map((y) => met(x, y))));
+	return [...new Set(all)];
+}
+
+/** Whether the forms that say a field or part leave it nothing but a file. */
+const isFile = (forms: Other[]): boolean =>
+	forms.includes(false) && !forms.includes(true);
+
+/** Whether the type of a form leaves its property `key` nothing but a file, or an array of them. */
 export function fieldIsFile(form: Ty, key: string): boolean {
-	return [file, files].some(
-		(ask) =>
-			within(form, (m) => {
-				if (m.kind !== "object" && m.kind !== "map") return false;
-				const own = m.props.find((p) => p.key === key);
-				if (own !== undefined) return ask(own.ty);
-				if (m.kind === "object") return undefined;
-				// A file it says may be one of the properties beside it only.
-				const index = [...(m.keyed ?? []).map((k) => k.ty), m.index];
-				const other = either(index.map((t) => t !== undefined && ask(t)));
-				return other === undefined ? undefined : false;
-			}) === true,
+	return isFile(
+		eachForm(form, (m) => {
+			const own = "props" in m ? m.props.find((p) => p.key === key) : undefined;
+			if (own !== undefined) return admitsOther(own.ty, true);
+			return m.kind === "object" ? undefined : true;
+		}),
 	);
 }
 
 /**
- * Whether the type of a multipart array, and that of each of its items (`item`), where its
- * `itemSchema` says one, say that the part at position `i` may be a file.
+ * Whether the type of a multipart array leaves its parts from position `from` to `to`
+ * nothing but files. A position that admits no value ends the arrays.
  */
-export function partIsFile(
-	array: Ty,
-	item: Ty | undefined,
-	i: number,
+export function partsAreFiles(
+	{ whole, item }: FormTypes,
+	from: number,
+	to: number,
 ): boolean {
-	const said = within(array, (m) => {
-		if (m.kind === "array") return file(m.elem);
-		const at = m.kind === "tuple" ? (m.items[i] ?? m.rest) : undefined;
-		return at !== undefined && file(at);
-	});
-	return both([said, item && file(item)]) === true;
-}
-
-/** Whether each part from position `i` on may be a file (see `partIsFile`). */
-export function restIsFiles(
-	array: Ty,
-	item: Ty | undefined,
-	i: number,
-): boolean {
-	const { own, length } = extent(array);
-	// Past the positions with types of their own, all are alike.
-	const end = Math.min(Math.max(i, own) + 1, length);
-	for (let at = i; at < end; at++)
-		if (!partIsFile(array, item, at)) return false;
-	return i < end;
-}
-
-/**
- * How many positions a type gives an array's items types of their own, and its greatest
- * length: none where it is no array, tuple or union of them.
- */
-function extent(t: Ty): { own: number; length: number } {
-	if (t.kind === "array") return { own: 0, length: Infinity };
-	if (t.kind === "tuple") {
-		const own = t.items.length;
-		return { own, length: t.rest === undefined ? own : Infinity };
-	}
-	if (t.kind !== "union") return { own: 0, length: 0 };
-	return t.items.map(extent).reduce((a, b) => ({
-		own: Math.max(a.own, b.own),
-		length: Math.max(a.length, b.length),
-	}));
+	const form: Ty =
+		item === undefined ? whole : { kind: "inter", items: [whole, array(item)] };
+	return isFile(
+		eachForm(form, (m) => {
+			if (m.kind === "array") return admitsOther(m.elem);
+			if (m.kind !== "tuple") return true;
+			const { items, rest } = tupleShape(m);
+			const parts = items.slice(from, to + 1);
+			if (rest !== undefined && to >= items.length) parts.push(rest);
+			// The items of a long tuple are one type, asked once.
+			return [...new Set(parts)].some((part) => admitsOther(part));
+		}),
+	);
 }

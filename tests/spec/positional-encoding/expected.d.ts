@@ -26,6 +26,7 @@ export interface paths {
           };
           "multipart/x-images": {
             prefixEncoding: ["text/html"];
+            itemEncoding: "image/png";
           };
           "multipart/x-texts": {
             itemEncoding: "text/plain";

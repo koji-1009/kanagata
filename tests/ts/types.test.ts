@@ -18,6 +18,7 @@ import type * as Basic from "../spec/basic/expected";
 import type * as Api from "../spec/client/expected";
 import type * as Composition from "../spec/composition-with-type/expected";
 import type * as FormTypes from "../spec/form-content-type/expected";
+import type * as FileOrText from "../spec/form-file-or-text/expected";
 import type * as Methods32 from "../spec/methods-32/expected";
 import type * as NumericRanges from "../spec/numeric-ranges/expected";
 import type * as Missing from "../spec/object-required-optional/expected";
@@ -1000,6 +1001,67 @@ export async function positionalContentTypes(): Promise<void> {
 		style: lists,
 	});
 	await p.post("/page", { contentType: "multipart/byteranges", body: [] });
+}
+
+export async function filesOrText(): Promise<void> {
+	const f = createClient<FileOrText.paths>({ baseUrl: "https://api.test" });
+	const file = new Blob([], { type: "image/png" });
+	const style = {
+		body: { table: "text/csv", tables: "text/csv", size: "image/png" },
+	} as const;
+	// The text is of the content type named, and a file is passed as it is.
+	await f.post("/fields", {
+		contentType: "multipart/form-data",
+		body: { table: "a,b", tables: ["a,b", file], size: "1" },
+		style,
+	});
+	await f.post("/fields", {
+		contentType: "multipart/form-data",
+		body: { table: file, size: file, picture: [file], nullable: null },
+		style,
+	});
+	await f.post("/fields", {
+		contentType: "multipart/form-data",
+		// @ts-expect-error the size is the text of image/png, or a file
+		body: { size: 1 },
+		style,
+	});
+	await f.post("/fields", {
+		contentType: "multipart/form-data",
+		// @ts-expect-error the pictures are files only
+		body: { picture: "a" },
+		style,
+	});
+	// @ts-expect-error the text's content type must be named, whichever is passed
+	await f.post("/fields", {
+		contentType: "multipart/form-data",
+		body: { table: file },
+	});
+	// The parts of an array by position, a file where the type has one.
+	await f.post("/parts", {
+		contentType: "multipart/mixed",
+		body: ["a,b", file],
+		style: { body: { itemEncoding: "text/csv" } },
+	});
+	// @ts-expect-error the second part is a file
+	await f.post("/parts", {
+		contentType: "multipart/mixed",
+		body: ["a,b", "a,b"],
+		style: { body: { itemEncoding: "text/csv" } },
+	});
+	// @ts-expect-error the first part is text
+	await f.post("/parts", {
+		contentType: "multipart/mixed",
+		body: [file, file],
+		style: { body: { itemEncoding: "text/csv" } },
+	});
+	await f.post("/parts", {
+		contentType: "multipart/x-either",
+		body: [file, "<p/>", file],
+		style: {
+			body: { prefixEncoding: ["text/csv"], itemEncoding: "text/html" },
+		},
+	});
 }
 
 interface StyledUnionPaths {
