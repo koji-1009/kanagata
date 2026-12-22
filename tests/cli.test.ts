@@ -404,6 +404,8 @@ test("usage errors exit 2", () => {
 		[["generate", "a.json", "--check"], "--check needs -o <out.d.ts>\n"],
 		[["generate", "a.json", "--force"], "unknown option: --force\n"],
 		[["generate", "a.json", "-o"], "-o needs a path\n"],
+		[["generate", "a.json", "-o", "--check"], "-o needs a path\n"],
+		[["init", "-o", "--force"], "-o needs a path\n"],
 		[["init", "--check"], "unknown option: --check\n"],
 		[["init", "--loose-nullable"], "unknown option: --loose-nullable\n"],
 		[
