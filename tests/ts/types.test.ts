@@ -27,6 +27,7 @@ import type * as Querystring from "../spec/params-querystring/expected";
 import type * as Styles from "../spec/params-style/expected";
 import type * as Styles32 from "../spec/params-style-32/expected";
 import type * as PartTypes from "../spec/positional-encoding/expected";
+import type * as QuerystringEncoding from "../spec/querystring-encoding/expected";
 import type * as Derived from "../spec/read-write-allof/expected";
 import type * as ReadWrite from "../spec/read-write-only/expected";
 import type * as RefSiblings from "../spec/ref-siblings-31/expected";
@@ -176,6 +177,51 @@ export async function querystring(): Promise<void> {
 	// @ts-expect-error JSON text, not the value
 	await q.get("/json", { querystring: { numbers: [1] } });
 	await q.post("/search", { querystring: "$.a" });
+}
+
+export async function querystringStyles(): Promise<void> {
+	const q = createClient<QuerystringEncoding.paths>({
+		baseUrl: "https://api.test",
+	});
+	const style = {
+		querystring: {
+			filter: "deepObject",
+			ids: "form-unexploded",
+			where: "application/xml",
+			next: "form+reserved",
+		},
+	} as const;
+	// A field of a declared type other than JSON is its text, as in a form body.
+	await q.get("/search", {
+		querystring: { q: "x", filter: { lang: "en" }, ids: [1], where: "<a/>" },
+		style,
+	});
+	await q.get("/search", {
+		// @ts-expect-error where is sent as XML text, which the call writes
+		querystring: { q: "x", where: {} },
+		style,
+	});
+	// @ts-expect-error the declared styles must be named
+	await q.get("/search", { querystring: { q: "x" } });
+	await q.get("/search", {
+		querystring: { q: "x" },
+		// @ts-expect-error a style the document does not declare
+		style: { querystring: { ...style.querystring, filter: "form" } },
+	});
+	await q.get("/search", {
+		querystring: { q: "x" },
+		header: { "X-Point": { x: 1 } },
+		style: { ...style, header: { "X-Point": "simple-exploded" } },
+	});
+	// Left out, it sends nothing, so its styles may be left out too.
+	await q.get("/events");
+	await q.get("/events", {
+		querystring: { created: { gte: 1 }, limit: 2 },
+		style: { querystring: "deepObject" },
+	});
+	// @ts-expect-error the declared style must be named
+	await q.get("/events", { querystring: { limit: 2 } });
+	await q.get("/plain", { querystring: { a: { b: 1 } } });
 }
 
 export async function narrowing(): Promise<void> {

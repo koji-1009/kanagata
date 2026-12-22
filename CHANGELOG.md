@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Read the `encoding` of an `in: querystring` parameter (3.2) that is a form, as that of a URL-encoded body: its fields' styles and content types are in the operation's type, and the call names them under `style.querystring` ([#174](https://github.com/koji-1009/kanagata/pull/174))
+
 ### Fixed
 
 - YAML: read aliases without searching the document for the node each names, which took 23 s for 10,000 of them ([#166](https://github.com/koji-1009/kanagata/pull/166))

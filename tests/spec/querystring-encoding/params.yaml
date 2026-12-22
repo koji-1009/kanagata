@@ -1,0 +1,12 @@
+Selector:
+  name: selector
+  in: querystring
+  content:
+    application/x-www-form-urlencoded:
+      schema: { $ref: "#/Fields" }
+      encoding:
+        range: { style: pipeDelimited }
+Fields:
+  type: object
+  properties:
+    range: { type: array, items: { type: string } }

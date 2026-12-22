@@ -31,6 +31,7 @@ import { content, headers, paramType } from "./media.ts";
 import {
 	bodyStyles,
 	paramStyle,
+	querystringStyle,
 	type StyledField,
 	styleGroup,
 } from "./style.ts";
@@ -330,9 +331,17 @@ function operation(
 			const ty = cx.inMode(sent, () =>
 				cx.refs.withBase(base, () => paramType(cx, p, pAt, "parameter")),
 			);
+			if (!whole) {
+				props.push(documented(p.str("name") as string, ty, optional, pDoc));
+				continue;
+			}
 			// The whole query string (3.2) is one value; its name is not sent.
-			if (whole) groups.push(documented(loc, ty, optional, pDoc));
-			else props.push(documented(p.str("name") as string, ty, optional, pDoc));
+			groups.push(documented(loc, ty, optional, pDoc));
+			const style =
+				path === undefined
+					? undefined
+					: cx.refs.withBase(base, () => querystringStyle(cx, p, pAt));
+			if (style !== undefined) styles.push(prop(loc, style));
 		}
 		const style = styleGroup(fields, loc === "query");
 		if (style !== undefined) styles.push(prop(loc, style));

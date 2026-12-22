@@ -105,68 +105,99 @@ export function bodyStyles(cx: Reader, body: JsonObject, at: string): Prop[] {
 	const base = child(at, "content");
 	const out: Prop[] = [];
 	for (const [mt, raw] of objectAt(declared, base, "content").entries) {
-		const form = essence(mt) === "application/x-www-form-urlencoded";
-		if (!form && !essence(mt).startsWith("multipart/")) continue;
-		const styled =
-			form || (essence(mt) === "multipart/form-data" && cx.version.refSiblings);
-		const mAt = child(base, mt);
-		const style = mediaType(cx, raw, mAt, (m) => {
-			const encoding = m.get("encoding");
-			// OpenAPI 3.2: a multipart body that is an array, its parts by position. In
-			// multipart/form-data such parts are named by the Encoding Object's headers,
-			// which are not read: the client sends a form-data body from an object only.
-			const multipart =
-				!form && cx.version.v32 && essence(mt) !== "multipart/form-data";
-			const prefix = multipart ? m.get("prefixEncoding") : undefined;
-			const rest = multipart ? m.get("itemEncoding") : undefined;
-			if (prefix !== undefined || rest !== undefined) {
-				if (encoding !== undefined)
-					throw new DiagError(
-						child(mAt, "encoding"),
-						"encoding must not be present with prefixEncoding or itemEncoding",
-					);
-				return positionalMedia(cx, m, mAt, prefix, rest);
-			}
-			if (encoding === undefined) return undefined;
-			const eAt = child(mAt, "encoding");
-			const named = objectAt(encoding, eAt, "encoding").entries;
-			const [props, closed] = formProperties(cx, m.get("schema"));
-			const field = (name: string): StyledField => {
-				const schemas = props.get(name) ?? [];
-				const scalar = says(cx, schemas, (s) => onlyKind(cx, s, "scalar"));
-				const enc = named.find(([n]) => n === name)?.[1];
-				if (enc === undefined) return { name, scalar };
-				const eNameAt = child(eAt, name);
-				const e = objectAt(enc, eNameAt, "an encoding");
-				const declared = styleFields(e, eNameAt);
-				const contentType = contentTypeOf(e, eNameAt);
-				if (
-					styled &&
-					(declared.style !== undefined ||
-						declared.explode !== undefined ||
-						declared.allowReserved !== undefined)
-				) {
-					const literal = fieldStyle(declared);
-					// Without the reserved expansion of a URL, a style says nothing of a scalar.
-					return scalar && (!form || !literal.endsWith("+reserved"))
-						? { name, scalar }
-						: { name, scalar, literal };
-				}
-				const media =
-					contentType === undefined
-						? undefined
-						: fieldMedia(cx, contentType, [schemas], true);
-				return media === undefined ? { name, scalar } : { name, scalar, media };
-			};
-			const names = new Set([...props.keys(), ...named.map(([n]) => n)]);
-			return styleGroup(
-				[...names].map((name) => field(name)),
-				closed && named.every(([n]) => props.has(n)),
-			);
-		});
+		const type = essence(mt);
+		if (type !== URL_ENCODED && !type.startsWith("multipart/")) continue;
+		const style = formStyle(cx, type, raw, child(base, mt));
 		if (style !== undefined) out.push(prop(mt, style));
 	}
 	return out;
+}
+
+/**
+ * The styles and content types of the fields of a querystring parameter (OpenAPI 3.2),
+ * where it is a form: its Encoding Objects are read as a URL-encoded body's.
+ */
+export function querystringStyle(
+	cx: Reader,
+	p: JsonObject,
+	at: string,
+): Ty | undefined {
+	const declared = p.get("content");
+	if (declared === undefined) return undefined;
+	const base = child(at, "content");
+	// A parameter's content has one media type, which `paramType` has read.
+	const [[mt, raw]] = objectAt(declared, base, "content").entries as [
+		[string, Value],
+	];
+	if (essence(mt) !== URL_ENCODED) return undefined;
+	return formStyle(cx, URL_ENCODED, raw, child(base, mt));
+}
+
+const URL_ENCODED = "application/x-www-form-urlencoded";
+
+/** The styles and content types of the fields of a form of media type `type` (its essence). */
+function formStyle(
+	cx: Reader,
+	type: string,
+	raw: Value,
+	at: string,
+): Ty | undefined {
+	const form = type === URL_ENCODED;
+	const styled =
+		form || (type === "multipart/form-data" && cx.version.refSiblings);
+	return mediaType(cx, raw, at, (m) => {
+		const encoding = m.get("encoding");
+		// OpenAPI 3.2: a multipart body that is an array, its parts by position. In
+		// multipart/form-data such parts are named by the Encoding Object's headers,
+		// which are not read: the client sends a form-data body from an object only.
+		const multipart = !form && cx.version.v32 && type !== "multipart/form-data";
+		const prefix = multipart ? m.get("prefixEncoding") : undefined;
+		const rest = multipart ? m.get("itemEncoding") : undefined;
+		if (prefix !== undefined || rest !== undefined) {
+			if (encoding !== undefined)
+				throw new DiagError(
+					child(at, "encoding"),
+					"encoding must not be present with prefixEncoding or itemEncoding",
+				);
+			return positionalMedia(cx, m, at, prefix, rest);
+		}
+		if (encoding === undefined) return undefined;
+		const eAt = child(at, "encoding");
+		const named = objectAt(encoding, eAt, "encoding").entries;
+		const [props, closed] = formProperties(cx, m.get("schema"));
+		const field = (name: string): StyledField => {
+			const schemas = props.get(name) ?? [];
+			const scalar = says(cx, schemas, (s) => onlyKind(cx, s, "scalar"));
+			const enc = named.find(([n]) => n === name)?.[1];
+			if (enc === undefined) return { name, scalar };
+			const eNameAt = child(eAt, name);
+			const e = objectAt(enc, eNameAt, "an encoding");
+			const declared = styleFields(e, eNameAt);
+			const contentType = contentTypeOf(e, eNameAt);
+			if (
+				styled &&
+				(declared.style !== undefined ||
+					declared.explode !== undefined ||
+					declared.allowReserved !== undefined)
+			) {
+				const literal = fieldStyle(declared);
+				// Without the reserved expansion of a URL, a style says nothing of a scalar.
+				return scalar && (!form || !literal.endsWith("+reserved"))
+					? { name, scalar }
+					: { name, scalar, literal };
+			}
+			const media =
+				contentType === undefined
+					? undefined
+					: fieldMedia(cx, contentType, [schemas], true);
+			return media === undefined ? { name, scalar } : { name, scalar, media };
+		};
+		const names = new Set([...props.keys(), ...named.map(([n]) => n)]);
+		return styleGroup(
+			[...names].map((name) => field(name)),
+			closed && named.every(([n]) => props.has(n)),
+		);
+	});
 }
 
 /** An Encoding Object's `contentType`, where it has one, or an error: it must be a string. */

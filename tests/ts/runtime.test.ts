@@ -139,7 +139,7 @@ test("a QUERY request has a body", async () => {
 	assert.equal(await rec.request(0).text(), '{"q":"x"}');
 });
 
-test("querystring is the whole query: an object URL-encoded as a query, a string percent-encoded as one value", async () => {
+test("querystring is the whole query: an object URL-encoded as a body is, a string percent-encoded as one value", async () => {
 	const rec = recorder();
 	const api = client(rec);
 	// OpenAPI 3.2's examples: a form, JSON text, a JSONPath.
@@ -171,6 +171,52 @@ test("querystring is the whole query: an object URL-encoded as a query, a string
 		fetch: rec.fetch,
 	}).get("/foo", { querystring: "s" });
 	assert.equal(rec.request(6).url, "https://api.test/v1/foo?key=k&s");
+});
+
+test("a querystring's fields are encoded in the styles and content types the call names, as a body's", async () => {
+	const rec = recorder();
+	const fields = {
+		q: "a b",
+		filter: { lang: "en", tags: ["x"] },
+		ids: [1, 2],
+		sort: { by: "name" },
+		where: "<a/>",
+		next: "/a?b=c",
+		none: null,
+	};
+	const style = {
+		filter: "deepObject",
+		ids: "form-unexploded",
+		where: "application/xml",
+		next: "form+reserved",
+		none: "deepObject",
+	};
+	await client(rec).get("/foo", {
+		querystring: fields,
+		style: { querystring: style },
+	});
+	await client(rec).post("/foo", {
+		body: fields,
+		contentType: "application/x-www-form-urlencoded",
+		style: { body: style },
+	});
+	await client(rec).get("/foo", {
+		querystring: { a: { b: 1 }, c: "d" },
+		style: { querystring: "deepObject" },
+		objectFormat: "json",
+	});
+	// A string is the whole query, which has no fields.
+	await client(rec).get("/foo", {
+		querystring: "a b",
+		style: { querystring: "deepObject" },
+	});
+	const query =
+		"q=a%20b&filter%5Blang%5D=en&filter%5Btags%5D%5B0%5D=x&ids=1,2&sort=%7B%22by%22%3A%22name%22%7D&where=%3Ca%2F%3E&next=/a?b%3Dc";
+	assert.deepEqual(
+		rec.requests.map((r) => new URL(r.url).search),
+		[`?${query}`, "", "?a%5Bb%5D=1&c=d", "?a%20b"],
+	);
+	assert.equal(await rec.request(1).text(), query);
 });
 
 test("path parameters are substituted and encoded", async () => {
