@@ -10,6 +10,9 @@ export interface paths {
           "multipart/x-both": [] | [string, ...Record<string, unknown>[]];
           "multipart/form-data": Record<string, unknown>[];
           "multipart/x-list": [] | [string[]] | [string[], string[], ...unknown[]];
+          "multipart/x-composed": Alternatives;
+          "multipart/x-images": [] | [string] | [string, Blob] | [string, Blob, Blob, ...unknown[]];
+          "multipart/x-texts": [] | [string] | [string, Record<string, unknown>, ...string[]];
         };
         itemContent: {
           "multipart/x-both": string | Record<string, unknown>;
@@ -17,6 +20,15 @@ export interface paths {
         style: {
           "multipart/x-list": {
             prefixEncoding: ["text/csv", "application/x-ndjson"];
+          };
+          "multipart/x-composed": {
+            prefixEncoding: [null, "text/csv"];
+          };
+          "multipart/x-images": {
+            prefixEncoding: ["text/html"];
+          };
+          "multipart/x-texts": {
+            itemEncoding: "text/plain";
           };
         };
       };

@@ -93,7 +93,7 @@ function ownKeysOf(
 }
 
 /** The schemas that apply to the same value as a schema where they match: its members, `if` / `then` / `else` and dependent schemas. */
-function applied(s: Value): Value[] {
+export function applied(s: Value): Value[] {
 	const ds = get(s, "dependentSchemas");
 	return [
 		...members(s),

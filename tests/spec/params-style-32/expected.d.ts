@@ -92,7 +92,6 @@ export interface paths {
         style: {
           "application/x-www-form-urlencoded": {
             metadata: "deepObject";
-            name: "form";
             items: "form";
           };
         };

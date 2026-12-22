@@ -1,0 +1,92 @@
+# The fields of a form whose schema is composed, as PeerTube's upload is, or in another file.
+openapi: 3.0.3
+info: { title: Form fields in the members of a schema, version: "1" }
+paths:
+  /videos:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/VideoCommon"
+                - type: object
+                  required: [videofile]
+                  properties:
+                    videofile: { type: string, format: binary }
+            encoding:
+              videofile: { contentType: "video/mp4, video/webm" }
+              thumbnailfile: { contentType: image/jpeg }
+              name: { contentType: text/plain }
+              support: { contentType: text/markdown }
+              schedule: { contentType: application/json }
+      responses:
+        "200": { description: ok }
+    put:
+      description: By file or by URL, with a hint that is text in one and an object in the other.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - type: object
+                  required: [file]
+                  properties:
+                    file: { type: string, format: binary }
+                    hint: { type: string }
+                - type: object
+                  required: [url]
+                  properties:
+                    url: { type: string }
+                    hint: { type: object }
+            encoding:
+              file: { contentType: image/png }
+              url: { contentType: text/plain }
+              hint: { contentType: text/plain }
+      responses:
+        "200": { description: ok }
+  /charges:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Charge"
+            encoding:
+              metadata: { style: deepObject, explode: true }
+              expand: { style: deepObject, explode: true }
+      responses:
+        "200": { description: ok }
+  /notes:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { $ref: "note.yaml#/Note" }
+            encoding:
+              text: { contentType: text/plain }
+              meta: { contentType: application/json }
+              tags: { contentType: application/json }
+              source: { contentType: application/xml }
+      responses:
+        "200": { description: ok }
+components:
+  schemas:
+    VideoCommon:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        support: { type: string }
+        schedule: { type: object, properties: { updateAt: { type: string } } }
+        thumbnailfile: { type: string, format: binary }
+    Charge:
+      type: object
+      properties:
+        amount: { type: integer }
+        metadata: { type: object, additionalProperties: { type: string } }
+        expand: { type: array, items: { type: string } }
+      additionalProperties: false
