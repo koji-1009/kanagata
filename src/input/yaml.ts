@@ -1,13 +1,15 @@
 // YAML → the same `Value` the JSON parser produces: key order kept, numbers as written.
 
 import {
+	type Alias,
 	isAlias,
 	isMap,
+	isScalar,
 	isSeq,
 	LineCounter,
+	type ParsedNode,
 	parseDocument,
 	type Scalar,
-	type YAMLError,
 } from "yaml";
 import { type Diag, DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
@@ -25,50 +27,62 @@ import {
  */
 export function parseYaml(src: string, warnings: Diag[]): Value {
 	const lineCounter = new LineCounter();
-	const doc = parseDocument(src, { keepSourceTokens: true, lineCounter });
+	const syntaxError = (offset: number, msg: string): GenerateError => {
+		const { line, col } = lineCounter.linePos(offset);
+		return new GenerateError("yaml", `${line}:${col}: ${msg}`);
+	};
+	const doc = parseDocument(src, {
+		lineCounter,
+		// Messages without their position and an excerpt of the source.
+		prettyErrors: false,
+		// Keys are compared by their text (`keyText`), not by their values.
+		uniqueKeys: false,
+	});
 	const [error] = doc.errors;
-	if (error !== undefined) {
-		// With a LineCounter, every error has a position.
-		const [start] = error.linePos as NonNullable<YAMLError["linePos"]>;
-		throw new GenerateError(
-			"yaml",
-			`${start.line}:${start.col}: ${firstLine(error.message)}`,
-		);
-	}
+	if (error !== undefined) throw syntaxError(error.pos[0], error.message);
 
 	// An alias is the last node before it anchored with its name, not a copy: both are one
 	// value, which the node has once it is converted.
-	const anchored = new Map<string, { value?: Value }>();
-	const convert = (node: unknown, at: string): Value => {
+	const anchored = new Map<string, Anchored>();
+	const named = (alias: Alias, at: string): Anchored => {
+		const found = anchored.get(alias.source);
+		if (found === undefined)
+			throw new DiagError(
+				at,
+				`alias *${alias.source} names no node anchored before it`,
+			);
+		return found;
+	};
+	const convert = (node: ParsedNode | null, at: string): Value => {
+		// No node is null: a document of comments alone (YAML 1.2.2, 9.1.4), and the value of
+		// a flow mapping's key without one, `{ id, name }` (7.4.2).
+		if (node === null) return null;
 		if (isAlias(node)) {
-			const named = anchored.get(node.source);
-			if (named === undefined)
-				throw new DiagError(
-					at,
-					`alias *${node.source} names no node anchored before it`,
-				);
-			if (named.value === undefined)
+			const { value } = named(node, at);
+			if (value === undefined)
 				throw new DiagError(
 					at,
 					`alias *${node.source} is inside the node it names`,
 				);
-			return named.value;
+			return value;
 		}
-		const { anchor } = node as { anchor?: string };
-		if (anchor === undefined) return convertNode(node, at);
+		if (node.anchor === undefined) return convertNode(node, at);
 		// Before the nodes inside it, which come after it and may be anchored with its name.
-		const named: { value?: Value } = {};
-		anchored.set(anchor, named);
-		named.value = convertNode(node, at);
-		return named.value;
+		const own: Anchored = { node };
+		anchored.set(node.anchor, own);
+		own.value = convertNode(node, at);
+		return own.value;
 	};
-	const convertNode = (node: unknown, at: string): Value => {
-		if (isMap(node))
+	const convertNode = (node: Anchored["node"], at: string): Value => {
+		if (isMap(node)) {
+			const names = new Set<string>();
 			return new JsonObject(
 				node.items.map(({ key, value }): [string, Value] => {
-					const k = key as Scalar;
-					const name = keyText(k);
-					if (name === "<<" && k.type === "PLAIN")
+					const name = keyText(key, at);
+					if (names.has(name))
+						throw syntaxError(key.range[0], "Map keys must be unique");
+					names.add(name);
+					if (name === "<<" && isScalar(key) && key.type === "PLAIN")
 						warnings.push({
 							at,
 							msg: "<< merges mappings only in YAML 1.1; read as a key named <<",
@@ -76,31 +90,33 @@ export function parseYaml(src: string, warnings: Diag[]): Value {
 					return [name, convert(value, child(at, name))];
 				}),
 			);
+		}
 		if (isSeq(node))
 			return node.items.map((item, i) => convert(item, child(at, String(i))));
-		return scalar(node as Scalar, at);
+		return scalar(node, at);
 	};
-	// A document of comments alone has no node: its value is null (YAML 1.2, 9.1.4).
-	if (doc.contents === null) return null;
+	/**
+	 * Mapping keys are strings in JSON: a key written `200` or `true` is that text, and an
+	 * alias is the text of the key or value it names.
+	 */
+	const keyText = (key: ParsedNode, at: string): string => {
+		const node = isAlias(key) ? named(key, at).node : key;
+		if (!isScalar(node))
+			throw syntaxError(
+				key.range[0],
+				"a key must be a scalar, not a mapping or sequence",
+			);
+		// An alias may name a key too.
+		if (key.anchor !== undefined) convert(key, at);
+		return typeof node.value === "string" ? node.value : node.source;
+	};
 	return convert(doc.contents, "#");
 }
 
-/** The part of a yaml error message before its position and source excerpt. */
-function firstLine(message: string): string {
-	return (message.split("\n")[0] as string).replace(
-		/ at line \d+, column \d+:?$/,
-		"",
-	);
-}
-
-/** The text a scalar was written as (`1.50`, not 1.5). */
-function source(node: Scalar): string {
-	return (node.srcToken as { source: string }).source;
-}
-
-/** Mapping keys are strings in JSON: a key written `200` or `true` is that text. */
-function keyText(key: Scalar): string {
-	return typeof key.value === "string" ? key.value : source(key);
+/** A node with an anchor, and its value once it is converted. */
+interface Anchored {
+	readonly node: Exclude<ParsedNode, Alias>;
+	value?: Value;
 }
 
 /**
@@ -108,11 +124,9 @@ function keyText(key: Scalar): string {
  * (0x1F, 0o17) become the number they mean. `.inf` and `.nan`, which JSON has no number
  * for, are an error.
  */
-function scalar(node: Scalar, at: string): Value {
-	const { value } = node;
+function scalar({ value, source }: Scalar.Parsed, at: string): Value {
 	if (typeof value !== "number") return value as Value;
-	const written = source(node);
 	if (!Number.isFinite(value))
-		throw new DiagError(at, `${written} is not a JSON number`);
-	return new JsonNumber(isJsonNumber(written) ? written : String(value));
+		throw new DiagError(at, `${source} is not a JSON number`);
+	return new JsonNumber(isJsonNumber(source) ? source : String(value));
 }

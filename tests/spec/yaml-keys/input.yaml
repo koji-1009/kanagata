@@ -1,0 +1,29 @@
+openapi: 3.1.0
+x-ok: &ok 200
+paths:
+  /users:
+    get:
+      responses:
+        *ok : { description: An alias as a key is the text of the node it names. }
+components:
+  schemas:
+    Flags:
+      description: A key of a flow mapping without a value has null.
+      const: { a, b: 1, c }
+    Texts:
+      description: A key is the text it is written as, so keys of equal values are two where their texts are.
+      type: object
+      properties:
+        1: { type: string }
+        1.0: { type: string }
+        0x1F: { type: string }
+        true: { type: string }
+        ~: { type: string }
+        : { type: string }
+    Anchored:
+      description: An alias may name a key.
+      type: object
+      properties:
+        id: { type: string }
+        &kind kind: { type: string }
+        type: { const: *kind }
