@@ -365,7 +365,7 @@ function operation(
 				throw new DiagError(bodyAt, "a request body must have content");
 			// An empty content describes no representation: no body can be passed.
 			const c = cx.inMode(sent, () => content(cx, body, bodyAt, false));
-			const style = path === undefined ? [] : bodyStyles(cx, body, bodyAt);
+			const style = path === undefined ? [] : bodyStyles(cx, body, bodyAt, c);
 			fields.push(
 				documented(
 					"requestBody",

@@ -1,0 +1,167 @@
+# A file sends its own type, so a field or part whose type has a Blob is not named its encoding's contentType.
+openapi: 3.2.0
+info: { title: Content types of files in forms, version: "1" }
+paths:
+  /fields:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                files: { type: array, items: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } }
+                ignored: { type: string, if: { maxLength: 3 }, then: { type: string, contentMediaType: image/png } }
+                id: { type: string, contentMediaType: image/png, readOnly: true }
+                text: { type: string }
+            encoding:
+              file: { contentType: image/png }
+              files: { contentType: image/png }
+              ignored: { contentType: image/png }
+              id: { contentType: image/png }
+              text: { contentType: text/csv }
+      responses: { "204": { description: ok } }
+  /other-names:
+    post:
+      description: The note is text, though the type of the other names has the photo's Blob too.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { photo: { type: string, contentMediaType: image/png } }
+              additionalProperties: { type: string }
+            encoding: { note: { contentType: text/csv } }
+          multipart/mixed:
+            schema:
+              allOf:
+                - { type: object, properties: { note: { type: string } } }
+                - { type: object, properties: { x-photo: { type: string, contentMediaType: image/png } }, patternProperties: { "^x-": { type: string } }, additionalProperties: false }
+            encoding: { note: { contentType: text/csv }, x-note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /all-of:
+    post:
+      description: A file only where each member admits one, the content type beside it for an object.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    file: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                    data: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                - { type: object, properties: { data: { type: object, properties: { a: { type: string } } } } }
+                - { type: object, additionalProperties: true }
+            encoding: { file: { contentType: image/png }, data: { contentType: application/xml } }
+          multipart/mixed:
+            schema: { type: array, items: { type: object } }
+            itemSchema: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+            itemEncoding: { contentType: application/xml }
+      responses: { "204": { description: ok } }
+  /arrays:
+    post:
+      description: A list of texts is no file, though a file is among the other members.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                list:
+                  type: array
+                  anyOf:
+                    - { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                    - { type: array, items: { type: string } }
+                pair:
+                  type: array
+                  minItems: 2
+                  prefixItems: [{ type: string }, { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }]
+                  items: false
+            encoding: { list: { contentType: text/csv }, pair: { contentType: image/png } }
+          multipart/mixed:
+            schema: { type: array, items: { type: array } }
+            itemSchema: { anyOf: [{ if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }, { type: array }] }
+            itemEncoding: { contentType: application/xml }
+          multipart/related:
+            schema:
+              type: array
+              minItems: 2
+              prefixItems: [{ type: string }, { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }]
+              items: false
+            prefixEncoding: [{ contentType: text/csv }]
+            itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /two-choices:
+    post:
+      description: No form has a file, which each choice admits beside another of the other's.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              allOf:
+                - anyOf:
+                    - { type: object, properties: { kind: { const: 1 }, data: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } } }
+                    - { type: object, properties: { kind: { const: 2 }, data: { type: object } } }
+                - anyOf:
+                    - { type: object, properties: { kind: { const: 1 }, data: { type: object } } }
+                    - { type: object, properties: { kind: { const: 2 }, data: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } } }
+            encoding: { data: { contentType: application/xml } }
+      responses: { "204": { description: ok } }
+  /any-of:
+    post:
+      description: A file where one of the members admits it.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - { type: object, required: [file], properties: { file: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } } }
+                - { type: object, required: [url], properties: { url: { type: string } } }
+            encoding: { file: { contentType: image/png } }
+          multipart/mixed:
+            schema:
+              type: [array, "null"]
+              minItems: 1
+              prefixItems: [{ type: string }]
+              items: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+            prefixEncoding: [{ contentType: text/csv }]
+            itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /parts:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: array
+              minItems: 2
+              prefixItems:
+                - { type: string }
+                - { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+              items: { type: string }
+            prefixEncoding: [{ contentType: text/csv }, { contentType: image/png }]
+            itemEncoding: { contentType: text/csv }
+          multipart/related:
+            itemSchema: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+            itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /url-encoded:
+    post:
+      description: A file is text here, whose type is not named.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { file: { type: string, contentMediaType: image/png } } }
+            encoding: { file: { contentType: image/png } }
+      responses: { "204": { description: ok } }

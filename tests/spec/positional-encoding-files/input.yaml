@@ -1,0 +1,45 @@
+# A part by position is named its contentType where the type at that position has no Blob, whatever the others are.
+openapi: 3.2.0
+info: { title: Files by position, version: "1" }
+paths:
+  /files-last:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: array
+              minItems: 2
+              prefixItems: [{ type: string }, { type: string, contentMediaType: image/png }]
+              items: { type: string, contentMediaType: image/png }
+            prefixEncoding: [{ contentType: text/csv }, { contentType: image/png }, { contentType: image/png }]
+            itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /files-first:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: array
+              minItems: 1
+              prefixItems: [{ type: string, contentMediaType: image/png }]
+              items: { type: string }
+            prefixEncoding: [{ contentType: image/png }]
+            itemEncoding: { contentType: text/csv }
+      responses: { "204": { description: ok } }
+  /closed:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: [array, "null"]
+              minItems: 2
+              prefixItems: [{ type: string, contentMediaType: image/png }, { type: string }]
+              items: false
+            prefixEncoding: [{ contentType: image/png }, { contentType: text/csv }]
+      responses: { "204": { description: ok } }
