@@ -135,7 +135,9 @@ interface Anchored {
  */
 function scalar({ value, source }: Scalar.Parsed, at: string): Value {
 	if (typeof value !== "number") return value as Value;
+	// First: a JSON number may be past a double's range (1e400).
+	if (isJsonNumber(source)) return new JsonNumber(source);
 	if (!Number.isFinite(value))
 		throw new DiagError(at, `${source} is not a JSON number`);
-	return new JsonNumber(isJsonNumber(source) ? source : String(value));
+	return new JsonNumber(String(value));
 }
