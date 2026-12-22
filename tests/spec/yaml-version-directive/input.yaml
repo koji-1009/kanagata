@@ -1,0 +1,11 @@
+%YAML 1.1
+---
+openapi: 3.1.0
+components:
+  schemas:
+    Words:
+      description: A document that declares YAML 1.1 is read as YAML 1.2, whose core schema has these as strings.
+      enum: [on, off, yes, no, 2020-01-01, 1:30, 1_000]
+    Octal:
+      description: YAML 1.2's core schema has 010 as ten.
+      const: 010

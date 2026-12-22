@@ -1,0 +1,8 @@
+openapi: 3.1.0
+x-ok: &ok "200"
+paths:
+  /users:
+    get:
+      responses:
+        "200": { description: Users }
+        *ok : { description: The users }

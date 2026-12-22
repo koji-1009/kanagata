@@ -1,0 +1,10 @@
+openapi: 3.1.0
+components:
+  schemas:
+    User: !include user.yaml
+    Core:
+      description: The tags of YAML 1.2's core schema say how a value is read.
+      enum: [!!str 200, !!int "5", ! 7, !!float 8, !!float 1.5]
+    Others:
+      description: A value with any other tag is read as it is written.
+      enum: [!!binary aGk=, !!timestamp 2020-01-01, !!set { a, b }]

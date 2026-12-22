@@ -3,8 +3,9 @@
 import { GenerateError } from "./error.ts";
 
 /**
- * A problem at a location in the input: a JSON Pointer (`#/paths/~1users/get`), after
- * the file's path relative to the document for another file (`schemas/User.yaml#/id`).
+ * A problem at a location in the input: a JSON Pointer (`#/paths/~1users/get`), or
+ * `line:col` for a YAML tag or directive, after the file's path relative to the document
+ * for another file (`schemas/User.yaml#/id`, `schemas/User.yaml:3:5`).
  */
 export interface Diag {
 	at: string;

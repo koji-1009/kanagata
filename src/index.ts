@@ -236,7 +236,8 @@ function loadText(cx: Ctx, url: string, text: string): Value {
 	const warnings: Diag[] = [];
 	try {
 		const doc = parseText(text, warnings);
-		for (const w of warnings) cx.diags.warn(`${file}${w.at}`, w.msg);
+		for (const { at, msg } of warnings)
+			cx.diags.warn(at.startsWith("#") ? `${file}${at}` : `${file}:${at}`, msg);
 		return doc;
 	} catch (e) {
 		// A problem at a node is located by its pointer in that file; a syntax error, by line and column.

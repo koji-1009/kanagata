@@ -1,0 +1,7 @@
+openapi: 3.1.0
+paths:
+  /users:
+    get:
+      responses:
+        200: { description: Users }
+        "200": { description: The users }
