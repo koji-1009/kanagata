@@ -4,7 +4,7 @@ info: { title: Files or something else in forms, version: "1" }
 paths:
   /fields:
     post:
-      description: No name for the note and the meta, whose type is the default, nor for the pictures, which are files only.
+      description: No name for the note, the meta, the line and the state, whose type is the default, nor for the pictures, which are files only.
       requestBody:
         required: true
         content:
@@ -20,6 +20,10 @@ paths:
                 picture: { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: array, items: { $ref: "#/components/schemas/Png" } }] }
                 nullable: { type: [string, "null"], contentMediaType: image/png }
                 inIf: { type: array, items: { if: { $ref: "#/components/schemas/Png" }, then: true, else: { type: "null" } } }
+                rows: { type: array, items: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }, { type: "null" }] } }
+                one: { type: array, prefixItems: [{ $ref: "#/components/schemas/Png" }, false, { type: string }], items: { type: string } }
+                line: { type: array, prefixItems: [{ type: string }, false], items: { type: object } }
+                state: { enum: [on, off, null] }
             encoding:
               table: { contentType: text/csv }
               tables: { contentType: text/csv }
@@ -29,6 +33,10 @@ paths:
               picture: { contentType: "image/png, image/jpeg" }
               nullable: { contentType: image/png }
               inIf: { contentType: image/png }
+              rows: { contentType: text/csv }
+              one: { contentType: image/png }
+              line: { contentType: text/plain }
+              state: { contentType: text/plain }
       responses: { "204": { description: ok } }
   /members:
     post:
@@ -93,6 +101,28 @@ paths:
           multipart/x-files:
             schema: { type: [array, "null"], items: { if: { $ref: "#/components/schemas/Png" }, then: true, else: false } }
             itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /nulls:
+    post:
+      description: A null is left out of a form, but is a part by position, which is JSON by default.
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: array
+              minItems: 4
+              prefixItems:
+                - { type: [object, "null"] }
+                - { type: [string, "null"] }
+                - { type: [string, "null"], contentMediaType: image/png }
+                - { type: "null" }
+              items: false
+            prefixEncoding:
+              - { contentType: application/json }
+              - { contentType: text/plain }
+              - { contentType: image/png }
+              - { contentType: text/csv }
       responses: { "204": { description: ok } }
   /ends:
     post:

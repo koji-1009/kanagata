@@ -2,7 +2,7 @@
 
 export interface paths {
   "/fields": {
-    /** No name for the note and the meta, whose type is the default, nor for the pictures, which are files only. */
+    /** No name for the note, the meta, the line and the state, whose type is the default, nor for the pictures, which are files only. */
     post: {
       requestBody: {
         content: {
@@ -15,6 +15,10 @@ export interface paths {
             picture?: Blob | Blob[];
             nullable?: Blob | null;
             inIf?: (Blob | null)[];
+            rows?: (string | Blob | null)[];
+            one?: [] | [Blob];
+            line?: [] | [string];
+            state?: "on" | "off" | null;
           };
         };
         style: {
@@ -22,6 +26,7 @@ export interface paths {
             table: "text/csv";
             tables: "text/csv";
             size: "image/png";
+            rows: "text/csv";
           };
         };
       };
@@ -100,6 +105,24 @@ export interface paths {
           "multipart/x-either": {
             prefixEncoding: ["text/csv"];
             itemEncoding: "text/html";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/nulls": {
+    /** A null is left out of a form, but is a part by position, which is JSON by default. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/mixed": [Record<string, unknown> | null, string | null, Blob | null, null];
+        };
+        style: {
+          "multipart/mixed": {
+            prefixEncoding: [null, "text/plain", "image/png", "text/csv"];
           };
         };
       };

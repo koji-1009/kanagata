@@ -212,9 +212,11 @@ type Trim<S> = S extends ` ${infer R}` | `${infer R} ` ? Trim<R> : S;
  * The text of a field's value: `string`, for an array each item's; undefined and null
  * as they are, and anything (an untyped field) as it is.
  */
-type TextOf<V, One = false> = unknown extends V
-	? V
-	: Extract<V, undefined | null> | TextItem<NonNullable<V>, One>;
+type TextOf<V, One = false> = unknown extends V ? V : TextOrNone<V, One>;
+
+/** `TextItem`, undefined and null as they are, which a form leaves out, in an array too. */
+type TextOrNone<V, One> =
+	Extract<V, undefined | null> | TextItem<NonNullable<V>, One>;
 
 /**
  * A value's text: an array's items each (a form field by name), or, `One` (a part by
@@ -225,7 +227,7 @@ type TextItem<V, One> = V extends Blob
 	: One extends true
 		? string
 		: V extends readonly (infer I)[]
-			? TextItem<I, true>[]
+			? TextOrNone<I, true>[]
 			: string;
 
 /**

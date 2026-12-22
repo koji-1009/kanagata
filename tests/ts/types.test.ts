@@ -1007,7 +1007,12 @@ export async function filesOrText(): Promise<void> {
 	const f = createClient<FileOrText.paths>({ baseUrl: "https://api.test" });
 	const file = new Blob([], { type: "image/png" });
 	const style = {
-		body: { table: "text/csv", tables: "text/csv", size: "image/png" },
+		body: {
+			table: "text/csv",
+			tables: "text/csv",
+			size: "image/png",
+			rows: "text/csv",
+		},
 	} as const;
 	// The text is of the content type named, and a file is passed as it is.
 	await f.post("/fields", {
@@ -1018,6 +1023,12 @@ export async function filesOrText(): Promise<void> {
 	await f.post("/fields", {
 		contentType: "multipart/form-data",
 		body: { table: file, size: file, picture: [file], nullable: null },
+		style,
+	});
+	// A null is left out, in an array too.
+	await f.post("/fields", {
+		contentType: "multipart/form-data",
+		body: { rows: ["a,b", null, file], one: [file] },
 		style,
 	});
 	await f.post("/fields", {

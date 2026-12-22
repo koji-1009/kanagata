@@ -351,26 +351,39 @@ function positionalMedia(
 /**
  * The schemas of each part of a multipart array body by position, the last entry those of
  * every part past them: the `prefixItems` member, or the `items`, of each schema that
- * applies to the body. One that is `false` admits no part there, nor past it.
+ * applies to the body.
  */
 function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
 	const arrays: { prefix: PartSchema[]; rest: PartSchema[] }[] = [];
 	eachApplied(cx, s, (array, sometimes) => {
 		const schemas = (values: Value[]): PartSchema[] =>
 			values.map((value) => ({ value, place: cx.refs.place, sometimes }));
-		const said = array.get("prefixItems");
-		const prefix = Array.isArray(said) ? said : [];
-		const end = prefix.indexOf(false);
-		const items = end === -1 ? array.get("items") : false;
+		const { prefix, rest } = itemSchemas(array);
 		arrays.push({
-			prefix: schemas(end === -1 ? prefix : prefix.slice(0, end)),
-			rest: schemas(items === undefined ? [] : [items]),
+			prefix: schemas(prefix),
+			rest: schemas(rest === undefined ? [] : [rest]),
 		});
 	});
 	const longest = Math.max(0, ...arrays.map((a) => a.prefix.length));
 	return Array.from({ length: longest + 1 }, (_, i) =>
 		arrays.flatMap(({ prefix, rest }) => prefix[i] ?? rest),
 	);
+}
+
+/**
+ * The schemas a schema has for an array's items: its `prefixItems` members, and `items` for
+ * the others. A member that is `false` admits no item there, nor past it.
+ */
+function itemSchemas(s: JsonObject): {
+	prefix: Value[];
+	rest: Value | undefined;
+} {
+	const said = s.get("prefixItems");
+	const prefix = Array.isArray(said) ? said : [];
+	const end = prefix.indexOf(false);
+	return end === -1
+		? { prefix, rest: s.get("items") }
+		: { prefix: prefix.slice(0, end), rest: false };
 }
 
 /** What a field or part may be: its schemas, and whether its type leaves it only a file. */
@@ -386,9 +399,10 @@ interface PartValue {
  * value is a file, whose own type is sent, or one the one type declared is OpenAPI's
  * default for: `text/plain` for a scalar, `application/json` for an object or array.
  * `values` holds each value it is declared for: the field, or the parts.
- * `perItem`, for a form field by name, reads an array's items each, each a part; by
- * position (not `perItem`), an array is one part. Bytes are `files` in a multipart body;
- * a URL-encoded one has their text, which any type but JSON writes alike.
+ * `perItem`, for a form field by name, reads an array's items each, each a part, and leaves
+ * a null out; by position (not `perItem`), an array is one part, and so is a null, as JSON.
+ * Bytes are `files` in a multipart body; a URL-encoded one has their text, which any type
+ * but JSON writes alike.
  */
 function fieldMedia(
 	cx: Reader,
@@ -406,6 +420,7 @@ function fieldMedia(
 			: undefined;
 	const unnamed: Kind[] = kind === undefined ? [] : [kind];
 	if (files || kind !== "json") unnamed.push("bytes");
+	if (perItem || kind === "json") unnamed.push("null");
 	if (
 		values.every(
 			({ schemas, file }) =>
@@ -549,11 +564,11 @@ export function styleGroup(
 	);
 }
 
-/** What a style or a form writes alike: scalars, objects and arrays (`json`), and strings of bytes. */
-type Kind = "scalar" | "json" | "bytes";
+/** What a style or a form writes alike: scalars, objects and arrays (`json`), strings of bytes, and null. */
+type Kind = "scalar" | "json" | "bytes" | "null";
 
-/** The kinds a style writes as a scalar. */
-const SCALAR: readonly Kind[] = ["scalar", "bytes"];
+/** The kinds a style writes as a scalar, or leaves out (null). */
+const SCALAR: readonly Kind[] = ["scalar", "bytes", "null"];
 
 /**
  * What `onlyKinds` has asked of the schemas references reach: the answers `known`, and those
@@ -567,10 +582,9 @@ interface Asked {
 }
 
 /**
- * Whether a schema admits values of these kinds only, null aside, which a form leaves out:
- * as its `type`, `enum`, `const`, references and composition say; any other schema may
- * admit all. `perItem` asks it of an array's items, not of the array: a form's field
- * sends them each.
+ * Whether a schema admits values of these kinds only, as its `type`, `enum`, `const`,
+ * references and composition say; any other schema may admit all. `perItem` asks it of an
+ * array's items, not of the array: a form's field sends them each.
  */
 function onlyKinds(
 	cx: Reader,
@@ -612,22 +626,22 @@ function ownKinds(
 	perItem: boolean,
 	asked: Asked,
 ): boolean {
-	const ofKind = (v: Value): boolean => v === null || kinds.includes(kindOf(v));
+	const ofKind = (v: Value): boolean => kinds.includes(kindOf(v));
 	const value = (v: Value): boolean =>
 		perItem && Array.isArray(v) ? v.every(ofKind) : ofKind(v);
 	const items = () => {
-		const prefix = s.get("prefixItems");
-		return [...(Array.isArray(prefix) ? prefix : []), s.get("items")];
+		const { prefix, rest } = itemSchemas(s);
+		return [...prefix, rest];
 	};
 	const kindOfType = (t: Value): Kind => {
 		if (t === "object" || t === "array") return "json";
+		if (t === "null") return "null";
 		return t === "string" && isBinaryString(cx, s) ? "bytes" : "scalar";
 	};
 	const typed = (t: Value): boolean =>
-		t === "null" ||
-		(perItem && t === "array"
+		perItem && t === "array"
 			? items().every((item) => onlyKinds(cx, item, kinds))
-			: kinds.includes(kindOfType(t)));
+			: kinds.includes(kindOfType(t));
 	const type = s.get("type");
 	const types =
 		typeof type === "string" ? [type] : Array.isArray(type) ? type : undefined;
@@ -648,5 +662,6 @@ function ownKinds(
 
 /** The kind of a JSON value. */
 function kindOf(v: Value): Kind {
+	if (v === null) return "null";
 	return v instanceof JsonObject || Array.isArray(v) ? "json" : "scalar";
 }
