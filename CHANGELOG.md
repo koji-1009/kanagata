@@ -42,6 +42,7 @@
 - Client: take a media type that `*/*+xml` covers (`application/soap+xml`) for a body, and those of a range written in another case (`Application/*+JSON`, `Image/*`) in lower case ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Client: send a string body named `application/*+json` as its JSON text (`"hi"`), as under any JSON type, not as it is (`hi`), which is not JSON; code that passes JSON text already encoded passes the value, or a `Blob` of the text, now ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Take parameters (`application/merge-patch+json; charset=utf-8`) for a form field whose encoding's `contentType` is a range of a suffix ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Find the `$anchor`s and `$id`s in what a `$ref` reaches under a key such as `default` of another file (`responses.yaml#/default`) ([#178](https://github.com/koji-1009/kanagata/pull/178))
 
 ## 1.0.1
 

@@ -631,6 +631,36 @@ test("the items of a long array are one type, gone through once", () => {
 		);
 });
 
+test("thousands of references through a schema named default are read one after the other", () => {
+	const n = 5000;
+	const at = "#/components/schemas/default/properties";
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: {
+				schemas: {
+					default: {
+						type: "object",
+						properties: Object.fromEntries(
+							Array.from({ length: n }, (_, i) => [
+								`p${i}`,
+								{ type: "string" },
+							]),
+						),
+					},
+					...Object.fromEntries(
+						Array.from({ length: n }, (_, i) => [
+							`U${i}`,
+							{ $ref: `${at}/p${i}` },
+						]),
+					),
+				},
+			},
+		}),
+	);
+	assert.ok(code.includes(`export type U${n - 1} = string;`));
+});
+
 test("a bound uniqueItems gives past 9999 items is not typed, with a note at uniqueItems", () => {
 	const values = Array.from({ length: 10_000 }, (_, i) => `v${i}`);
 	const src = JSON.stringify({
