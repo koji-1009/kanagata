@@ -209,6 +209,31 @@ test("a missing path parameter throws PathParameterError, a TypeError", async ()
 	assert.equal(rec.requests.length, 0);
 });
 
+test("a missing path parameter named as what every object has is missing too", async () => {
+	const rec = recorder();
+	for (const name of ["constructor", "toString", "valueOf"])
+		await assert.rejects(client(rec).get(`/files/{${name}}`, { path: {} }), {
+			name: "PathParameterError",
+			message: `missing path parameter: ${name}`,
+			value: undefined,
+		});
+	assert.equal(rec.requests.length, 0);
+	await client(rec).get("/files/{toString}", { path: { toString: "a" } });
+	// A value of another object's class, whose accessors are on its prototype.
+	class File {
+		get id() {
+			return 1;
+		}
+	}
+	await client(rec).get("/files/{id}", {
+		path: new File() as unknown as Record<string, unknown>,
+	});
+	assert.deepEqual(
+		rec.requests.map((r) => new URL(r.url).pathname),
+		["/v1/files/a", "/v1/files/1"],
+	);
+});
+
 test("a path parameter that would change the path throws PathParameterError, a TypeError", async () => {
 	const rec = recorder();
 	// The URL parser resolves `.` and `..` segments (encoded or not), and `""` empties one.
@@ -533,6 +558,66 @@ test("a path's own query goes after the baseUrl's and before the call's", async 
 		"/responses?beta=true",
 	);
 	assert.equal(rec.request(1).url, "https://api.test/responses?beta=true");
+});
+
+test("a path parameter in the path's own query is filled in there, empty or a dot too", async () => {
+	const rec = recorder();
+	const api = client(rec);
+	const path = "/{org}/export?filename={filename}&beta=true";
+	for (const filename of ["a b&c.csv", "", "..", ["a", "b"]])
+		await api.get(path, { path: { org: "o", filename }, query: { q: 1 } });
+	// allowReserved (3.2) keeps what is reserved, but not what the query's syntax needs.
+	await api.get(path, {
+		path: { org: "o", filename: "a/b?c&d=e" },
+		style: { path: { filename: "simple+reserved" } },
+	});
+	assert.deepEqual(
+		rec.requests.map((r) => r.url),
+		[
+			"https://api.test/v1/o/export?filename=a%20b%26c.csv&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=..&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=a,b&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=a/b?c%26d%3De&beta=true",
+		],
+	);
+	await assert.rejects(api.get(path, { path: { org: "o" } }), {
+		name: "PathParameterError",
+		message: "missing path parameter: filename",
+	});
+	assert.equal(rec.requests.length, 5);
+});
+
+test("a path's fragment, which only tells operations on one URL apart, is not in the request", async () => {
+	const rec = recorder();
+	const called: string[] = [];
+	const api = client(rec, {
+		onData: (data, call) => {
+			called.push(call.path);
+			return data;
+		},
+	});
+	// Box names its operations on one URL so.
+	await api.put("/files/{id}#add_shared_link", {
+		path: { id: 1 },
+		query: { fields: "shared_link" },
+	});
+	await api.get("/files?own=1#list", { query: { call: 2 } });
+	// A # in a parameter's name begins none.
+	await api.get("/files/{file#}#one", { path: { "file#": 3 } });
+	assert.deepEqual(
+		rec.requests.map((r) => r.url),
+		[
+			"https://api.test/v1/files/1?fields=shared_link",
+			"https://api.test/v1/files?own=1&call=2",
+			"https://api.test/v1/files/3",
+		],
+	);
+	assert.deepEqual(called, [
+		"/files/{id}#add_shared_link",
+		"/files?own=1#list",
+		"/files/{file#}#one",
+	]);
 });
 
 test("trailing slashes of a baseUrl make no difference", async () => {
