@@ -693,9 +693,8 @@ test("a schema of a form or a parameter that references reach in many ways is re
 });
 
 test("the kinds of a schema, and whether it names arrays, are read once, however many ways references reach it", () => {
-	// Read once for each way, the last of these is read 2^26 times.
-	const n = 26;
-	const levels = (own: object, last: object) =>
+	// Read once for each way, the last of n levels is read 2^n times.
+	const levels = (n: number, own: object, last: object) =>
 		generate(
 			JSON.stringify({
 				openapi: "3.1.0",
@@ -712,13 +711,49 @@ test("the kinds of a schema, and whether it names arrays, are read once, however
 				},
 			}),
 		).code;
-	assert.ok(levels({}, { type: "string" }).includes("export type L0 = L1;"));
+	assert.ok(
+		levels(26, {}, { type: "string" }).includes("export type L0 = L1;"),
+	);
 	const own = { properties: { a: { type: "string" } } };
 	assert.ok(
-		levels(own, { type: "object" }).includes(
+		levels(26, own, { type: "object" }).includes(
 			"export type L0 = L1 & {\n  a?: string;\n};",
 		),
 	);
+	const group = { anyOf: [{ type: "string" }, { required: ["a"] }] };
+	assert.ok(
+		levels(20, own, group).includes(
+			"export type L0 = string | {\n  a: string;\n};",
+		),
+	);
+});
+
+test("schemas that all reach one another are read once, however many ways lead through them", () => {
+	// Read once for each way, each of these is read in every order of the others.
+	const names = Array.from({ length: 8 }, (_, i) => `M${i}`);
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: {
+				schemas: Object.fromEntries(
+					names.map((name) => [
+						name,
+						{
+							type: "object",
+							properties: { a: { type: "string" } },
+							required: ["b"],
+							additionalProperties: false,
+							anyOf: names
+								.filter((other) => other !== name)
+								.map((other) => ({ $ref: `#/components/schemas/${other}` })),
+						},
+					]),
+				),
+			},
+		}),
+	);
+	for (const name of names)
+		assert.ok(code.includes(`export type ${name} = never;`));
 });
 
 test("thousands of references through a schema named default are read one after the other", () => {

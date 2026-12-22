@@ -136,9 +136,10 @@ export class Resolver {
 
 	// Looking through a schema's references to the schemas they reach, each read where it is
 	// (`inTarget`), as a reader that reads them as the same value does. A reader stops at a
-	// schema it reached already in one of two ways: `eachTarget` reads each schema once in a
-	// reading, wherever it is reached again; `pathTargets` stops only at one reached again
-	// inside itself (on the way to it), which reads as nothing or as `again`.
+	// schema it reached already in one of three ways: `eachTarget` reads each schema once in a
+	// reading, wherever it is reached again; `knownTargets` does too, and gives what it read
+	// again; `pathTargets` stops only at one reached again inside itself (on the way to it),
+	// which reads as nothing or as `again`.
 
 	/**
 	 * `f` of each schema `s`'s references reach, read where it is, but one already in
@@ -158,6 +159,27 @@ export class Resolver {
 			out.push(this.inTarget(target, () => f(target)));
 		}
 		return out;
+	}
+
+	/**
+	 * `f` of each schema `s`'s references reach, read where it is, once in a reading however
+	 * many ways reach it: `known` has what `f` gave of those read (`readingOf`), which this
+	 * adds to. One reached again inside itself gives `again`.
+	 */
+	knownTargets<T>(
+		s: Value,
+		known: Map<string, T>,
+		again: T,
+		f: (target: Located) => T,
+	): readonly T[] {
+		return this.eachTarget(s, new Set(), (target) => {
+			const reading = this.readingOf(target);
+			if (known.has(reading)) return known.get(reading) as T;
+			known.set(reading, again);
+			const is = f(target);
+			known.set(reading, is);
+			return is;
+		});
 	}
 
 	/**

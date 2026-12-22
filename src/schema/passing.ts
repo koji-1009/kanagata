@@ -2,13 +2,16 @@
 //
 // A member without `type` whose keywords make it some kinds (kinds.ts: `typelessKinds`)
 // constrains only values of those kinds: values of the other kinds the schema is pass it as
-// its keywords and its members' for them say (`passing`, `passed`).
+// its keywords and its members' for them say (`passing`, `passed`). own.ts reads the strings,
+// numbers, booleans and null of a schema with such keywords the same way.
 
 import type { Located } from "../input/documents.ts";
 import { JsonObject, type Value } from "../input/json.ts";
 import { inter, union } from "../ty/algebra.ts";
+import { literal } from "../ty/literal.ts";
 import {
 	NEVER,
+	NULL,
 	type Ty,
 	UNKNOWN,
 	unionMembers,
@@ -19,36 +22,41 @@ import type { Ctx } from "./ctx.ts";
 import {
 	contextKinds,
 	kindsOf,
-	namesKinds,
+	looseNull,
 	ofKind,
+	strings,
+	typeKinds,
 	typelessKinds,
+	valuesListed,
 } from "./kinds.ts";
 import { once } from "./lazy.ts";
 import { excluded, refuted } from "./not.ts";
 import { apart, shared } from "./oneof.ts";
 
 /**
- * The values of a kind that a member `typelessKinds` reads admits, beside those its own
- * type has: every one for `true` (and anything else read as a schema that admits every
- * value), none for `false` and for a schema that names its kinds; otherwise those its
- * keywords for the kind admit, its `$ref` target (that alone in 3.0) and `$dynamicRef`
- * target, all its `allOf` members, one of its `anyOf` members and one of its `oneOf` members (a
- * value two of them admit is in none; see `shared` and `apart`), and, where TypeScript
- * can say them, those its `not` leaves (`refuted`, `excluded`) and its `if` / `then` /
- * `else` admit (`refuted`). A `not` or `if` it cannot say is ignored, as the member's own
- * type ignores it, with a warning. `parents` are the schemas `m` is a member of (not
- * `Ctx.around`: `m` is not being converted).
+ * The values of a kind that a schema admits, but the objects and arrays one that names its
+ * kinds does, which are in its own type: every one for `true` (and anything else read as a
+ * schema that admits every value), none for `false`; otherwise those its `type`, `const`,
+ * `enum` and keywords for the kind admit, its `$ref` target (that alone in 3.0) and
+ * `$dynamicRef` target, all its `allOf` members, one of its `anyOf` members and one of its
+ * `oneOf` members (a value two of them admit is in none; see `shared` and `apart`), and,
+ * where TypeScript can say them, those its `not` leaves (`refuted`, `excluded`) and its
+ * `if` / `then` / `else` admit (`refuted`). A `not` or `if` it cannot say is ignored, as
+ * the schema's own type ignores it, with a warning. `parents` are the schemas `m` is a
+ * member of (not `Ctx.around`: `m` is not being converted), `known` what the schemas its
+ * references reach admit.
  */
 export function passed(
 	cx: Ctx,
 	m: Value,
 	kind: string,
 	parents: Value[],
-	seen: ReadonlySet<string> = new Set(),
+	known: Map<string, Ty> = new Map(),
 ): Ty {
 	if (!(m instanceof JsonObject))
 		return m === false ? NEVER : KIND_TY[kind as ValueKind];
-	return cx.refs.inOwnResource(m, () => ownPassed(cx, m, kind, parents, seen));
+	if (kind === "null" && looseNull(cx, m)) return NULL;
+	return cx.refs.inOwnResource(m, () => ownPassed(cx, m, kind, parents, known));
 }
 
 function ownPassed(
@@ -56,16 +64,21 @@ function ownPassed(
 	m: JsonObject,
 	kind: string,
 	parents: Value[],
-	seen: ReadonlySet<string>,
+	known: Map<string, Ty>,
 ): Ty {
-	const inner = (n: Value, s = seen) => passed(cx, n, kind, [m, ...parents], s);
+	const inner = (n: Value) => passed(cx, n, kind, [m, ...parents], known);
 	const parts: Ty[] = [
-		...cx.refs.pathTargets(m, seen, (t, path) => inner(t.value, path)),
+		...cx.refs.knownTargets(m, known, UNKNOWN, (t) => inner(t.value)),
 	];
 	// In 3.0 the keywords next to $ref are ignored.
 	if (!cx.version.readsSiblings(m)) return inter(parts);
-	// The values of the kinds one names itself are in its own type.
-	if (namesKinds(m)) return NEVER;
+	const types = typeKinds(cx, m);
+	const values = valuesListed(m);
+	const named = types !== undefined || values !== undefined;
+	if (named && (kind === "object" || kind === "array")) return NEVER;
+	if (types !== undefined)
+		parts.push(union(types.map((k) => KIND_TY[k as ValueKind])));
+	if (values !== undefined) parts.push(union(values.map(literal)));
 	const each = (key: string): Ty[] | undefined => {
 		const members = m.get(key);
 		return Array.isArray(members) ? members.map((n) => inner(n)) : undefined;
@@ -73,7 +86,9 @@ function ownPassed(
 	const any = each("anyOf");
 	const one = each("oneOf");
 	parts.push(
-		ofKind(cx, m, kind),
+		kind === "string" && types !== undefined
+			? strings(cx, m)
+			: ofKind(cx, m, kind),
 		...(each("allOf") ?? []),
 		...(any === undefined ? [] : [union(any)]),
 		...(one === undefined
@@ -184,7 +199,7 @@ export function passingTarget(
 		? ty
 		: besides(ty, kinds, kindsOf(cx, v, target.value), (k) =>
 				cx.refs.inTarget(target, () =>
-					passed(cx, target.value, k, [v, ...cx.around], new Set([target.uri])),
+					passed(cx, target.value, k, [v, ...cx.around]),
 				),
 			);
 }

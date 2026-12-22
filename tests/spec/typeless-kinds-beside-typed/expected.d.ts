@@ -2,14 +2,25 @@
 
 export interface paths {
   "/form": {
-    /** The file passes the properties, and the null the items. */
     post: {
       requestBody: {
         content: {
           "multipart/form-data": {
+            /** The file passes the properties, and the null the items. */
             part: Blob | string[] | {
               a?: string;
             } | null;
+            /** The file passes the closed object, which has no b. */
+            closed: Blob;
+            /** The file is one a member of a member names, and any string passes the keys the others ask for. */
+            either: {
+              a: string;
+              b?: never;
+            } | Blob | string;
+            /** contentMediaType says a file only next to a type that names strings. */
+            untyped: {
+              b: {} | null;
+            } | string;
           };
         };
       };
@@ -25,8 +36,10 @@ export interface operations {}
 export interface schemas {
   Png: Png;
   Text: Text;
+  List: List;
   Keyed: Keyed;
   TextOrKeyed: TextOrKeyed;
+  PrefixedOrKeyed: PrefixedOrKeyed;
   TwoGroups: TwoGroups;
   TwoOfOne: TwoOfOne;
   OwnProperties: OwnProperties;
@@ -37,15 +50,31 @@ export interface schemas {
   Listed: Listed;
   Referenced: Referenced;
   Nested: Nested;
+  OwnOneOf: OwnOneOf;
+  OwnOneOfPatterns: OwnOneOfPatterns;
   BesideReference: BesideReference;
+  BesidePrefixed: BesidePrefixed;
+  BesideList: BesideList;
   PatternKept: PatternKept;
   TypeAround: TypeAround;
   TypeAroundReference: TypeAroundReference;
+  TypeAroundPattern: TypeAroundPattern;
+  TypeAroundListed: TypeAroundListed;
+  TypeAroundNot: TypeAroundNot;
+  TypeAroundOneOf: TypeAroundOneOf;
+  TypeAroundOneOfPattern: TypeAroundOneOfPattern;
+  TypeAroundAnyOf: TypeAroundAnyOf;
   TypeBeside: TypeBeside;
+  TypeBesideOneOf: TypeBesideOneOf;
   WholeNumbers: WholeNumbers;
   Numbers: Numbers;
   Conditions: Conditions;
+  ConditionNamesArrays: ConditionNamesArrays;
+  ConditionNamesObjects: ConditionNamesObjects;
+  ConditionNamesOneOf: ConditionNamesOneOf;
+  ConditionNamesStrings: ConditionNamesStrings;
   Closed: Closed;
+  ClosedSome: ClosedSome;
   ClosedNamed: ClosedNamed;
 }
 
@@ -53,11 +82,17 @@ export type Png = string;
 
 export type Text = string;
 
+export type List = "a1" | "a2";
+
 export type Keyed = {
   a: {} | null;
 };
 
 export type TextOrKeyed = string | {
+  a: {} | null;
+};
+
+export type PrefixedOrKeyed = `a${string}` | {
   a: {} | null;
 };
 
@@ -109,10 +144,28 @@ export type Nested = {
   a: string;
 } | string | null;
 
+/** Every string passes the member that asks for a key too, so the oneOf admits none. */
+export type OwnOneOf = {
+  a: string;
+};
+
+/** A string only one of the patterns matches is one the oneOf admits. */
+export type OwnOneOfPatterns = {
+  a: string;
+} | `x${string}` | `y${string}`;
+
 /** The string and the object pass the minItems, and an array the component. */
 export type BesideReference = {
   a: {} | null;
 } | string | [unknown, ...unknown[]];
+
+/** The strings are those the component names. */
+export type BesidePrefixed = {
+  a: {} | null;
+} | `a${string}` | [unknown, ...unknown[]];
+
+/** The strings are those the component lists, which are not written again. */
+export type BesideList = List & `a${string}`;
 
 /** The strings are those the member that names them says, not any that pass the items. */
 export type PatternKept = [string, ...string[]] | `a${string}`;
@@ -127,8 +180,46 @@ export type TypeAroundReference = string | {
   a: {} | null;
 } | null;
 
+/** The strings that pass the member that asks for a key are those of its pattern; the other names only null. */
+export type TypeAroundPattern = {
+  a: {} | null;
+} | `b${string}` | null;
+
+/** Beside those, a string is one an enum lists; null passes the key and the pattern. */
+export type TypeAroundListed = {
+  a: {} | null;
+} | "x" | `b${string}` | null;
+
+/** The objects are those the member that names them says; the other admits none. */
+export type TypeAroundNot = [unknown, ...unknown[]] | {
+  a: {} | null;
+};
+
+/** Two members of the oneOf admit any string, and any boolean, so it admits none. */
+export type TypeAroundOneOf = {
+  a: {} | null;
+  b: {} | null;
+};
+
+/** The strings one member of the oneOf admits are those the other's pattern does not match, which no type says. */
+export type TypeAroundOneOfPattern = {
+  a: {} | null;
+} | string;
+
+/** The same is so of null in a member of an anyOf. */
+export type TypeAroundAnyOf = {
+  a: {} | null;
+} | {
+  b: {} | null;
+};
+
 /** So does one a type beside it names. */
 export type TypeBeside = string;
+
+/** Two members of the oneOf admit any string, so it admits none. */
+export type TypeBesideOneOf = {
+  a: {} | null;
+};
 
 /** Any whole number passes the member that asks for a key, not only those the other lists. */
 export type WholeNumbers = {
@@ -149,8 +240,38 @@ export type Conditions = {
   c: {} | null;
 } | string | unknown[];
 
+/** Arrays pass each if, and the inner then names them. */
+export type ConditionNamesArrays = {
+  a: {} | null;
+  b: {} | null;
+  c?: never;
+} | {
+  a: {} | null;
+  b?: never;
+} | unknown[];
+
+/** Objects pass the if, and the then names them. */
+export type ConditionNamesObjects = [unknown] | Record<string, unknown>;
+
+/** A string fails the if, and passes both members of the oneOf in the else. */
+export type ConditionNamesOneOf = {
+  a: {} | null;
+  b: {} | null;
+} | {
+  a: string;
+  b?: never;
+};
+
+/** The strings pass the items as the then says, and the objects as any that is no string. */
+export type ConditionNamesStrings = string[] | `x${string}` | {
+  a: {} | null;
+};
+
 /** The closed object has no b, which the string passes. */
 export type Closed = string;
+
+/** Without a type, a string is what a member of the member names, and an array what its keywords say. */
+export type ClosedSome = [unknown, ...unknown[]] | string;
 
 /** So does a string only a member of the member names. */
 export type ClosedNamed = string;

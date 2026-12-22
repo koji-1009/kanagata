@@ -4,7 +4,6 @@
 import type { JsonObject } from "../input/json.ts";
 import { union } from "../ty/algebra.ts";
 import {
-	BLOB,
 	BOOLEAN,
 	INTEGER,
 	NULL,
@@ -16,7 +15,6 @@ import {
 } from "../ty/ty.ts";
 import { KIND_TY } from "../ty/value-kinds.ts";
 import { array } from "./array.ts";
-import { isBinaryString } from "./binary.ts";
 import type { Ctx } from "./ctx.ts";
 import type { Reading } from "./evaluated.ts";
 import { readsKeys } from "./key-types.ts";
@@ -28,10 +26,13 @@ import {
 	keywordsOf,
 	kindsSaid,
 	ofKind,
+	strings,
 	text,
 } from "./kinds.ts";
+import { once } from "./lazy.ts";
 import { numeric } from "./number.ts";
 import { object } from "./object.ts";
+import { passed } from "./passing.ts";
 
 /** The type given by `type`, or inferred from object / array keywords; `unknown` when neither says anything. */
 export function own(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
@@ -47,10 +48,16 @@ export function own(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 	// Keywords of no kind say none (most schemas without `type`: references, compositions).
 	// Where they say some, the schemas its references reach say kinds of the value too.
 	const of = keywordKinds(cx, v).length === 0 ? undefined : keywordsOf(cx, v);
+	const said = once(() => kindsSaid(cx, v));
+	// The parts beside this one say the values of each kind, but for those only some members
+	// of a group name: the type of the others there has none (`passing`), though they may
+	// admit them, so a `oneOf` is read again for these, all its members as they say.
 	const kind = (k: string): Ty =>
 		k === "object" || k === "array"
 			? typed(cx, v, k, at, read)
-			: ofKind(cx, v, k);
+			: [...said().some, ...said().asked].includes(k)
+				? passed(cx, v, k, [...cx.around])
+				: ofKind(cx, v, k);
 	if (of !== undefined) return union(of.map(kind));
 	const one =
 		hasObjectKeywords(v) || readsKeys(read.keys())
@@ -59,7 +66,7 @@ export function own(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 				? "array"
 				: undefined;
 	if (one !== undefined)
-		return union([...new Set([one, ...kindsSaid(cx, v).some])].map(kind));
+		return union([...new Set([one, ...said().some])].map(kind));
 	// Keywords for strings and numbers without type constrain those kinds alone.
 	const s = text(v);
 	const n = numeric(cx, v, false);
@@ -93,11 +100,7 @@ function typed(
 ): Ty {
 	switch (t) {
 		case "string":
-			// Bytes are a Blob as a body or a part; in JSON, a form or a parameter, text.
-			return isBinaryString(cx, v) &&
-				(cx.here === "body" || cx.here === "part" || cx.here === "item")
-				? BLOB
-				: text(v);
+			return strings(cx, v);
 		case "integer":
 			return numeric(cx, v, true);
 		case "number":
