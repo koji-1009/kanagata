@@ -202,7 +202,9 @@ export class Documents {
 		const key = `${base} ${r}`;
 		const known = this.#located.get(key);
 		if (known !== undefined) return known;
-		const found = this.#find(r, base, at);
+		let found = this.#find(r, base, at);
+		if (found instanceof GenerateError && this.#indexThrough())
+			found = this.#find(r, base, at);
 		if (!(found instanceof GenerateError)) this.#located.set(key, found);
 		return found;
 	}
@@ -331,28 +333,32 @@ export class Documents {
 			const file = this.#fileOf.get(resource) as string;
 			for (const uri of ids.keys()) this.#inFile(uri, ids, file);
 		}
-		this.#indexThrough(index);
 	}
 
 	/**
 	 * Indexes what the references through data reach (`Index.through`), as locating them
-	 * does, so that an `$anchor` there is found whichever reference is read first. Those
-	 * found meanwhile, a target's reference to itself among them, wait for their turn, and
-	 * one whose target is not found is tried again after others were.
+	 * does, and says whether any was found: a reference whose target is not found may be to
+	 * an `$anchor` or `$id` there, which one read later leads to. Those found meanwhile, a
+	 * target's reference to itself among them, wait for their turn, and one whose target is
+	 * not found is tried again after others were.
 	 */
-	#indexThrough(index: Index): void {
-		if (this.#indexing) return;
+	#indexThrough(): boolean {
+		if (this.#indexing) return false;
 		this.#indexing = true;
+		const { through } = this.#ids();
+		let any = false;
 		let found = true;
 		while (found) {
-			const refs = index.through.splice(0);
+			const refs = through.splice(0);
 			const missing = refs.filter(
 				(r) => this.tryLocate(r.ref, r.base) === undefined,
 			);
 			found = missing.length < refs.length;
-			index.through.push(...missing);
+			any ||= found;
+			through.push(...missing);
 		}
 		this.#indexing = false;
+		return any;
 	}
 
 	/** Whether `#indexThrough` is at it. */
@@ -401,7 +407,6 @@ export class Documents {
 		if (this.#version.refSiblings)
 			indexIds(index, index.ids, this.root, this.documentBase);
 		this.#index = index;
-		this.#indexThrough(index);
 		return index;
 	}
 }

@@ -7,10 +7,10 @@ export interface operations {}
 export interface schemas {
   default: Default;
   example: Example;
-  links: Links;
   Found: Found;
   tag: Tag;
   const: Const;
+  last: Last;
 }
 
 export type Default = {
@@ -22,18 +22,17 @@ export type Example = {
   back?: Default;
 };
 
-export type Links = {
-  next?: Links;
-};
-
-/** In a file that is a map of schemas, one named links is no map of links. */
 export type Found = {
   tag?: Tag;
   shape?: Const;
+  last?: Last;
 };
 
 export type Tag = string;
 
 export type Const = {
+  tag?: string;
   parent?: Const;
 };
+
+export type Last = number;

@@ -1,6 +1,6 @@
 # Schemas under keys that are keywords whose value is data elsewhere, referring to themselves and one another.
 openapi: 3.1.0
-info: { title: Schemas named default, example, links and const, version: "1" }
+info: { title: Schemas named default, example and const, version: "1" }
 components:
   schemas:
     default:
@@ -12,13 +12,9 @@ components:
       type: object
       properties:
         back: { $ref: "#/components/schemas/default" }
-    links:
-      type: object
-      properties:
-        next: { $ref: "#/components/schemas/links" }
     Found:
-      description: In a file that is a map of schemas, one named links is no map of links.
       type: object
       properties:
         tag: { $ref: "shapes.yaml#tag" }
         shape: { $ref: "shapes.yaml#/const" }
+        last: { $ref: "shapes.yaml#last" }

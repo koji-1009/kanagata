@@ -22,12 +22,6 @@ paths:
           description: In a file that is a map of responses, a reference reaches the default one.
           $ref: "responses.yaml#/default"
 components:
-  links:
-    next:
-      operationId: next
-      parameters:
-        default: { $anchor: page, type: integer }
-      requestBody: { $anchor: event, type: integer }
   examples:
     sort:
       summary: An example's value is data, so the $anchor in it names nothing.
@@ -54,8 +48,6 @@ components:
               headers:
                 X-Checked:
                   schema: { $anchor: checked, type: boolean }
-        default:
-          schema: { $anchor: raw, type: number }
   responses:
     default:
       description: A problem
@@ -89,14 +81,6 @@ components:
             schema: { $anchor: id, type: string }
         responses:
           "200": { description: An item }
-      additionalOperations:
-        default:
-          parameters:
-            - name: depth
-              in: query
-              schema: { $anchor: depth, enum: [0, 1] }
-          responses:
-            "200": { description: An item }
   mediaTypes:
     default:
       schema:
@@ -122,8 +106,6 @@ components:
         event: { $ref: "#event" }
         id: { $ref: "#id" }
         page: { $ref: "#page" }
-        raw: { $ref: "#raw" }
-        depth: { $ref: "#depth" }
         side: { $ref: "#side" }
         shape: { $ref: "#/x-shapes/default" }
 x-shapes:

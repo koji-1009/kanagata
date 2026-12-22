@@ -16,18 +16,9 @@ const NAMES = new Set([
 	"pathItems",
 	"mediaTypes",
 	"encoding",
-	"content",
-	"additionalOperations",
 	"paths",
 	"webhooks",
 ]);
-
-/** The fields of a Link Object that name its operation: it has one of them. */
-const LINKED = ["operationId", "operationRef"];
-
-/** Whether a value in `links` is a Link Object, which has values to send, not schemas. */
-const isLink = (v: Value): boolean =>
-	v instanceof JsonObject && LINKED.some((k) => v.str(k) !== undefined);
 
 /**
  * Whether a `$ref`'s fragment leads through a key whose value is data unless the key is a
@@ -55,8 +46,7 @@ export interface Index {
 /**
  * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
  * absolute URI. Values of `example`, `default`, `const` and `enum` are data, not schemas,
- * unless the key is a name (in `properties`, `$defs`, `responses`, …), and so are Link
- * Objects (`isLink`).
+ * unless the key is a name (in `properties`, `$defs`, `responses`, …).
  */
 export function indexIds(
 	index: Index,
@@ -64,12 +54,7 @@ export function indexIds(
 	doc: Value,
 	base: string,
 ): void {
-	const walk = (
-		v: Value,
-		base: string,
-		names: boolean,
-		links = false,
-	): void => {
+	const walk = (v: Value, base: string, names: boolean): void => {
 		if (Array.isArray(v)) {
 			for (const x of v) walk(x, base, false);
 			return;
@@ -98,8 +83,8 @@ export function indexIds(
 				index.through.push({ ref, base: here });
 		}
 		for (const [k, x] of v.entries) {
-			if ((!names && DATA.has(k)) || (links && isLink(x))) continue;
-			walk(x, here, !names && NAMES.has(k), !names && k === "links");
+			if (!names && DATA.has(k)) continue;
+			walk(x, here, !names && NAMES.has(k));
 		}
 	};
 	walk(doc, base, false);

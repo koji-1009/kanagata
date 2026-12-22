@@ -62,8 +62,6 @@ export type Found = {
   };
   id?: string;
   page?: string[];
-  raw?: number;
-  depth?: 0 | 1;
   side?: number;
   shape?: {
     side?: number;

@@ -6,12 +6,12 @@ export interface operations {}
 
 export interface schemas {
   Count: Count;
-  Shared: Shared;
   More: More;
+  Shared: Shared;
 }
 
 export type Count = number;
 
-export type Shared = Record<string, unknown>;
-
 export type More = Count;
+
+export type Shared = Record<string, unknown>;
