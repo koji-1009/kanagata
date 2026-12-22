@@ -27,3 +27,4 @@ components:
         id: { type: string }
         &kind kind: { type: string }
         type: { const: *kind }
+        &inf .inf: { type: string }

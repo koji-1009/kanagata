@@ -10,6 +10,7 @@ import {
 	type ParsedNode,
 	parseDocument,
 	type Scalar,
+	type ScalarTag,
 } from "yaml";
 import { type Diag, DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
@@ -44,6 +45,7 @@ export function parseYaml(src: string, warnings: Diag[]): Value {
 		schema: "core",
 		// YAML 1.1's own tags (!!binary, !!set) are not read, as any other tag is not.
 		resolveKnownTags: false,
+		customTags: [FLOAT_OF_INTEGER],
 	});
 	const [error] = doc.errors;
 	if (error !== undefined) throw syntaxError(error.pos[0], error.message);
@@ -67,7 +69,8 @@ export function parseYaml(src: string, warnings: Diag[]): Value {
 		// a flow mapping's key without one, `{ id, name }` (7.4.2).
 		if (node === null) return null;
 		if (isAlias(node)) {
-			const { value } = named(node, at);
+			const { node: target, value } = named(node, at);
+			if (isScalar(target)) return scalar(target, at);
 			if (value === undefined)
 				throw new DiagError(
 					at,
@@ -115,14 +118,25 @@ export function parseYaml(src: string, warnings: Diag[]): Value {
 				key.range[0],
 				"a key must be a scalar, not a mapping or sequence",
 			);
-		// An alias may name a key too.
-		if (key.anchor !== undefined) convert(key, at);
+		// An alias may name a key too. The key itself is no value: `.inf` is a text here.
+		if (node.anchor !== undefined) anchored.set(node.anchor, { node });
 		return typeof node.value === "string" ? node.value : node.source;
 	};
 	return convert(doc.contents, "#");
 }
 
-/** A node with an anchor, and its value once it is converted. */
+/**
+ * `!!float 5` is the number 5 (YAML 1.2.2, 10.3.2). The library's own float tags take only
+ * numbers with a point or an exponent; it asks this one after its `!!int` for a plain `5`.
+ */
+const FLOAT_OF_INTEGER: ScalarTag = {
+	default: true,
+	tag: "tag:yaml.org,2002:float",
+	test: /^[-+]?[0-9]+$/,
+	resolve: Number,
+};
+
+/** A node with an anchor, and its value, if it is not a scalar, once it is converted. */
 interface Anchored {
 	readonly node: Exclude<ParsedNode, Alias>;
 	value?: Value;

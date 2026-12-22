@@ -40,4 +40,5 @@ export type Anchored = {
   id?: string;
   kind?: string;
   type?: "kind";
+  ".inf"?: string;
 };
