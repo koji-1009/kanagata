@@ -725,7 +725,9 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 		const template = mark === -1 ? target : target.slice(0, mark);
 		const query = [
 			base.search.slice(1),
-			mark === -1 ? "" : target.slice(mark + 1),
+			mark === -1
+				? ""
+				: fillPath(target.slice(mark + 1), init.path, styles.path, true),
 			urlEncode(init.query ?? {}, queryFormats, styles.query),
 			queryString(init.querystring, formats),
 		]
@@ -1207,15 +1209,17 @@ function encodePair([name, parts, joiner]: Pair, reserved: boolean): string {
  * A path parameter in its style, each part encoded: simple (`a,b`, `x,1,y,2`, exploded
  * `x=1,y=2`), the default; label (`.a,b`, exploded `.a.b`, `.x=1.y=2`); matrix (`;n=a,b`,
  * exploded `;n=a;n=b`, `;x=1;y=2`, and `;n` for an empty string), as OpenAPI's style
- * table writes them. undefined and null are left out.
+ * table writes them. undefined and null are left out. `reserved` is what allowReserved
+ * keeps where the value goes.
  */
 function pathValue(
 	name: string,
 	value: unknown,
 	d: Declared | undefined,
+	reserved: string,
 ): string {
 	const enc =
-		d?.reserved === true ? keepReserved(PATH_RESERVED) : encodeURIComponent;
+		d?.reserved === true ? keepReserved(reserved) : encodeURIComponent;
 	const style = d?.style ?? "simple";
 	const explode = d?.explode === true;
 	const prefix = style === "label" ? "." : style === "matrix" ? ";" : "";
@@ -1263,11 +1267,15 @@ export class PathParameterError extends TypeError {
 	}
 }
 
-/** Path parameters in their styles (`pathValue`), simple by default. */
+/**
+ * Path parameters in their styles (`pathValue`), simple by default, in the path or
+ * (`inQuery`) in the query it carries.
+ */
 function fillPath(
 	path: string,
 	params: Record<string, unknown> = {},
 	style: StyleEntry | undefined,
+	inQuery = false,
 ): string {
 	return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
 		const value = params[name];
@@ -1277,7 +1285,13 @@ function fillPath(
 				name,
 				value,
 			);
-		const segment = pathValue(name, value, styleOf(style, name));
+		const segment = pathValue(
+			name,
+			value,
+			styleOf(style, name),
+			inQuery ? QUERY_RESERVED : PATH_RESERVED,
+		);
+		if (inQuery) return segment;
 		// URLs resolve `.` and `..` segments, so these would reach another endpoint; a
 		// reserved value keeps `%2e`, which the URL parser reads as a dot.
 		const dots = segment.replace(/%2e/gi, ".");

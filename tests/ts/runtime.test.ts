@@ -535,6 +535,34 @@ test("a path's own query goes after the baseUrl's and before the call's", async 
 	assert.equal(rec.request(1).url, "https://api.test/responses?beta=true");
 });
 
+test("a path parameter in the path's own query is filled in there, empty or a dot too", async () => {
+	const rec = recorder();
+	const api = client(rec);
+	const path = "/{org}/export?filename={filename}&beta=true";
+	for (const filename of ["a b&c.csv", "", "..", ["a", "b"]])
+		await api.get(path, { path: { org: "o", filename }, query: { q: 1 } });
+	// allowReserved (3.2) keeps what is reserved, but not what the query's syntax needs.
+	await api.get(path, {
+		path: { org: "o", filename: "a/b?c&d=e" },
+		style: { path: { filename: "simple+reserved" } },
+	});
+	assert.deepEqual(
+		rec.requests.map((r) => r.url),
+		[
+			"https://api.test/v1/o/export?filename=a%20b%26c.csv&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=..&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=a,b&beta=true&q=1",
+			"https://api.test/v1/o/export?filename=a/b?c%26d%3De&beta=true",
+		],
+	);
+	await assert.rejects(api.get(path, { path: { org: "o" } }), {
+		name: "PathParameterError",
+		message: "missing path parameter: filename",
+	});
+	assert.equal(rec.requests.length, 5);
+});
+
 test("a path's fragment, which only tells operations on one URL apart, is not in the request", async () => {
 	const rec = recorder();
 	const called: string[] = [];
