@@ -9,6 +9,8 @@
 - YAML: read a flow mapping's key without a value (`{ id, name }`) as `null`, and report a mapping or sequence as a key, instead of crashing ([#166](https://github.com/koji-1009/kanagata/pull/166))
 - YAML: read an alias as a key as the text of the node it names, not as `*name` ([#166](https://github.com/koji-1009/kanagata/pull/166))
 - YAML: report `200` and `"200"` in one mapping as a repeated key, and read `1` and `1.0` as two keys ([#166](https://github.com/koji-1009/kanagata/pull/166))
+- YAML: read a document that declares `%YAML 1.1` as YAML 1.2, as YAML 1.2 says, so `on` and `2020-01-01` are strings there too ([#166](https://github.com/koji-1009/kanagata/pull/166))
+- YAML: warn of a tag or directive that is not read (`!include`), and read a value tagged `!!binary`, `!!timestamp` or `!!set` as it is written, not as another value or with a crash ([#166](https://github.com/koji-1009/kanagata/pull/166))
 
 ## 1.0.1
 

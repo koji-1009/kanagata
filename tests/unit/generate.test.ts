@@ -385,8 +385,9 @@ export type B = string;
 	// A warning in another file is located in it.
 	files["file:///api/openapi.json"] =
 		'{"openapi":"3.1.0","components":{"schemas":{"A":{"$ref":"defs/m.yaml"}}}}';
-	files["file:///api/defs/m.yaml"] = "<<: {}\ntype: string\n";
+	files["file:///api/defs/m.yaml"] = "<<: {}\ntype: !name string\n";
 	assert.deepEqual(generate(files[source.url] as string, source).warnings, [
+		{ at: "defs/m.yaml:2:7", msg: "Unresolved tag: !name" },
 		{
 			at: "defs/m.yaml#",
 			msg: "<< merges mappings only in YAML 1.1; read as a key named <<",

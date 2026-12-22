@@ -23,23 +23,32 @@ import {
 
 /**
  * Parses a YAML 1.2 document (core schema). Syntax errors throw a GenerateError of
- * kind `yaml` with `line:col`; a merge key `<<` is added to `warnings`.
+ * kind `yaml` with `line:col`; a tag or directive that is not read, by `line:col` too,
+ * and a merge key `<<` are added to `warnings`.
  */
 export function parseYaml(src: string, warnings: Diag[]): Value {
 	const lineCounter = new LineCounter();
-	const syntaxError = (offset: number, msg: string): GenerateError => {
+	const position = (offset: number): string => {
 		const { line, col } = lineCounter.linePos(offset);
-		return new GenerateError("yaml", `${line}:${col}: ${msg}`);
+		return `${line}:${col}`;
 	};
+	const syntaxError = (offset: number, msg: string): GenerateError =>
+		new GenerateError("yaml", `${position(offset)}: ${msg}`);
 	const doc = parseDocument(src, {
 		lineCounter,
 		// Messages without their position and an excerpt of the source.
 		prettyErrors: false,
 		// Keys are compared by their text (`keyText`), not by their values.
 		uniqueKeys: false,
+		// A document that declares YAML 1.1 is read as YAML 1.2 (YAML 1.2.2, 6.8.1).
+		schema: "core",
+		// YAML 1.1's own tags (!!binary, !!set) are not read, as any other tag is not.
+		resolveKnownTags: false,
 	});
 	const [error] = doc.errors;
 	if (error !== undefined) throw syntaxError(error.pos[0], error.message);
+	for (const { pos, message } of doc.warnings)
+		warnings.push({ at: position(pos[0]), msg: message });
 
 	// An alias is the last node before it anchored with its name, not a copy: both are one
 	// value, which the node has once it is converted.
