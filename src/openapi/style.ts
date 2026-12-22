@@ -307,8 +307,8 @@ function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
 
 /**
  * The content types a field's or part's Encoding Object declares, as the call names one:
- * a list (`image/png, image/jpeg`) is its media types, a range (`text/*`, with parameters
- * or not) any media type it covers. None where the value may be bytes, which a Blob's own
+ * a list (`image/png, image/jpeg`) is its media types, a range (`text/*` or
+ * `application/*+json`, with parameters or not) any media type it covers. None where the value may be bytes, which a Blob's own
  * type says, or where the one type declared is the default for every value the schemas
  * admit: OpenAPI's, `text/plain` for a scalar, `application/json` for an object or array.
  * `values` holds the schemas of each value it is declared for: the field, or the parts.
@@ -343,10 +343,17 @@ function fieldMedia(
 		return undefined;
 	return union(
 		types.map((t) => {
-			const range = /^([^/;\s]+)\/\*\s*(?:;.*)?$/.exec(t);
+			const range = /^([^/;\s]+)\/\*(\+[^;\s]+)?\s*(?:;.*)?$/.exec(
+				t.toLowerCase(),
+			);
 			if (range === null) return lit(JSON.stringify(t));
-			const top = (range[1] as string).toLowerCase();
-			return render([top === "*" ? ANY : { set: [top] }, { set: ["/"] }, ANY]);
+			const top = range[1] as string;
+			return render([
+				top === "*" ? ANY : { set: [top] },
+				{ set: ["/"] },
+				ANY,
+				...(range[2] === undefined ? [] : [{ set: [range[2]] }]),
+			]);
 		}),
 	);
 }

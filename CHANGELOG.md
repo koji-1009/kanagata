@@ -27,6 +27,8 @@
 - Client: read a multipart response whose content-type has a space after the boundary (`boundary=abc ; charset=utf-8`), instead of throwing ([#172](https://github.com/koji-1009/kanagata/pull/172))
 - Client: throw a TypeError for a line break in the `event`, `id` or `retry` of a server-sent event in a request body, which was sent as another field or event ([#172](https://github.com/koji-1009/kanagata/pull/172))
 - Client: throw a TypeError for an `undefined` value in a JSON Lines, NDJSON or JSON text sequence body, which was sent as the line `undefined` ([#172](https://github.com/koji-1009/kanagata/pull/172))
+- Client: take a media type that `application/*+json` covers (`application/merge-patch+json`) as the `contentType` of a body declared by that range, and send a `Blob` of such a type with it ([#173](https://github.com/koji-1009/kanagata/pull/173))
+- Take any media type that `application/*+json` covers for a form field whose encoding's `contentType` is that range, which was to be named, and sent, as written ([#173](https://github.com/koji-1009/kanagata/pull/173))
 
 ## 1.0.1
 
