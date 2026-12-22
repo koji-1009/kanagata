@@ -1,0 +1,13 @@
+# The anchor is found through data that two references after it reach, in the order that finds it last.
+openapi: 3.1.0
+info: { title: An anchor found late, version: "1" }
+x-shared:
+  default:
+    $id: https://example.com/shared
+    type: object
+    x-more: { default: { $anchor: count, type: integer } }
+components:
+  schemas:
+    Count: { $ref: "https://example.com/shared#count" }
+    Shared: { $ref: "#/x-shared/default" }
+    More: { $ref: "https://example.com/shared#/x-more/default" }

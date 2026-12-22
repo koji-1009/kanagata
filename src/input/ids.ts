@@ -2,7 +2,7 @@
 
 import { JsonObject, type Value } from "./json.ts";
 import { notUriReference, resolveId } from "./uri.ts";
-import { DATA, NAME_MAPS } from "./vocab.ts";
+import { DATA, NAME_MAPS, REFS } from "./vocab.ts";
 
 /** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
 const NAMES = new Set([
@@ -16,9 +16,26 @@ const NAMES = new Set([
 	"pathItems",
 	"mediaTypes",
 	"encoding",
+	"content",
+	"additionalOperations",
 	"paths",
 	"webhooks",
 ]);
+
+/** The fields of a Link Object that name its operation: it has one of them. */
+const LINKED = ["operationId", "operationRef"];
+
+/** Whether a value in `links` is a Link Object, which has values to send, not schemas. */
+const isLink = (v: Value): boolean =>
+	v instanceof JsonObject && LINKED.some((k) => v.str(k) !== undefined);
+
+/**
+ * Whether a `$ref`'s fragment leads through a key whose value is data unless the key is a
+ * name: what the `$ref` reaches is no data, so there it is one (`default` in a file that is
+ * a map of responses).
+ */
+export const throughData = (fragment: string): boolean =>
+	fragment.startsWith("/") && fragment.split("/").some((k) => DATA.has(k));
 
 /** The schema resources and anchors found in the documents read. */
 export interface Index {
@@ -31,12 +48,15 @@ export interface Index {
 	resources: Map<Value, string>;
 	/** Whether a `$dynamicRef` is anywhere in the documents read. */
 	dynamicRefs: boolean;
+	/** The references through data (`throughData`) and their base URIs, whose targets are still to index. */
+	through: { ref: string; base: string }[];
 }
 
 /**
  * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
  * absolute URI. Values of `example`, `default`, `const` and `enum` are data, not schemas,
- * unless the key is a name (in `properties`, `$defs`, `responses`, …).
+ * unless the key is a name (in `properties`, `$defs`, `responses`, …), and so are Link
+ * Objects (`isLink`).
  */
 export function indexIds(
 	index: Index,
@@ -44,7 +64,12 @@ export function indexIds(
 	doc: Value,
 	base: string,
 ): void {
-	const walk = (v: Value, base: string, names: boolean): void => {
+	const walk = (
+		v: Value,
+		base: string,
+		names: boolean,
+		links = false,
+	): void => {
 		if (Array.isArray(v)) {
 			for (const x of v) walk(x, base, false);
 			return;
@@ -67,9 +92,14 @@ export function indexIds(
 		const dynamic = v.str("$dynamicAnchor");
 		if (dynamic !== undefined) index.dynamic.add(`${here}#${dynamic}`);
 		if (v.get("$dynamicRef") !== undefined) index.dynamicRefs = true;
+		for (const key of REFS) {
+			const ref = v.str(key);
+			if (ref !== undefined && throughData(ref.slice(ref.indexOf("#") + 1)))
+				index.through.push({ ref, base: here });
+		}
 		for (const [k, x] of v.entries) {
-			if (!names && DATA.has(k)) continue;
-			walk(x, here, !names && NAMES.has(k));
+			if ((!names && DATA.has(k)) || (links && isLink(x))) continue;
+			walk(x, here, !names && NAMES.has(k), !names && k === "links");
 		}
 	};
 	walk(doc, base, false);

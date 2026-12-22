@@ -2,7 +2,7 @@
 
 import { DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
-import { type Index, indexIds } from "./ids.ts";
+import { type Index, indexIds, throughData } from "./ids.ts";
 import {
 	get,
 	JsonObject,
@@ -253,11 +253,13 @@ export class Documents {
 		} catch (e) {
 			return e as DiagError;
 		}
+		const inside = anchored ? scope : this.#within(doc, fragment, fileBase);
+		// Its file was indexed without it.
+		if (this.#version.refSiblings && throughData(fragment))
+			this.#indexIn(resource, value, inside);
 		return {
 			value: read,
-			base: fragment.startsWith("/")
-				? this.#within(doc, fragment, fileBase)
-				: scope,
+			base: inside,
 			uri: `${anchored ? scope : resource}#${fragment}`,
 			where,
 		};
@@ -313,14 +315,53 @@ export class Documents {
 				"$self must be a URI reference",
 			);
 		const ids = new Map<string, Value>();
-		if (this.#version.refSiblings) indexIds(this.#ids(), ids, doc, base);
-		for (const uri of [resource, base, ...ids.keys()]) {
-			if (!this.#idsIn.has(uri)) this.#idsIn.set(uri, ids);
-			if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, resource);
-		}
+		for (const uri of [resource, base]) this.#inFile(uri, ids, resource);
 		this.#files.set(resource, doc);
 		this.#fileBases.set(resource, base);
+		if (this.#version.refSiblings) this.#indexIn(resource, doc, base);
 		return doc;
+	}
+
+	/** Indexes a value read from `base` in the document or the file `resource` is in: its `$id`s and `$anchor`s. */
+	#indexIn(resource: string, value: Value, base: string): void {
+		const index = this.#ids();
+		const ids = this.#idsIn.get(resource);
+		indexIds(index, ids ?? index.ids, value, base);
+		if (ids !== undefined) {
+			const file = this.#fileOf.get(resource) as string;
+			for (const uri of ids.keys()) this.#inFile(uri, ids, file);
+		}
+		this.#indexThrough(index);
+	}
+
+	/**
+	 * Indexes what the references through data reach (`Index.through`), as locating them
+	 * does, so that an `$anchor` there is found whichever reference is read first. Those
+	 * found meanwhile, a target's reference to itself among them, wait for their turn, and
+	 * one whose target is not found is tried again after others were.
+	 */
+	#indexThrough(index: Index): void {
+		if (this.#indexing) return;
+		this.#indexing = true;
+		let found = true;
+		while (found) {
+			const refs = index.through.splice(0);
+			const missing = refs.filter(
+				(r) => this.tryLocate(r.ref, r.base) === undefined,
+			);
+			found = missing.length < refs.length;
+			index.through.push(...missing);
+		}
+		this.#indexing = false;
+	}
+
+	/** Whether `#indexThrough` is at it. */
+	#indexing = false;
+
+	/** Notes the file a base URI is in, where none is known. */
+	#inFile(uri: string, ids: Map<string, Value>, file: string): void {
+		if (!this.#idsIn.has(uri)) this.#idsIn.set(uri, ids);
+		if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, file);
 	}
 
 	/** The file each base URI in another file is in, by the URL it is read from. */
@@ -354,11 +395,13 @@ export class Documents {
 			dynamic: new Set(),
 			resources: new Map(),
 			dynamicRefs: false,
+			through: [],
 		};
 		// A 3.0 Schema Object has none of them (`NOT_IN_30`).
 		if (this.#version.refSiblings)
 			indexIds(index, index.ids, this.root, this.documentBase);
 		this.#index = index;
+		this.#indexThrough(index);
 		return index;
 	}
 }

@@ -1,0 +1,15 @@
+default:
+  description: A failure
+  content:
+    application/json:
+      schema:
+        type: object
+        properties:
+          code: { $anchor: code, type: integer }
+          cause: { $ref: "#code" }
+          detail:
+            $id: detail
+            type: object
+            properties:
+              text: { type: string }
+          more: { $ref: detail }

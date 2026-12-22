@@ -3,10 +3,28 @@
 export interface paths {
   "/items": {
     get: {
+      parameters: {
+        query?: {
+          /** An $anchor in the default response of another file, before the reference that reaches it. */
+          code?: Code;
+        };
+      };
       responses: {
         default: {
           content: {
             "application/json": Item | string;
+          };
+        };
+        404: {
+          content: {
+            "application/json": {
+              code?: number;
+              cause?: Code;
+              detail?: {
+                text?: string;
+              };
+              more?: Detail;
+            };
           };
         };
       };
@@ -19,6 +37,8 @@ export interface operations {}
 export interface schemas {
   Item: Item;
   Found: Found;
+  code: Code;
+  detail: Detail;
 }
 
 export type Item = {
@@ -42,4 +62,17 @@ export type Found = {
   };
   id?: string;
   page?: string[];
+  raw?: number;
+  depth?: 0 | 1;
+  side?: number;
+  shape?: {
+    side?: number;
+    other?: number;
+  };
+};
+
+export type Code = number;
+
+export type Detail = {
+  text?: string;
 };
