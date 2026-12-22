@@ -1957,6 +1957,17 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 		),
 		["x"],
 	);
+	// Another parameter after it, and white space around the semicolons.
+	for (const parameters of [
+		"boundary=b ; charset=utf-8",
+		'boundary="b" ; charset=utf-8',
+		"charset=utf-8 ; boundary=b ",
+	])
+		assert.deepEqual(
+			await read(`multipart/mixed ; ${parameters}`, "--b\r\n\r\nx\r\n--b--"),
+			["x"],
+			parameters,
+		);
 	assert.equal(await read("multipart/mixed; boundary=b", ""), undefined);
 	await assert.rejects(read("multipart/mixed", "--b\r\n\r\nx\r\n--b--"), {
 		name: "TypeError",

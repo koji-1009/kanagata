@@ -1653,7 +1653,8 @@ async function readParts(
 ): Promise<unknown[] | undefined> {
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (bytes.length === 0) return undefined;
-	const boundary = /;\s*boundary="?([^";]+)"?/i.exec(type)?.[1];
+	// A boundary does not end in white space: what is before a semicolon is no part of it.
+	const boundary = /;\s*boundary="?([^";]*[^";\s])"?/i.exec(type)?.[1];
 	if (boundary === undefined)
 		throw new TypeError(`a ${essence(type)} response without a boundary`);
 	const text = new TextDecoder("latin1").decode(bytes);

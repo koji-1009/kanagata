@@ -24,6 +24,7 @@
 - Client: send the query of a call whose path has a fragment (`/files/{id}#add_shared_link`), which had taken the query in and is now left out of the URL ([#171](https://github.com/koji-1009/kanagata/pull/171))
 - Client: fill in the path parameters in a path's own query (`/export?filename={filename}`), which were sent as written ([#171](https://github.com/koji-1009/kanagata/pull/171))
 - Client: throw `PathParameterError` for a missing path parameter named `constructor`, `toString` or another property every object has, instead of sending that property's text ([#171](https://github.com/koji-1009/kanagata/pull/171))
+- Client: read a multipart response whose content-type has a space after the boundary (`boundary=abc ; charset=utf-8`), instead of throwing ([#172](https://github.com/koji-1009/kanagata/pull/172))
 
 ## 1.0.1
 
