@@ -63,6 +63,58 @@ paths:
             itemSchema: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
             itemEncoding: { contentType: application/xml }
       responses: { "204": { description: ok } }
+  /arrays:
+    post:
+      description: A list of texts is no file, though a file is among the other members.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                list:
+                  type: array
+                  anyOf:
+                    - { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                    - { type: array, items: { type: string } }
+                pair:
+                  type: array
+                  minItems: 2
+                  prefixItems: [{ type: string }, { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }]
+                  items: false
+            encoding: { list: { contentType: text/csv }, pair: { contentType: image/png } }
+          multipart/mixed:
+            schema: { type: array, items: { type: array } }
+            itemSchema: { anyOf: [{ if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }, { type: array }] }
+            itemEncoding: { contentType: application/xml }
+          multipart/related:
+            schema:
+              type: array
+              minItems: 2
+              prefixItems: [{ type: string }, { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }]
+              items: false
+            prefixEncoding: [{ contentType: text/csv }]
+            itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /two-choices:
+    post:
+      description: No form has a file, which each choice admits beside another of the other's.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              allOf:
+                - anyOf:
+                    - { type: object, properties: { kind: { const: 1 }, data: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } } }
+                    - { type: object, properties: { kind: { const: 2 }, data: { type: object } } }
+                - anyOf:
+                    - { type: object, properties: { kind: { const: 1 }, data: { type: object } } }
+                    - { type: object, properties: { kind: { const: 2 }, data: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } } }
+            encoding: { data: { contentType: application/xml } }
+      responses: { "204": { description: ok } }
   /any-of:
     post:
       description: A file where one of the members admits it.

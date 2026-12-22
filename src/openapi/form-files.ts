@@ -1,8 +1,10 @@
 // Whether the type of a form's field or part admits a file (`Blob`), whose own type is sent.
+// Each says so only where the type shows it: a reference and an index signature do not (the
+// type of the latter is also that of the properties beside it).
 
 import { itemTypes, type Ty } from "../ty/ty.ts";
 
-/** Whether a type admits a `Blob` as a file: undefined where it admits any value and says none. */
+/** Whether a type admits a file: undefined where it rules none out and says none. */
 type Files = boolean | undefined;
 
 /** Of a union: what one of its members says. */
@@ -15,45 +17,56 @@ function both(said: Files[]): Files {
 	return !said.includes(false) && (said.includes(true) || undefined);
 }
 
-/** What a type says, `of` telling it of the members of its unions and intersections. */
-function through(t: Ty, of: (m: Ty) => Files): Files {
-	if (t.kind === "union") return either(t.items.map((m) => through(m, of)));
-	if (t.kind === "inter") return both(t.items.map((m) => through(m, of)));
-	return t.kind === "unknown" ? undefined : of(t);
-}
-
 const asked = new WeakMap<Ty, { is: Files }>();
 
-/** What a field's or part's type says: an array's, what its items say, each a part. */
-function filesIn(t: Ty): Files {
+/** Whether a type admits a `Blob` itself. A file is a string to JSON Schema. */
+function file(t: Ty): Files {
 	const before = asked.get(t);
 	if (before !== undefined) return before.is;
-	const is = through(t, (m) => {
-		if (m.kind === "array") return filesIn(m.elem);
-		if (m.kind === "tuple") return either(itemTypes(m).map(filesIn));
-		return m.kind === "blob";
-	});
+	let is: Files;
+	if (t.kind === "union") is = either(t.items.map(file));
+	else if (t.kind === "inter") is = both(t.items.map(file));
+	else if (t.kind !== "unknown" && t.kind !== "string") is = t.kind === "blob";
 	asked.set(t, { is });
 	return is;
 }
 
+/** Whether a type admits an array of files. */
+function files(t: Ty): Files {
+	if (t.kind === "union") return either(t.items.map(files));
+	if (t.kind === "inter") return both(t.items.map(files));
+	if (t.kind === "array") return file(t.elem);
+	if (t.kind === "tuple") return either(itemTypes(t).map(file));
+	return t.kind === "unknown" ? undefined : false;
+}
+
 /**
- * Whether the type of a form says that its property `key` may be a file. Not where part of
- * the type does not show it: a reference, or an index signature, whose type is also that of
- * the properties beside it.
+ * What the type of a form or an array says of a field or part, `of` telling it of the
+ * members of its unions and intersections. Two unions that meet may say it in members that
+ * do not: that is not shown.
  */
+function within(t: Ty, of: (m: Ty) => Files): Files {
+	if (t.kind === "union") return either(t.items.map((m) => within(m, of)));
+	if (t.kind !== "inter") return of(t);
+	if (t.items.filter((m) => m.kind === "union").length > 1) return false;
+	return both(t.items.map((m) => within(m, of)));
+}
+
+/** Whether the type of a form says that its property `key` may be a file, or an array of them. */
 export function fieldIsFile(form: Ty, key: string): boolean {
-	const said = through(form, (m) => {
-		if (m.kind !== "object" && m.kind !== "map") return false;
-		const own = m.props.find((p) => p.key === key);
-		if (own !== undefined) return filesIn(own.ty);
-		if (m.kind === "object") return undefined;
-		const index = [...(m.keyed ?? []).map((k) => k.ty), m.index];
-		return index.some((t) => t !== undefined && filesIn(t) !== false)
-			? undefined
-			: false;
-	});
-	return said === true;
+	return [file, files].some(
+		(ask) =>
+			within(form, (m) => {
+				if (m.kind !== "object" && m.kind !== "map") return false;
+				const own = m.props.find((p) => p.key === key);
+				if (own !== undefined) return ask(own.ty);
+				if (m.kind === "object") return undefined;
+				// A file it says may be one of the properties beside it only.
+				const index = [...(m.keyed ?? []).map((k) => k.ty), m.index];
+				const other = either(index.map((t) => t !== undefined && ask(t)));
+				return other === undefined ? undefined : false;
+			}) === true,
+	);
 }
 
 /**
@@ -65,12 +78,12 @@ export function partIsFile(
 	item: Ty | undefined,
 	i: number,
 ): boolean {
-	const said = through(array, (m) => {
-		if (m.kind === "array") return filesIn(m.elem);
+	const said = within(array, (m) => {
+		if (m.kind === "array") return file(m.elem);
 		const at = m.kind === "tuple" ? (m.items[i] ?? m.rest) : undefined;
-		return at !== undefined && filesIn(at);
+		return at !== undefined && file(at);
 	});
-	return both([said, item && filesIn(item)]) === true;
+	return both([said, item && file(item)]) === true;
 }
 
 /** Whether each part from position `i` on may be a file (see `partIsFile`). */
@@ -79,16 +92,27 @@ export function restIsFiles(
 	item: Ty | undefined,
 	i: number,
 ): boolean {
+	const { own, length } = extent(array);
 	// Past the positions with types of their own, all are alike.
-	for (let at = i; at <= Math.max(i, positions(array)); at++)
+	const end = Math.min(Math.max(i, own) + 1, length);
+	for (let at = i; at < end; at++)
 		if (!partIsFile(array, item, at)) return false;
-	return true;
+	return i < end;
 }
 
-/** How many positions a type gives an array's items types of their own. */
-function positions(t: Ty): number {
-	if (t.kind === "tuple") return t.items.length;
-	return t.kind === "union" || t.kind === "inter"
-		? Math.max(...t.items.map(positions))
-		: 0;
+/**
+ * How many positions a type gives an array's items types of their own, and its greatest
+ * length: none where it is no array, tuple or union of them.
+ */
+function extent(t: Ty): { own: number; length: number } {
+	if (t.kind === "array") return { own: 0, length: Infinity };
+	if (t.kind === "tuple") {
+		const own = t.items.length;
+		return { own, length: t.rest === undefined ? own : Infinity };
+	}
+	if (t.kind !== "union") return { own: 0, length: 0 };
+	return t.items.map(extent).reduce((a, b) => ({
+		own: Math.max(a.own, b.own),
+		length: Math.max(a.length, b.length),
+	}));
 }

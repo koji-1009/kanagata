@@ -87,6 +87,68 @@ export interface paths {
       };
     };
   };
+  "/arrays": {
+    /** A list of texts is no file, though a file is among the other members. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            list?: unknown[] & Blob | string[];
+            pair?: [string, Blob | Record<string, unknown>];
+          };
+          "multipart/mixed": unknown[][];
+          "multipart/related": [string, Blob | Record<string, unknown>];
+        };
+        itemContent: {
+          "multipart/mixed": Blob | Record<string, unknown> | unknown[];
+        };
+        style: {
+          "multipart/form-data": {
+            list: "text/csv";
+          };
+          "multipart/mixed": {
+            itemEncoding: "application/xml";
+          };
+          "multipart/related": {
+            prefixEncoding: ["text/csv"];
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/two-choices": {
+    /** No form has a file, which each choice admits beside another of the other's. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": ({
+            kind?: 1;
+            data?: Blob | Record<string, unknown>;
+          } | {
+            kind?: 2;
+            data?: Record<string, unknown>;
+          }) & ({
+            kind?: 1;
+            data?: Record<string, unknown>;
+          } | {
+            kind?: 2;
+            data?: Blob | Record<string, unknown>;
+          });
+        };
+        style: {
+          "multipart/form-data": {
+            data: "application/xml";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
   "/any-of": {
     /** A file where one of the members admits it. */
     post: {
