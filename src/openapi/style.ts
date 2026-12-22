@@ -372,18 +372,17 @@ function fieldMedia(
 	)
 		return undefined;
 	return union(
-		types.map((t) => {
+		types.flatMap((t) => {
 			const range = /^([^/;\s]+)\/\*(\+[^;\s]+)?\s*(?:;.*)?$/.exec(
 				t.toLowerCase(),
 			);
-			if (range === null) return lit(JSON.stringify(t));
+			if (range === null) return [lit(JSON.stringify(t))];
 			const top = range[1] as string;
-			return render([
-				top === "*" ? ANY : { set: [top] },
-				{ set: ["/"] },
-				ANY,
-				...(range[2] === undefined ? [] : [{ set: [range[2]] }]),
-			]);
+			const any = [top === "*" ? ANY : { set: [top] }, { set: ["/"] }, ANY];
+			if (range[2] === undefined) return [render(any)];
+			// What it covers may have parameters, which any text says without a suffix.
+			const suffixed = [...any, { set: [range[2]] }];
+			return [render(suffixed), render([...suffixed, { set: [";"] }, ANY])];
 		}),
 	);
 }

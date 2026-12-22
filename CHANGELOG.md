@@ -35,6 +35,13 @@
 - Client: take a media type that `application/*+json` covers (`application/merge-patch+json`) as the `contentType` of a body declared by that range, and send a `Blob` of such a type with it ([#173](https://github.com/koji-1009/kanagata/pull/173))
 - Take any media type that `application/*+json` covers for a form field whose encoding's `contentType` is that range, which was to be named, and sent, as written ([#173](https://github.com/koji-1009/kanagata/pull/173))
 - Read `text/json` as JSON, as the WHATWG MIME Sniffing standard does: content of that type is its schema, parsed in a response and sent as JSON text in a request, where it was the text, a `string`; code that parses or writes that text itself passes the value now. The type of `text/…+json` content, which the client parsed already, is its schema too ([#175](https://github.com/koji-1009/kanagata/pull/175))
+- Client: read a multipart response's `boundary` as RFC 9110 writes parameters: not inside another, quoted one (`start-info="…; boundary=z"`), and with its `\` escapes ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Client: read a `contentType` with a `*` in its parameters (`application/json; profile="*"`) as the media type it is, not as a range, which left out its content-type or its parameters ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Client: throw a TypeError for a value to send as JSON that has no JSON text (a function, or an object whose `toJSON` gives `undefined`), which was sent as `undefined` or as an empty body ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Client: fill in a path parameter whose name has a `?` (`/files/{id?}`), which was read as the start of the path's query ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Client: take a media type that `*/*+xml` covers (`application/soap+xml`) for a body, and those of a range written in another case (`Application/*+JSON`, `Image/*`) in lower case ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Client: send a string body named `application/*+json` as its JSON text (`"hi"`), as under any JSON type, not as it is (`hi`), which is not JSON; code that passes JSON text already encoded passes the value, or a `Blob` of the text, now ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Take parameters (`application/merge-patch+json; charset=utf-8`) for a form field whose encoding's `contentType` is a range of a suffix ([#176](https://github.com/koji-1009/kanagata/pull/176))
 
 ## 1.0.1
 
