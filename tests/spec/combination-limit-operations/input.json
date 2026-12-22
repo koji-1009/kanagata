@@ -10,6 +10,20 @@
           }
         }
       }
+    },
+    "/form": {
+      "post": {
+        "requestBody": {
+          "description": "The same in a form, whose type is read for its field's contentType too.",
+          "content": {
+            "multipart/form-data": {
+              "schema": { "type": "object", "properties": { "code": { "allOf": [{ "$ref": "#/components/schemas/Leading" }, { "$ref": "#/components/schemas/Trailing" }] } } },
+              "encoding": { "code": { "contentType": "text/csv" } }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Received" } }
+      }
     }
   },
   "webhooks": {

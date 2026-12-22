@@ -142,23 +142,25 @@ const OPEN: ReadonlySet<Ty["kind"]> = new Set([
 
 /**
  * What a form writes its property `key` as: the field, or, `perItem`, each item of one that
- * is an array. A null is left out. undefined where the type does not say the property.
+ * is an array. A null is left out. undefined where no object the type says has the property:
+ * a value that is none (a null for a form) has no fields, and one a schema that `always`
+ * applies names is left out of what is sent, whatever other keys the type may have.
  */
 export function fieldKinds(
 	form: FormType,
 	key: string,
 	perItem: boolean,
+	always: boolean,
 ): Kind[] | undefined {
 	const { whole, component } = form;
-	let said = false;
+	const open = always ? UNSAID : ANY_FIELD;
 	const kinds = through(whole, component, (m) => {
 		const own = "props" in m ? m.props.find((p) => p.key === key) : undefined;
-		if (own === undefined && m.kind === "object") return UNSAID;
-		said = true;
 		if (own !== undefined) return fieldValueKinds(own.ty, component);
-		return OPEN.has(m.kind) ? ANY_FIELD : NONE;
+		if (m.kind === "object") return UNSAID;
+		return OPEN.has(m.kind) ? open : NONE;
 	});
-	if (!said) return undefined;
+	if (kinds.size === 1 && kinds.has("unsaid")) return undefined;
 	return [...kinds].flatMap((k) => {
 		const kind = k.replace("[]", "") as Said | "unsaid";
 		if (kind !== k && !perItem) return ["json"];

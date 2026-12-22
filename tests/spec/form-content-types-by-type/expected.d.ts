@@ -101,18 +101,22 @@ export interface paths {
         204: {};
       };
     };
-    /** The tags are text, whose type their own is the default for; the note is text too, of another type. */
+    /** The tags are text, whose type their own is the default for; the note is text too, of another type. The scans and the photo are files, as text; the upload is files or any text. */
     post: {
       requestBody: {
         content: {
           "application/x-www-form-urlencoded": {
             tags?: string[];
             note?: Text;
+            scans?: Png[];
+            photo?: Text & Png;
+            upload?: Png[] | string;
           };
         };
         style: {
           "application/x-www-form-urlencoded": {
             note: "text/csv";
+            upload: "image/png";
           };
         };
       };
@@ -149,17 +153,28 @@ export interface paths {
     };
   };
   "/not-in-the-type": {
-    /** The id is not sent, and only a condition names the reason; their schemas say what they are. */
+    /** The id is not sent, also where the form has nothing else, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything. */
     post: {
       requestBody: {
         content: {
           "multipart/form-data": {
             size?: number;
           };
+          "multipart/related": Record<string, unknown>;
+          "multipart/mixed": {
+            size?: number;
+          } | null;
+          "application/x-www-form-urlencoded": Link | string;
         };
         style: {
           "multipart/form-data": {
             reason: "text/csv";
+          };
+          "multipart/mixed": {
+            meta: "application/xml";
+          };
+          "application/x-www-form-urlencoded": {
+            filter: "deepObject";
           };
         };
       };

@@ -197,16 +197,26 @@ function formStyle(
 		const [props, closed] = formProperties(cx, m.get("schema"));
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
+			const always = schemas.some((s) => !s.sometimes);
+			const typed = (perItem: boolean) => fieldKinds(ty, name, perItem, always);
+			const say = (kinds: readonly Kind[], of: Asking) =>
+				says(cx, schemas, (s) => onlyKinds(cx, s, kinds, of));
+			// Whether the strings of a URL-encoded body's field are bytes, which its type does
+			// not say, as its schemas say; where its type has them in arrays only, of the items.
+			const bytes = () => {
+				const own = (typed(false) as Kind[]).includes("scalar");
+				return say(["bytes", "json"], own ? "each" : "items");
+			};
 			// Whether the field is of these kinds only, or, `perItem`, each item of an array: as
 			// its type says. One the type does not say (a `then` names it, or it is not sent) is
-			// as its schemas say, which also say what strings of a URL-encoded body are bytes.
+			// as its schemas say.
 			const only = (kinds: readonly Kind[], perItem = false): boolean => {
-				const say = (of: readonly Kind[]) =>
-					says(cx, schemas, (s) => onlyKinds(cx, s, of, perItem));
-				const typed = fieldKinds(ty, name, perItem);
-				if (typed === undefined) return say(kinds);
-				const text = form && say(["bytes"]) ? "bytes" : "scalar";
-				return typed.every((k) => kinds.includes(k === "scalar" ? text : k));
+				const each = typed(perItem);
+				if (each === undefined) return say(kinds, perItem ? "each" : "value");
+				const text = form && kinds.includes("bytes");
+				return each.every(
+					(k) => kinds.includes(k) || (k === "scalar" && text && bytes()),
+				);
 			};
 			const scalar = only(SCALAR);
 			const enc = named.find(([n]) => n === name)?.[1];
@@ -525,16 +535,21 @@ interface Asked {
 }
 
 /**
+ * What `onlyKinds` asks of: the `value`; the value, but `each` item of an array, as a form's
+ * field sends them; or the `items` of a value that is an array, whose `type` need not say so.
+ */
+type Asking = "value" | "each" | "items";
+
+/**
  * Whether a schema admits values of these kinds only, null aside, which a style or a form
  * leaves out: as its `type`, `enum`, `const`, references and composition say; any other
- * schema may admit all. `perItem` asks it of an array's items, not of the array: a form's
- * field sends them each.
+ * schema may admit all.
  */
 function onlyKinds(
 	cx: Reader,
 	s: Value | undefined,
 	kinds: readonly Kind[],
-	perItem = false,
+	of: Asking = "value",
 	asked: Asked = { known: new Map(), within: new Set(), cut: false },
 ): boolean {
 	// `false` admits no value (`items: false` past a tuple's own).
@@ -549,7 +564,7 @@ function onlyKinds(
 				return false;
 			}
 			asked.within.add(t.uri);
-			const is = onlyKinds(cx, t.value, kinds, perItem, asked);
+			const is = onlyKinds(cx, t.value, kinds, of, asked);
 			asked.within.delete(t.uri);
 			if (is || !asked.cut) asked.known.set(reading, is);
 			return is;
@@ -558,7 +573,7 @@ function onlyKinds(
 		s,
 		() =>
 			cx.refs.reached(s).some(target) ||
-			(cx.version.readsSiblings(s) && ownKinds(cx, s, kinds, perItem, asked)),
+			(cx.version.readsSiblings(s) && ownKinds(cx, s, kinds, of, asked)),
 	);
 }
 
@@ -567,12 +582,12 @@ function ownKinds(
 	cx: Reader,
 	s: JsonObject,
 	kinds: readonly Kind[],
-	perItem: boolean,
+	of: Asking,
 	asked: Asked,
 ): boolean {
 	const ofKind = (v: Value): boolean => v === null || kinds.includes(kindOf(v));
 	const value = (v: Value): boolean =>
-		perItem && Array.isArray(v) ? v.every(ofKind) : ofKind(v);
+		of !== "value" && Array.isArray(v) ? v.every(ofKind) : ofKind(v);
 	// An item that is `false` admits none there, nor past it.
 	const items = () => {
 		const said = s.get("prefixItems");
@@ -586,10 +601,10 @@ function ownKinds(
 	};
 	const typed = (t: Value): boolean =>
 		t === "null" ||
-		(perItem && t === "array"
+		(of !== "value" && t === "array"
 			? items().every((item) => onlyKinds(cx, item, kinds))
 			: kinds.includes(kindOfType(t)));
-	const type = s.get("type");
+	const type = s.get("type") ?? (of === "items" ? "array" : undefined);
 	const types =
 		typeof type === "string" ? [type] : Array.isArray(type) ? type : undefined;
 	if (types?.every(typed)) return true;
@@ -597,7 +612,7 @@ function ownKinds(
 	if (Array.isArray(values) && values.every(value)) return true;
 	const constant = s.get("const");
 	if (constant !== undefined && value(constant)) return true;
-	const member = (m: Value) => onlyKinds(cx, m, kinds, perItem, asked);
+	const member = (m: Value) => onlyKinds(cx, m, kinds, of, asked);
 	return (
 		members(s, ["allOf"]).some(member) ||
 		["anyOf", "oneOf"].some((k) => {

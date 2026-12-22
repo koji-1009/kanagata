@@ -85,13 +85,25 @@ paths:
               encoding: { filter: { contentType: application/json } }
       responses: { "204": { description: ok } }
     post:
-      description: The tags are text, whose type their own is the default for; the note is text too, of another type.
+      description: The tags are text, whose type their own is the default for; the note is text too, of another type. The scans and the photo are files, as text; the upload is files or any text.
       requestBody:
         required: true
         content:
           application/x-www-form-urlencoded:
-            schema: { type: object, properties: { tags: { items: { type: string } }, note: { $ref: "#/components/schemas/Text" } } }
-            encoding: { tags: { contentType: text/plain }, note: { contentType: text/csv } }
+            schema:
+              type: object
+              properties:
+                tags: { items: { type: string } }
+                note: { $ref: "#/components/schemas/Text" }
+                scans: { items: { $ref: "#/components/schemas/Png" } }
+                photo: { allOf: [{ $ref: "#/components/schemas/Text" }, { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }] }
+                upload: { allOf: [{ items: { $ref: "#/components/schemas/Png" } }, { type: [string, array] }] }
+            encoding:
+              tags: { contentType: text/plain }
+              note: { contentType: text/csv }
+              scans: { contentType: image/png }
+              photo: { contentType: image/png }
+              upload: { contentType: image/png }
       responses: { "204": { description: ok } }
   /styles:
     post:
@@ -113,7 +125,7 @@ paths:
       responses: { "204": { description: ok } }
   /not-in-the-type:
     post:
-      description: The id is not sent, and only a condition names the reason; their schemas say what they are.
+      description: The id is not sent, also where the form has nothing else, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything.
       requestBody:
         required: true
         content:
@@ -122,8 +134,25 @@ paths:
               type: object
               properties: { id: { type: string, readOnly: true }, size: { type: integer } }
               if: { required: [size], properties: { size: { minimum: 100 } } }
-              then: { properties: { reason: { type: string } } }
-            encoding: { id: { contentType: text/plain }, reason: { contentType: text/csv } }
+              then:
+                properties:
+                  reason: { type: string }
+                  codes: { enum: [[a], [a, b]] }
+                  line: { type: array, prefixItems: [{ type: string }, false], items: { type: object } }
+            encoding:
+              id: { contentType: text/plain }
+              reason: { contentType: text/csv }
+              codes: { contentType: text/plain }
+              line: { contentType: text/plain }
+          multipart/related:
+            schema: { type: object, properties: { id: { type: string, readOnly: true } } }
+            encoding: { id: { contentType: text/plain } }
+          multipart/mixed:
+            schema: { type: [object, "null"], properties: { size: { type: integer } } }
+            encoding: { meta: { contentType: application/xml } }
+          application/x-www-form-urlencoded:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Link" }, { type: string }] }
+            encoding: { filter: { style: deepObject } }
       responses: { "204": { description: ok } }
   /parts:
     post:
