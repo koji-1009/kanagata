@@ -28,7 +28,7 @@ paths:
       responses: { "204": { description: ok } }
   /forms:
     post:
-      description: Files or a link; a file or any label, which may be text; a picture or its name; a file or its address; a letter, if any, of two kinds that have an ancestor in common; a reference that is no string, which an upload may be too; a report whose rows are listed; anything; an array of parts, without a schema, which has no fields.
+      description: Files or a link; a file or any label, which may be text; a picture or its name; a file or its address; a letter, if any, of two kinds that have an ancestor in common; a reference that is no string, which an upload may be too; an upload or a letter, whose file may be a number; a report whose rows are listed; anything; an array of parts, without a schema, which has no fields.
       requestBody:
         required: true
         content:
@@ -63,6 +63,9 @@ paths:
             encoding: { text: { contentType: text/markdown }, note: { contentType: text/plain } }
           multipart/x-source:
             schema: { oneOf: [{ $ref: "#/components/schemas/Upload" }, { $ref: "#/components/schemas/Reference" }] }
+            encoding: { file: { contentType: application/json } }
+          multipart/x-upload:
+            schema: { oneOf: [{ $ref: "#/components/schemas/Upload" }, { $ref: "#/components/schemas/Letter" }] }
             encoding: { file: { contentType: application/json } }
           multipart/x-report:
             schema: { allOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Table" }] }
@@ -123,9 +126,21 @@ paths:
                 - { type: object, properties: { page: { type: string } } }
             encoding: { page: { style: form, explode: false } }
       responses: { "204": { description: ok } }
+    put:
+      description: Two objects, of which one has a style, and a style for a field the form does not have, so the style is not that of the whole form.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { where: { type: object }, sort: { type: object } }, additionalProperties: false }
+            encoding: { where: { style: deepObject } }
+          multipart/form-data:
+            schema: { type: object, properties: { where: { type: object } }, additionalProperties: false }
+            encoding: { where: { style: deepObject }, sort: { style: deepObject } }
+      responses: { "204": { description: ok } }
   /not-in-the-type:
     post:
-      description: The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, or no object, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. The filter is an object, or text, which the type does not say beside the one that is not sent. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything.
+      description: The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, or no object, and only a condition names the reason, the codes, the line, the words and the place; their schemas say what they are, the codes, the line and the words arrays of text. The detail is text by one condition and an object by another. The filter is an object, or text, which the type does not say beside the one that is not sent. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything.
       requestBody:
         required: true
         content:
@@ -139,11 +154,19 @@ paths:
                   reason: { type: string }
                   codes: { enum: [[a], [a, b]] }
                   line: { type: array, prefixItems: [{ type: string }, false], items: { type: object } }
+                  words: { type: array, items: { type: string } }
+                $ref: "#/components/schemas/Placed"
+              allOf:
+                - { if: { required: [size], properties: { size: { minimum: 10 } } }, then: { properties: { detail: { type: string } } } }
+                - { if: { required: [size], properties: { size: { minimum: 20 } } }, then: { properties: { detail: { type: object } } } }
             encoding:
               id: { contentType: text/plain }
               reason: { contentType: text/csv }
               codes: { contentType: text/plain }
               line: { contentType: text/plain }
+              words: { style: form, explode: false }
+              place: { contentType: text/plain }
+              detail: { contentType: text/plain }
           multipart/related:
             schema: { type: object, properties: { id: { type: string, readOnly: true } } }
             encoding: { id: { contentType: text/plain } }
@@ -202,6 +225,7 @@ components:
     Report: { type: object, properties: { title: { type: string }, rows: { anyOf: [{ type: string }, { type: array, items: { type: object } }] } } }
     Table: { type: object, required: [rows], properties: { rows: { type: array } } }
     Filter: { type: object, required: [filter], properties: { filter: { type: object } } }
+    Placed: { $id: https://example.com/placed, properties: { place: { $ref: "#/$defs/name" } }, $defs: { name: { type: string } } }
     Labels: { type: object, additionalProperties: { type: string } }
     Scans: { type: array, items: { allOf: [{ $ref: "#/components/schemas/Text" }, { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }] } }
     Letter: { type: object, required: [text], properties: { text: { type: string } } }

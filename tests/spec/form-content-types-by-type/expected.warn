@@ -1,1 +1,3 @@
+#/paths/~1not-in-the-type/post/requestBody/content/multipart~1form-data/schema/allOf/0/if: if / then / else cannot be expressed in TypeScript; ignored
+#/paths/~1not-in-the-type/post/requestBody/content/multipart~1form-data/schema/allOf/1/if: if / then / else cannot be expressed in TypeScript; ignored
 #/paths/~1not-in-the-type/post/requestBody/content/multipart~1form-data/schema/if: if / then / else cannot be expressed in TypeScript; ignored

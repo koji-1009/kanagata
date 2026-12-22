@@ -29,7 +29,7 @@ export interface paths {
     };
   };
   "/forms": {
-    /** Files or a link; a file or any label, which may be text; a picture or its name; a file or its address; a letter, if any, of two kinds that have an ancestor in common; a reference that is no string, which an upload may be too; a report whose rows are listed; anything; an array of parts, without a schema, which has no fields. */
+    /** Files or a link; a file or any label, which may be text; a picture or its name; a file or its address; a letter, if any, of two kinds that have an ancestor in common; a reference that is no string, which an upload may be too; an upload or a letter, whose file may be a number; a report whose rows are listed; anything; an array of parts, without a schema, which has no fields. */
     post: {
       requestBody: {
         content: {
@@ -59,6 +59,17 @@ export interface paths {
           } | {
             file: number | boolean | null | unknown[] | Record<string, unknown>;
           });
+          "multipart/x-upload": {
+            file: Blob;
+            text?: never;
+          } | {
+            file: Blob;
+            text: number | boolean | null | unknown[] | Record<string, unknown>;
+          } | Letter & ({
+            file?: never;
+          } | {
+            file: number | boolean | null | unknown[] | Record<string, unknown>;
+          });
           "multipart/x-report": Report & Table;
           "multipart/x-any": unknown;
           "multipart/x-parts": unknown[];
@@ -72,6 +83,9 @@ export interface paths {
           };
           "multipart/x-letter": {
             text: "text/markdown";
+          };
+          "multipart/x-upload": {
+            file: "application/json";
           };
           "multipart/x-report": {
             title: "application/json";
@@ -126,6 +140,32 @@ export interface paths {
     };
   };
   "/styles": {
+    /** Two objects, of which one has a style, and a style for a field the form does not have, so the style is not that of the whole form. */
+    put: {
+      requestBody: {
+        content: {
+          "application/x-www-form-urlencoded": {
+            where?: Record<string, unknown>;
+            sort?: Record<string, unknown>;
+          };
+          "multipart/form-data": {
+            where?: Record<string, unknown>;
+          };
+        };
+        style: {
+          "application/x-www-form-urlencoded": {
+            where: "deepObject";
+          };
+          "multipart/form-data": {
+            where: "deepObject";
+            sort: "deepObject";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
     /** The url is text, or an object where the form does not name it; the page is a number or text, neither of which has a style. */
     post: {
       requestBody: {
@@ -153,7 +193,7 @@ export interface paths {
     };
   };
   "/not-in-the-type": {
-    /** The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, or no object, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. The filter is an object, or text, which the type does not say beside the one that is not sent. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything. */
+    /** The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, or no object, and only a condition names the reason, the codes, the line, the words and the place; their schemas say what they are, the codes, the line and the words arrays of text. The detail is text by one condition and an object by another. The filter is an object, or text, which the type does not say beside the one that is not sent. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything. */
     post: {
       requestBody: {
         content: {
@@ -176,7 +216,9 @@ export interface paths {
         };
         style: {
           "multipart/form-data": {
+            detail: "text/plain";
             reason: "text/csv";
+            words: "form-unexploded";
           };
           "multipart/x-filter": {
             filter: "application/json";
@@ -232,6 +274,7 @@ export interface schemas {
   Report: Report;
   Table: Table;
   Filter: Filter;
+  Placed: Placed;
   Labels: Labels;
   Scans: Scans;
   Letter: Letter;
@@ -269,6 +312,10 @@ export type Table = {
 
 export type Filter = {
   filter: Record<string, unknown>;
+};
+
+export type Placed = {
+  place?: string;
 };
 
 export type Labels = {
