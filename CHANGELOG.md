@@ -43,8 +43,8 @@
 - Client: send a string body named `application/*+json` as its JSON text (`"hi"`), as under any JSON type, not as it is (`hi`), which is not JSON; code that passes JSON text already encoded passes the value, or a `Blob` of the text, now ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Take parameters (`application/merge-patch+json; charset=utf-8`) for a form field whose encoding's `contentType` is a range of a suffix ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Find the `$anchor`s and `$id`s in what a `$ref` reaches under a key such as `default` of another file (`responses.yaml#/default`) ([#178](https://github.com/koji-1009/kanagata/pull/178))
-- Read a schema once, however many ways references reach it, to tell a form's or a parameter's style and whether it names arrays, which took twice as long for each level of shared `allOf` ancestors ([#179](https://github.com/koji-1009/kanagata/pull/179))
-- Meet the items of two long arrays once, not for each item, which took a minute for an `allOf` of 1000 and 900 port numbers; the items of a component that refers to itself in such arrays are narrowed alike at every position now, where those past the first were not ([#179](https://github.com/koji-1009/kanagata/pull/179))
+- Read a schema once, however many ways references reach it, to tell a form's or a parameter's style and whether it names arrays, which took twice as long for each level of shared `allOf` ancestors, and still does for schemas with an `$id` in a document with a `$dynamicAnchor` ([#179](https://github.com/koji-1009/kanagata/pull/179))
+- Meet the items of two long arrays once, not for each item, which took a minute for an `allOf` of 1000 and 900 port numbers; where a component refers to itself in such arrays, the items written out by position are narrowed alike now, not only the first ([#179](https://github.com/koji-1009/kanagata/pull/179))
 - Count the strings of a `pattern`'s parts together before writing them out, which ran out of memory for `^(a?a?){6}(a?a?){6}$` ([#179](https://github.com/koji-1009/kanagata/pull/179))
 
 ## 1.0.1
