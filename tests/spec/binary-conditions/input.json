@@ -1,0 +1,50 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Files said by a field's own conditions and members", "version": "1" },
+  "paths": {
+    "/pictures": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "then": { "if": { "type": "string" }, "then": { "type": "string", "contentMediaType": "image/png" }, "else": { "type": "object" } },
+                  "else": { "if": { "type": "object" }, "else": { "type": "string", "contentMediaType": "image/png" } },
+                  "named": { "$ref": "#/components/schemas/Picture" },
+                  "alone": { "enum": ["none", "all"], "then": { "type": "string", "contentMediaType": "image/png" } },
+                  "both": { "allOf": [{ "type": "string" }, { "type": "string", "contentMediaType": "image/png" }] },
+                  "beside": { "$ref": "#/components/schemas/Text", "type": "string", "contentMediaType": "image/png" },
+                  "either": { "type": "string", "anyOf": [{ "type": "string", "contentMediaType": "image/png" }, { "const": "none" }] }
+                }
+              },
+              "encoding": {
+                "then": { "contentType": "image/png" },
+                "else": { "contentType": "image/png" },
+                "named": { "contentType": "image/png" },
+                "alone": { "contentType": "image/png" },
+                "both": { "contentType": "image/png" },
+                "beside": { "contentType": "image/png" },
+                "either": { "contentType": "image/png" }
+              }
+            }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Picture": {
+        "description": "A picture, or where one is.",
+        "if": { "type": "object" },
+        "then": { "required": ["url"], "properties": { "url": { "type": "string" } } },
+        "else": { "type": "string", "contentMediaType": "image/png" }
+      },
+      "Text": { "type": "string" }
+    }
+  }
+}

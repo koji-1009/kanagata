@@ -129,6 +129,8 @@ OpenAPI 3.0 says bytes with `format: binary`; 3.1 and 3.2 with `contentMediaType
 
 A multipart part is a property of an object body (an array property's items each), or an item of an array body (its `prefixItems` and `items`, and a 3.2 `itemSchema`), each sent as a part by position; such an item that is an array is one part, JSON, whose items are not parts.
 
+A file is a string to JSON Schema, so a schema for strings beside the one that says bytes leaves it a `Blob`: `{ type: string, anyOf: [{ type: string, contentMediaType: image/png }, { const: none }] }` is `Blob | "none"`, and a `then` or `else` that says bytes is `Blob` where it applies.
+
 ### `format`
 
 `format` is an annotation in JSON Schema and in OpenAPI 3.0.4, so wherever what a schema admits is read, it is one as `title` is: `{ type: [string, null], not: { type: "null", format: uuid } }` is `string`, an `if: { format: date }` admits every value, and a [`oneOf`](#oneof) member whose properties have only `format` only requires keys.

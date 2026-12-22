@@ -631,6 +631,59 @@ test("the items of a long array are one type, gone through once", () => {
 		);
 });
 
+test("the items of two long arrays that meet are one type, met once", () => {
+	// Met for each item, the ports take a minute.
+	const ports = (maxItems: number, minimum: number) =>
+		`{"type":"array","maxItems":${maxItems},"items":{"type":"integer","minimum":${minimum},"maximum":65535}}`;
+	const { code } = generate(
+		schemas(`"Open":{"allOf":[${ports(1000, 1)},${ports(900, 1024)}]}`),
+	);
+	assert.match(
+		code,
+		/^export type Open = integers<.+>\[\] & \{ length: \[\.\.\.repeated<\[unknown\?\], 900>\]\["length"\] \};$/m,
+	);
+});
+
+test("a schema of a form or a parameter that references reach in many ways is read once", () => {
+	// Read once for each way, the last of these is read 2^20 times.
+	const n = 20;
+	const levels = Array.from({ length: n }, (_, i) => {
+		const next = { $ref: `#/components/schemas/L${i + 1}` };
+		return [`L${i}`, { anyOf: [next, { allOf: [next] }] }];
+	});
+	const level = { $ref: "#/components/schemas/L0" };
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			paths: {
+				"/a": {
+					post: {
+						parameters: [{ name: "p", in: "query", schema: level }],
+						requestBody: {
+							content: {
+								"multipart/form-data": {
+									schema: level,
+									encoding: { file: { contentType: "text/csv" } },
+								},
+							},
+						},
+					},
+				},
+			},
+			components: {
+				schemas: {
+					...Object.fromEntries(levels),
+					[`L${n}`]: {
+						type: "object",
+						properties: { file: { type: "string" } },
+					},
+				},
+			},
+		}),
+	);
+	assert.ok(code.includes('file: "text/csv";'));
+});
+
 test("a bound uniqueItems gives past 9999 items is not typed, with a note at uniqueItems", () => {
 	const values = Array.from({ length: 10_000 }, (_, i) => `v${i}`);
 	const src = JSON.stringify({

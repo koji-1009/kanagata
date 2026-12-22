@@ -2,12 +2,12 @@
 
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
-import { members } from "../input/vocab.ts";
 import type { RawPosition, Reader } from "./ctx.ts";
+import { asserting } from "./keys.ts";
 
 /**
  * Whether a schema has bytes where it is: a binary string as a body or a part, or a
- * part that is one for a multipart body; through `$ref` and composition too.
+ * part that is one for a multipart body; through `$ref`, composition and conditions too.
  */
 export function binaryAt(
 	cx: Reader,
@@ -32,7 +32,7 @@ function bytesIn(
 	)
 		return true;
 	if (!cx.version.readsSiblings(v)) return false;
-	if (members(v).some((m) => binaryAt(cx, m, pos, seen))) return true;
+	if (asserting(v).some((m) => binaryAt(cx, m, pos, seen))) return true;
 	const prefix = v.get("prefixItems");
 	// The items of a part by name, or of a multipart body that is an array, are parts.
 	const items = [v.get("items"), ...(Array.isArray(prefix) ? prefix : [])];

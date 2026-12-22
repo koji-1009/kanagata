@@ -16,9 +16,18 @@ const NAMES = new Set([
 	"pathItems",
 	"mediaTypes",
 	"encoding",
+	"content",
+	"additionalOperations",
 	"paths",
 	"webhooks",
 ]);
+
+/**
+ * Whether the value of a key that is no name is data, not schemas: `example`, `default`,
+ * `const`, `enum`, or `links`, whose Link Objects have values to send only.
+ */
+export const isData = (key: string): boolean =>
+	DATA.has(key) || key === "links";
 
 /** The schema resources and anchors found in the documents read. */
 export interface Index {
@@ -35,8 +44,8 @@ export interface Index {
 
 /**
  * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
- * absolute URI. Values of `example`, `default`, `const` and `enum` are data, not schemas,
- * unless the key is a name (in `properties`, `$defs`, `responses`, …).
+ * absolute URI, but those in data (`isData`), unless the key is a name (in `properties`,
+ * `$defs`, `responses`, …).
  */
 export function indexIds(
 	index: Index,
@@ -68,7 +77,7 @@ export function indexIds(
 		if (dynamic !== undefined) index.dynamic.add(`${here}#${dynamic}`);
 		if (v.get("$dynamicRef") !== undefined) index.dynamicRefs = true;
 		for (const [k, x] of v.entries) {
-			if (!names && DATA.has(k)) continue;
+			if (!names && isData(k)) continue;
 			walk(x, here, !names && NAMES.has(k));
 		}
 	};

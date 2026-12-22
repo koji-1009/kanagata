@@ -2,12 +2,14 @@
 // multipart fields and parts, as the call names them.
 
 import { DiagError } from "../input/diag.ts";
+import type { Located } from "../input/documents.ts";
 import { child, JsonObject, type Value } from "../input/json.ts";
+import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
 import { binaryAt } from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
-import { applied, closedKeys } from "../schema/keys.ts";
+import { asserting, closedKeys } from "../schema/keys.ts";
 import { union } from "../ty/algebra.ts";
 import {
 	ANY,
@@ -208,40 +210,45 @@ function contentTypeOf(e: JsonObject, at: string): string | undefined {
 }
 
 /**
- * A schema of a form field or part, with the base URI its `$ref`s resolve against, and
- * whether it applies only `sometimes` (see `eachApplied`).
+ * A schema of a form field or part, with where it is read, and whether it applies only
+ * `sometimes` (see `eachApplied`).
  */
 interface PartSchema {
 	value: Value;
-	base: string;
+	place: Place;
 	sometimes: boolean;
 }
 
 /**
  * Reads the schemas that apply to the value a schema is, each where it is: those its
- * references reach, the schema itself and the schemas it applies (`applied`), all but its
- * `allOf` members only `sometimes`: where they match, or their condition holds. An `if`,
- * which asks and asserts nothing, is none. `seen` holds the references it is within, so
- * that a cycle, which the conversion reports, is not followed again.
+ * references reach, the schema itself and the schemas it applies (`asserting`), all but its
+ * `allOf` members only `sometimes`: where they match, or their condition holds. `done`
+ * holds the schemas references reached, and whether each was read as applying `sometimes`
+ * only: one is read again only where it always applies after all, so that a cycle, which
+ * the conversion reports, is not followed again.
  */
 function eachApplied(
 	cx: Reader,
 	s: Value | undefined,
 	read: (s: JsonObject, sometimes: boolean) => void,
 	sometimes = false,
-	seen: ReadonlySet<string> = new Set(),
+	done = new Map<string, boolean>(),
 ): void {
 	if (!(s instanceof JsonObject)) return;
 	cx.refs.inOwnResource(s, () => {
-		cx.refs.pathTargets(s, seen, (t, on) =>
-			eachApplied(cx, t.value, read, sometimes, on),
-		);
+		for (const t of cx.refs.reached(s))
+			cx.refs.inTarget(t, () => {
+				const reading = cx.refs.readingOf(t);
+				const before = done.get(reading);
+				if (before === false || before === sometimes) return;
+				done.set(reading, sometimes);
+				eachApplied(cx, t.value, read, sometimes, done);
+			});
 		if (!cx.version.readsSiblings(s)) return;
 		read(s, sometimes);
 		const always = members(s, ["allOf"]);
-		for (const m of applied(s))
-			if (m !== s.get("if"))
-				eachApplied(cx, m, read, sometimes || !always.includes(m), seen);
+		for (const m of asserting(s))
+			eachApplied(cx, m, read, sometimes || !always.includes(m), done);
 	});
 }
 
@@ -255,7 +262,7 @@ function says(
 	schemas: readonly PartSchema[],
 	ask: (s: Value) => boolean,
 ): boolean {
-	const asked = (s: PartSchema) => cx.refs.withBase(s.base, () => ask(s.value));
+	const asked = (s: PartSchema) => cx.refs.inPlace(s.place, () => ask(s.value));
 	const always = schemas.filter((s) => !s.sometimes);
 	if (always.length > 0) return always.some(asked);
 	return schemas.length > 0 && schemas.every(asked);
@@ -278,7 +285,7 @@ function positionalMedia(
 	const each: PartSchema[] =
 		item === undefined
 			? []
-			: [{ value: item, base: cx.refs.base, sometimes: false }];
+			: [{ value: item, place: cx.refs.place, sometimes: false }];
 	const parts = partSchemas(cx, m.get("schema"));
 	// The parts from a position on: past the schema's own positions, those it says of the rest.
 	const from = (i: number) => parts.slice(Math.min(i, parts.length - 1));
@@ -321,7 +328,7 @@ function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
 	const arrays: { prefix: PartSchema[]; rest: PartSchema[] }[] = [];
 	eachApplied(cx, s, (array, sometimes) => {
 		const schemas = (values: Value[]): PartSchema[] =>
-			values.map((value) => ({ value, base: cx.refs.base, sometimes }));
+			values.map((value) => ({ value, place: cx.refs.place, sometimes }));
 		const prefix = array.get("prefixItems");
 		const items = array.get("items");
 		arrays.push({
@@ -352,7 +359,7 @@ function fieldMedia(
 	perItem: boolean,
 ): Ty | undefined {
 	const bytes = (s: PartSchema) =>
-		cx.refs.withBase(s.base, () =>
+		cx.refs.inPlace(s.place, () =>
 			binaryAt(cx, s.value, perItem ? "part" : "item"),
 		);
 	if (values.some((schemas) => schemas.some(bytes))) return undefined;
@@ -428,7 +435,7 @@ function formProperties(
 			: [])
 			props.set(name, [
 				...(props.get(name) ?? []),
-				{ value, base: cx.refs.base, sometimes },
+				{ value, place: cx.refs.place, sometimes },
 			]);
 		if (!sometimes && closedKeys(form) !== undefined) closed = true;
 	});
@@ -514,27 +521,33 @@ type Kind = "scalar" | "json";
  * Whether a schema admits values of one kind only, null aside, which a form leaves out:
  * as its `type`, `enum`, `const`, references and composition say; any other schema may
  * admit both. `perItem` asks it of an array's items, not of the array: a form's field
- * sends them each. `seen` holds the references it is within, so that a cycle is not
- * followed again.
+ * sends them each. `known` holds the answer for each schema a reference reached: no, while
+ * it is asked, so that a cycle is not followed again.
  */
 function onlyKind(
 	cx: Reader,
 	s: Value | undefined,
 	kind: Kind,
 	perItem = false,
-	seen: ReadonlySet<string> = new Set(),
+	known = new Map<string, boolean>(),
 ): boolean {
 	// `false` admits no value (`items: false` past a tuple's own).
 	if (!(s instanceof JsonObject)) return s === false;
+	const target = (t: Located): boolean =>
+		cx.refs.inTarget(t, () => {
+			const reading = cx.refs.readingOf(t);
+			const before = known.get(reading);
+			if (before !== undefined) return before;
+			known.set(reading, false);
+			const is = onlyKind(cx, t.value, kind, perItem, known);
+			known.set(reading, is);
+			return is;
+		});
 	return cx.refs.inOwnResource(
 		s,
 		() =>
-			cx.refs
-				.pathTargets(s, seen, (t, on) =>
-					onlyKind(cx, t.value, kind, perItem, on),
-				)
-				.some(Boolean) ||
-			(cx.version.readsSiblings(s) && ownKind(cx, s, kind, perItem, seen)),
+			cx.refs.reached(s).some(target) ||
+			(cx.version.readsSiblings(s) && ownKind(cx, s, kind, perItem, known)),
 	);
 }
 
@@ -544,7 +557,7 @@ function ownKind(
 	s: JsonObject,
 	kind: Kind,
 	perItem: boolean,
-	seen: ReadonlySet<string>,
+	known: Map<string, boolean>,
 ): boolean {
 	const ofKind = (v: Value): boolean => v === null || kindOf(v) === kind;
 	const value = (v: Value): boolean =>
@@ -566,7 +579,7 @@ function ownKind(
 	if (Array.isArray(values) && values.every(value)) return true;
 	const constant = s.get("const");
 	if (constant !== undefined && value(constant)) return true;
-	const member = (m: Value) => onlyKind(cx, m, kind, perItem, seen);
+	const member = (m: Value) => onlyKind(cx, m, kind, perItem, known);
 	return (
 		members(s, ["allOf"]).some(member) ||
 		["anyOf", "oneOf"].some((k) => {

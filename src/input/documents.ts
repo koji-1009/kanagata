@@ -2,7 +2,7 @@
 
 import { DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
-import { type Index, indexIds } from "./ids.ts";
+import { type Index, indexIds, isData } from "./ids.ts";
 import {
 	get,
 	JsonObject,
@@ -253,11 +253,18 @@ export class Documents {
 		} catch (e) {
 			return e as DiagError;
 		}
+		const inside = anchored ? scope : this.#within(doc, fragment, fileBase);
+		// What a $ref reaches is no data, whatever keys lead to it: in a file that is a map
+		// of responses, `default` is a name.
+		if (
+			this.#version.refSiblings &&
+			!anchored &&
+			fragment.split("/").some((token) => isData(unescapeToken(token)))
+		)
+			this.#indexIn(resource, value, inside);
 		return {
 			value: read,
-			base: fragment.startsWith("/")
-				? this.#within(doc, fragment, fileBase)
-				: scope,
+			base: inside,
 			uri: `${anchored ? scope : resource}#${fragment}`,
 			where,
 		};
@@ -313,14 +320,27 @@ export class Documents {
 				"$self must be a URI reference",
 			);
 		const ids = new Map<string, Value>();
-		if (this.#version.refSiblings) indexIds(this.#ids(), ids, doc, base);
-		for (const uri of [resource, base, ...ids.keys()]) {
-			if (!this.#idsIn.has(uri)) this.#idsIn.set(uri, ids);
-			if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, resource);
-		}
+		for (const uri of [resource, base]) this.#inFile(uri, ids, resource);
+		if (this.#version.refSiblings) this.#indexIn(resource, doc, base);
 		this.#files.set(resource, doc);
 		this.#fileBases.set(resource, base);
 		return doc;
+	}
+
+	/** Indexes a value read from `base` in the document or the file `resource` is in: its `$id`s and `$anchor`s. */
+	#indexIn(resource: string, value: Value, base: string): void {
+		const index = this.#ids();
+		const ids = this.#idsIn.get(resource);
+		indexIds(index, ids ?? index.ids, value, base);
+		if (ids === undefined) return;
+		const file = this.#fileOf.get(resource) as string;
+		for (const uri of ids.keys()) this.#inFile(uri, ids, file);
+	}
+
+	/** Notes the file a base URI is in, where none is known. */
+	#inFile(uri: string, ids: Map<string, Value>, file: string): void {
+		if (!this.#idsIn.has(uri)) this.#idsIn.set(uri, ids);
+		if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, file);
 	}
 
 	/** The file each base URI in another file is in, by the URL it is read from. */

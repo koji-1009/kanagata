@@ -40,6 +40,12 @@
 - Client: fill in a path parameter whose name has a `?` (`/files/{id?}`), which was read as the start of the path's query ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Client: take a media type that `*/*+xml` covers (`application/soap+xml`) for a body, and those of a range written in another case (`Application/*+JSON`, `Image/*`) in lower case ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Take parameters (`application/merge-patch+json; charset=utf-8`) for a form field whose encoding's `contentType` is a range of a suffix ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Find the `$anchor`s and `$id`s in an additional operation or media type named `default`, and in what a `$ref` reaches under such a key of another file (`responses.yaml#/default`), and leave out those in a Link Object's values, which are data ([#177](https://github.com/koji-1009/kanagata/pull/177))
+- Type a part whose `type: string` is beside, not in, the schema that says it is a file (in an `allOf` member, a `then` or an `else`) as `Blob`, not `string & Blob`, which no value is ([#177](https://github.com/koji-1009/kanagata/pull/177))
+- Take a `Blob` with its own type for a form field that is a file in its own `then` or `else`, or through a `$dynamicRef`, where its encoding's `contentType` was to be named ([#177](https://github.com/koji-1009/kanagata/pull/177))
+- Read a schema of a form or parameter once, however many ways references reach it, which took twice as long for each level of shared `allOf` ancestors ([#177](https://github.com/koji-1009/kanagata/pull/177))
+- Meet the items of two long arrays once, not for each item, which took a minute for an `allOf` of 1000 and 900 port numbers ([#177](https://github.com/koji-1009/kanagata/pull/177))
+- Count the strings of a `pattern`'s parts together before writing them out, which ran out of memory for `^(a?a?){6}(a?a?){6}$` ([#177](https://github.com/koji-1009/kanagata/pull/177))
 
 ## 1.0.1
 

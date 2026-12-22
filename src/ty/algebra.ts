@@ -86,6 +86,8 @@ export function inter(items: Ty[]): Ty {
 	const out = members.out;
 	// One type meets nothing: it is as it was built.
 	if (out.length === 1) return out[0] as Ty;
+	const bytes = meetBytes(out);
+	if (bytes !== undefined) return bytes;
 	const arrays = out.filter(isArrayTy);
 	if (arrays.length > 1)
 		return inter([...out.filter((t) => !isArrayTy(t)), meetArrays(arrays)]);
@@ -169,6 +171,33 @@ export function inter(items: Ty[]): Ty {
 	if (meetsNowhere(out)) return NEVER;
 	if (out.some(holdsRef)) metRefs++;
 	return { kind: "inter", items: out };
+}
+
+/**
+ * A `Blob` is a string's bytes, so it meets the types of strings next to it as itself,
+ * and a union with one meets the others member by member: `string & (Blob | "none")` is
+ * `Blob | "none"`. TypeScript reads `string & Blob` as a type no value is of. undefined
+ * without one.
+ */
+function meetBytes(items: Ty[]): Ty | undefined {
+	const isBlob = (t: Ty): boolean => t.kind === "blob";
+	const blob = items.find(isBlob);
+	if (blob !== undefined) {
+		const others = items.filter(
+			(t) => kindSet(t)?.every((k) => k === "string") !== true,
+		);
+		return others.length === items.length - 1
+			? undefined
+			: inter([...others, blob]);
+	}
+	const either = items.find((t) => unionMembers(t).some(isBlob));
+	return either === undefined
+		? undefined
+		: union(
+				unionMembers(either).map((m) =>
+					inter([...items.filter((t) => t !== either), m]),
+				),
+			);
 }
 
 /**
@@ -380,9 +409,15 @@ function meetArrays(arrays: ArrayTy[]): Ty {
 	);
 	if (min > length) return NEVER;
 	// Below `length`, a closed tuple has the item and an open one its item or `rest`.
-	const items = Array.from({ length }, (_, i) =>
-		inter(rows.map((r) => r.items[i] ?? (r.rest as Ty))),
-	);
+	// The items of a long array are one type (`array`), and so is what they meet as.
+	const items: Ty[] = [];
+	let last: Ty[] = [];
+	for (let i = 0; i < length; i++) {
+		const met = rows.map((r) => r.items[i] ?? (r.rest as Ty));
+		const again = i > 0 && met.every((t, k) => t === last[k]);
+		items.push(again ? (items[i - 1] as Ty) : inter(met));
+		last = met;
+	}
 	if (items.slice(0, min).some((t) => t.kind === "never")) return NEVER;
 	if (closed.length > 0) return { kind: "tuple", items, min };
 	const rest = inter(rows.map((r) => r.rest as Ty));
