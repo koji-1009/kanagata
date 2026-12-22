@@ -41,9 +41,10 @@ const WRITTEN: Readonly<Record<Said, Kind>> = {
 /**
  * The kinds a field or part may be. A field that is an array is sent as its items, whose
  * kinds (`string[]`) are apart from those of a field that is none: a value of both types
- * is neither. `unsaid` is where a form does not say the field.
+ * is neither. `unsaid` is where a form does not say the field, `open` too where it may have
+ * one it does not say.
  */
-type Kinds = ReadonlySet<Said | `${Said}[]` | "unsaid">;
+type Kinds = ReadonlySet<Said | `${Said}[]` | "unsaid" | "open">;
 
 /** The kinds of an array's items, as those of the field it is. */
 const inArray = (items: Kinds): Kinds =>
@@ -56,6 +57,7 @@ const ANY: Kinds = new Set(SAID);
 const ANY_FIELD: Kinds = new Set([...ANY, ...inArray(ANY)]);
 const NONE: Kinds = new Set();
 const UNSAID: Kinds = new Set(["unsaid"]);
+const UNSAID_OPEN: Kinds = new Set(["unsaid", "open"]);
 
 /** The kinds any of these has; those of thousands of literals are few sets. */
 const some = (each: readonly Kinds[]): Kinds =>
@@ -140,33 +142,39 @@ const OPEN: ReadonlySet<Ty["kind"]> = new Set([
 	"nonNullish",
 ]);
 
-/**
- * What a form writes its property `key` as: the field, or, `perItem`, each item of one that
- * is an array. A null is left out. undefined where no object the type says has the property:
- * a value that is none (a null for a form) has no fields, and one whose type admits other
- * keys than it says has this one only where the form's schemas do not `always` name it (its
- * type leaves out one they name that is not sent).
- */
-export function fieldKinds(
-	form: FormType,
-	key: string,
-	perItem: boolean,
-	always: boolean,
-): Kind[] | undefined {
+/** What a form's type says of a field. */
+export interface FieldKinds {
+	/**
+	 * What the form writes it as: the field, or, `perItem`, each item of one that is an array.
+	 * A null is left out. undefined where no object the type says has the field; a value that
+	 * is none (a null for a form) has no fields.
+	 */
+	said: (perItem: boolean) => Kind[] | undefined;
+	/** Whether the form may also have it, of any kind, where its type does not say it. */
+	open: boolean;
+}
+
+/** What the type of a form says of its property `key`. */
+export function fieldKinds(form: FormType, key: string): FieldKinds {
 	const { whole, component } = form;
-	const open = always ? UNSAID : ANY_FIELD;
 	const kinds = through(whole, component, (m) => {
 		const own = "props" in m ? m.props.find((p) => p.key === key) : undefined;
 		if (own !== undefined) return fieldValueKinds(own.ty, component);
 		if (m.kind === "object") return UNSAID;
-		return OPEN.has(m.kind) ? open : NONE;
+		return OPEN.has(m.kind) ? UNSAID_OPEN : NONE;
 	});
-	if (kinds.size === 1 && kinds.has("unsaid")) return undefined;
-	return [...kinds].flatMap((k) => {
-		const kind = k.replace("[]", "") as Said | "unsaid";
-		if (kind !== k && !perItem) return ["json"];
-		return kind === "unsaid" || kind === "null" ? [] : [WRITTEN[kind]];
-	});
+	const said = [...kinds].filter((k) => k !== "unsaid" && k !== "open");
+	return {
+		said: (perItem) =>
+			said.length === 0 && kinds.has("unsaid")
+				? undefined
+				: said.flatMap((k) => {
+						const kind = k.replace("[]", "") as Said;
+						if (kind !== k && !perItem) return ["json"];
+						return kind === "null" ? [] : [WRITTEN[kind]];
+					}),
+		open: kinds.has("open"),
+	};
 }
 
 /** What a multipart array writes its parts from position `from` to `to` as, a null as JSON. */

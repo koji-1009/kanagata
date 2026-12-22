@@ -125,7 +125,7 @@ paths:
       responses: { "204": { description: ok } }
   /not-in-the-type:
     post:
-      description: The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything.
+      description: The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, or no object, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. The filter is an object, or text, which the type does not say beside the one that is not sent. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything.
       requestBody:
         required: true
         content:
@@ -152,7 +152,16 @@ paths:
               anyOf:
                 - { type: object, required: [meow], properties: { id: { type: string, readOnly: true }, meow: { type: string } }, additionalProperties: true }
                 - { type: object, required: [bark], properties: { id: { type: string, readOnly: true }, bark: { type: string } }, additionalProperties: true }
+                - { type: "null" }
+                - { enum: [none] }
             encoding: { id: { contentType: text/plain } }
+          multipart/x-filter:
+            schema:
+              anyOf:
+                - { type: object, properties: { filter: { type: string, readOnly: true } } }
+                - { type: object, properties: { filter: { type: string } } }
+                - $ref: "#/components/schemas/Filter"
+            encoding: { filter: { contentType: application/json } }
           multipart/mixed:
             schema: { type: [object, "null"], properties: { size: { type: integer } } }
             encoding: { meta: { contentType: application/xml } }

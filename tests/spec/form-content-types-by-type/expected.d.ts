@@ -153,7 +153,7 @@ export interface paths {
     };
   };
   "/not-in-the-type": {
-    /** The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything. */
+    /** The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, or no object, and only a condition names the reason, the codes and the line; their schemas say what they are, the codes and the line arrays of text. The filter is an object, or text, which the type does not say beside the one that is not sent. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything. */
     post: {
       requestBody: {
         content: {
@@ -167,7 +167,8 @@ export interface paths {
           } | {
             bark: string;
             [key: string]: unknown;
-          };
+          } | null | "none";
+          "multipart/x-filter": Record<string, unknown> | Filter;
           "multipart/mixed": {
             size?: number;
           } | null;
@@ -176,6 +177,9 @@ export interface paths {
         style: {
           "multipart/form-data": {
             reason: "text/csv";
+          };
+          "multipart/x-filter": {
+            filter: "application/json";
           };
           "multipart/mixed": {
             meta: "application/xml";

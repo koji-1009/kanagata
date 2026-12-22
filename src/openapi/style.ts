@@ -10,6 +10,7 @@ import { render } from "../pattern/template.ts";
 import { isBinaryString } from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
 import { applied, closedKeys } from "../schema/keys.ts";
+import { typeKinds, valueKinds } from "../schema/kinds.ts";
 import { union } from "../ty/algebra.ts";
 import type { Settled } from "../ty/converted.ts";
 import {
@@ -193,38 +194,50 @@ function formStyle(
 		}
 		if (encoding === undefined) return undefined;
 		const eAt = child(at, "encoding");
-		const named = objectAt(encoding, eAt, "encoding").entries;
+		const encodings = new Map(objectAt(encoding, eAt, "encoding").entries);
 		const [props, closed] = formProperties(cx, m.get("schema"));
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
-			// Whether the form names it whichever of its anyOf and oneOf members match.
-			const always = saidOfEach(
-				cx,
-				m.get("schema"),
-				(s) => get(s.get("properties"), name) !== undefined,
-			);
-			const typed = (perItem: boolean) => fieldKinds(ty, name, perItem, always);
-			const say = (kinds: readonly Kind[], of: Asking) =>
-				says(cx, schemas, (s) => onlyKinds(cx, s, kinds, of));
+			const { said, open } = fieldKinds(ty, name);
+			// Whether the schemas that name the field say it is of these kinds only: one does for
+			// each object the form admits, or, where its type admits no field it does not say,
+			// each of them does.
+			const say = (kinds: readonly Kind[], of: Asking): boolean => {
+				const ask = (s: Value) => onlyKinds(cx, s, kinds, of);
+				const own = (s: JsonObject) => {
+					const named = get(s.get("properties"), name);
+					return (named !== undefined && ask(named)) || noObject(cx, s);
+				};
+				return (
+					saidOfEach(cx, m.get("schema"), own) ||
+					(!open &&
+						schemas.length > 0 &&
+						schemas.every((s) => cx.refs.inPlace(s.place, () => ask(s.value))))
+				);
+			};
 			// Whether the strings of a URL-encoded body's field are bytes, which its type does
 			// not say, as its schemas say; where its type has them in arrays only, of the items.
 			const bytes = () => {
-				const own = (typed(false) as Kind[]).includes("scalar");
+				const own = (said(false) as Kind[]).includes("scalar");
 				return say(["bytes", "json"], own ? "each" : "items");
 			};
 			// Whether the field is of these kinds only, or, `perItem`, each item of an array: as
-			// its type says. One the type does not say (a `then` names it, or it is not sent) is
-			// as its schemas say.
+			// its type says, and, where that does not say it (a `then` names it, or it is not
+			// sent), as its schemas do.
 			const only = (kinds: readonly Kind[], perItem = false): boolean => {
-				const each = typed(perItem);
-				if (each === undefined) return say(kinds, perItem ? "each" : "value");
+				const each = said(perItem);
+				if (
+					(open || each === undefined) &&
+					!say(kinds, perItem ? "each" : "value")
+				)
+					return false;
 				const text = form && kinds.includes("bytes");
-				return each.every(
+				return (each ?? []).every(
 					(k) => kinds.includes(k) || (k === "scalar" && text && bytes()),
 				);
 			};
 			const scalar = only(SCALAR);
-			const enc = named.find(([n]) => n === name)?.[1];
+			const enc = encodings.get(name);
 			if (enc === undefined) return { name, scalar };
 			const eNameAt = child(eAt, name);
 			const e = objectAt(enc, eNameAt, "an encoding");
@@ -248,11 +261,13 @@ function formStyle(
 			);
 			return media === undefined ? { name, scalar } : { name, scalar, media };
 		};
-		const names = new Set([...props.keys(), ...named.map(([n]) => n)]);
-		return styleGroup(
-			[...names].map((name) => field(name)),
-			closed && named.every(([n]) => props.has(n)),
+		const shorthand =
+			closed && [...encodings.keys()].every((n) => props.has(n));
+		// A field without an Encoding Object only tells whether one style may stand for all.
+		const names = [...new Set([...props.keys(), ...encodings.keys()])].filter(
+			(n) => shorthand || encodings.has(n),
 		);
+		return styleGroup(names.map(field), shorthand);
 	});
 }
 
@@ -264,14 +279,10 @@ function contentTypeOf(e: JsonObject, at: string): string | undefined {
 	throw new DiagError(child(at, "contentType"), "contentType must be a string");
 }
 
-/**
- * A schema of a form field, with where it is read, and whether it applies only `sometimes`
- * (see `eachApplied`).
- */
+/** A schema of a form field, with where it is read. */
 interface FieldSchema {
 	value: Value;
 	place: Place;
-	sometimes: boolean;
 }
 
 /**
@@ -307,23 +318,6 @@ function eachApplied(
 			if (m !== s.get("if"))
 				eachApplied(cx, m, read, sometimes || !always.includes(m), done);
 	});
-}
-
-/**
- * Whether the schemas of a field say something of each of its values: one that always
- * applies does, or, without one, every one that sometimes does. Of a field without a
- * schema, nothing is said.
- */
-function says(
-	cx: Reader,
-	schemas: readonly FieldSchema[],
-	ask: (s: Value) => boolean,
-): boolean {
-	const asked = (s: FieldSchema) =>
-		cx.refs.inPlace(s.place, () => ask(s.value));
-	const always = schemas.filter((s) => !s.sometimes);
-	if (always.length > 0) return always.some(asked);
-	return schemas.length > 0 && schemas.every(asked);
 }
 
 /**
@@ -446,7 +440,7 @@ function formProperties(
 			: [])
 			props.set(name, [
 				...(props.get(name) ?? []),
-				{ value, place: cx.refs.place, sometimes },
+				{ value, place: cx.refs.place },
 			]);
 		if (!sometimes && closedKeys(form) !== undefined) closed = true;
 	});
@@ -579,6 +573,13 @@ function saidOfEach(
 						const each = members(s, [k]);
 						return each.length > 0 && each.every(said);
 					}))),
+	);
+}
+
+/** Whether a schema's `type`, `const` or `enum` says that it admits no object. */
+function noObject(cx: Reader, s: JsonObject): boolean {
+	return [typeKinds(cx, s), valueKinds(s)].some(
+		(kinds) => kinds !== undefined && !kinds.includes("object"),
 	);
 }
 
