@@ -23,6 +23,7 @@
 - CLI: report `-o` without a path before another option (`-o --check`) instead of writing a file named after the option ([#170](https://github.com/koji-1009/kanagata/pull/170))
 - Client: send the query of a call whose path has a fragment (`/files/{id}#add_shared_link`), which had taken the query in and is now left out of the URL ([#171](https://github.com/koji-1009/kanagata/pull/171))
 - Client: fill in the path parameters in a path's own query (`/export?filename={filename}`), which were sent as written ([#171](https://github.com/koji-1009/kanagata/pull/171))
+- Client: throw `PathParameterError` for a missing path parameter named `constructor`, `toString` or another property every object has, instead of sending that property's text ([#171](https://github.com/koji-1009/kanagata/pull/171))
 
 ## 1.0.1
 

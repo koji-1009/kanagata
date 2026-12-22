@@ -1278,7 +1278,9 @@ function fillPath(
 	inQuery = false,
 ): string {
 	return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-		const value = params[name];
+		// Every object has a `toString`: it is a parameter only where the call gives it.
+		const given = !(name in Object.prototype) || Object.hasOwn(params, name);
+		const value = given ? params[name] : undefined;
 		if (value == null)
 			throw new PathParameterError(
 				`missing path parameter: ${name}`,

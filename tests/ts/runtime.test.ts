@@ -209,6 +209,31 @@ test("a missing path parameter throws PathParameterError, a TypeError", async ()
 	assert.equal(rec.requests.length, 0);
 });
 
+test("a missing path parameter named as what every object has is missing too", async () => {
+	const rec = recorder();
+	for (const name of ["constructor", "toString", "valueOf"])
+		await assert.rejects(client(rec).get(`/files/{${name}}`, { path: {} }), {
+			name: "PathParameterError",
+			message: `missing path parameter: ${name}`,
+			value: undefined,
+		});
+	assert.equal(rec.requests.length, 0);
+	await client(rec).get("/files/{toString}", { path: { toString: "a" } });
+	// A value of another object's class, whose accessors are on its prototype.
+	class File {
+		get id() {
+			return 1;
+		}
+	}
+	await client(rec).get("/files/{id}", {
+		path: new File() as unknown as Record<string, unknown>,
+	});
+	assert.deepEqual(
+		rec.requests.map((r) => new URL(r.url).pathname),
+		["/v1/files/a", "/v1/files/1"],
+	);
+});
+
 test("a path parameter that would change the path throws PathParameterError, a TypeError", async () => {
 	const rec = recorder();
 	// The URL parser resolves `.` and `..` segments (encoded or not), and `""` empties one.
