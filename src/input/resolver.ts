@@ -142,7 +142,7 @@ export class Resolver {
 
 	/**
 	 * `f` of each schema `s`'s references reach, read where it is, but one already in
-	 * `seen`, which this adds each to.
+	 * `seen`, which this adds each to, as it is read here (`readingOf`).
 	 */
 	eachTarget<T>(
 		s: Value,
@@ -152,11 +152,13 @@ export class Resolver {
 		const targets = this.reached(s);
 		if (targets.length === 0) return NO_RESULTS;
 		const out: T[] = [];
-		for (const target of targets) {
-			if (seen.has(target.uri)) continue;
-			seen.add(target.uri);
-			out.push(this.inTarget(target, () => f(target)));
-		}
+		for (const target of targets)
+			this.inTarget(target, () => {
+				const reading = this.readingOf(target);
+				if (seen.has(reading)) return;
+				seen.add(reading);
+				out.push(f(target));
+			});
 		return out;
 	}
 
@@ -194,6 +196,17 @@ export class Resolver {
 				);
 			else if (again.length > 0) out.push(again[0] as A);
 		return out;
+	}
+
+	/**
+	 * What a schema reached is, read here, for a reader to read it once however many ways
+	 * reach it: its URI, and the resources of the dynamic scope, outermost first, where
+	 * `$dynamicRef`s read them.
+	 */
+	readingOf(target: Located): string {
+		return this.dynamicScope
+			? [target.uri, ...new Set(this.scope)].join(" ")
+			: target.uri;
 	}
 
 	/** Reads a schema a reference reaches where it is: in the resource it is in, and its own. */

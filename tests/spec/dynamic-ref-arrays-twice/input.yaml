@@ -1,0 +1,15 @@
+# A schema reached twice is strings from the document and an array through another resource.
+openapi: 3.1.0
+info: { title: Arrays by dynamic scope, version: "1" }
+components:
+  schemas:
+    Values:
+      $id: https://example.com/values
+      $dynamicRef: "#value"
+      $defs: { value: { $dynamicAnchor: value, type: string } }
+    Lists:
+      $id: https://example.com/lists
+      $ref: values
+      $defs: { value: { $dynamicAnchor: value, type: array, items: { type: string } } }
+    Either: { anyOf: [{ $ref: "https://example.com/values" }, { $ref: "https://example.com/lists" }] }
+    Some: { allOf: [{ $ref: "#/components/schemas/Either" }, { type: array, minItems: 1 }] }

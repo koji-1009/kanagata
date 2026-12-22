@@ -42,6 +42,9 @@
 - Client: take a media type that `*/*+xml` covers (`application/soap+xml`) for a body, and those of a range written in another case (`Application/*+JSON`, `Image/*`) in lower case ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Client: send a string body named `application/*+json` as its JSON text (`"hi"`), as under any JSON type, not as it is (`hi`), which is not JSON; code that passes JSON text already encoded passes the value, or a `Blob` of the text, now ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Take parameters (`application/merge-patch+json; charset=utf-8`) for a form field whose encoding's `contentType` is a range of a suffix ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Read a schema once, however many ways references reach it, to tell a form's or a parameter's style and whether it names arrays, which took twice as long for each level of shared `allOf` ancestors ([#179](https://github.com/koji-1009/kanagata/pull/179))
+- Meet the items of two long arrays once, not for each item, which took a minute for an `allOf` of 1000 and 900 port numbers ([#179](https://github.com/koji-1009/kanagata/pull/179))
+- Count the strings of a `pattern`'s parts together before writing them out, which ran out of memory for `^(a?a?){6}(a?a?){6}$` ([#179](https://github.com/koji-1009/kanagata/pull/179))
 
 ## 1.0.1
 

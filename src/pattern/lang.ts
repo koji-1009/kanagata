@@ -30,11 +30,10 @@ function bounded(lang: Lang): Lang {
 	return lang;
 }
 
-/** Every string of `a` followed by every string of `b`. */
+/** Every string of `a` followed by every string of `b`, counted before they are written out. */
 function concat(a: Lang, b: Lang): Lang {
-	const out: Lang = [];
-	for (const x of a) for (const y of b) out.push([...x, ...y]);
-	return bounded(out);
+	if (size(a) * size(b) > MAX_VALUES) throw new NoType(true);
+	return a.flatMap((x) => b.map((y) => [...x, ...y]));
 }
 
 const EMPTY: Lang = [[]];
@@ -95,7 +94,7 @@ function wide(re: Re, cut: { past: boolean }): Lang {
 		try {
 			return f();
 		} catch {
-			// Only `bounded` throws here: past the strings kanagata writes.
+			// Only `bounded` and `concat` throw here: past the strings kanagata writes.
 			cut.past = true;
 			return past();
 		}

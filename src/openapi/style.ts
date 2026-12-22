@@ -2,6 +2,7 @@
 // multipart fields and parts, as the call names them.
 
 import { DiagError } from "../input/diag.ts";
+import type { Located } from "../input/documents.ts";
 import { child, JsonObject, type Value } from "../input/json.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
@@ -221,27 +222,34 @@ interface PartSchema {
  * Reads the schemas that apply to the value a schema is, each where it is: those its
  * references reach, the schema itself and the schemas it applies (`applied`), all but its
  * `allOf` members only `sometimes`: where they match, or their condition holds. An `if`,
- * which asks and asserts nothing, is none. `seen` holds the references it is within, so
- * that a cycle, which the conversion reports, is not followed again.
+ * which asks and asserts nothing, is none. `done` holds the schemas references reached, and
+ * whether each was read as applying `sometimes` only: one is read again only where it
+ * always applies after all, so that a cycle, which the conversion reports, is not followed
+ * again.
  */
 function eachApplied(
 	cx: Reader,
 	s: Value | undefined,
 	read: (s: JsonObject, sometimes: boolean) => void,
 	sometimes = false,
-	seen: ReadonlySet<string> = new Set(),
+	done = new Map<string, boolean>(),
 ): void {
 	if (!(s instanceof JsonObject)) return;
 	cx.refs.inOwnResource(s, () => {
-		cx.refs.pathTargets(s, seen, (t, on) =>
-			eachApplied(cx, t.value, read, sometimes, on),
-		);
+		for (const t of cx.refs.reached(s))
+			cx.refs.inTarget(t, () => {
+				const reading = cx.refs.readingOf(t);
+				const before = done.get(reading);
+				if (before === false || before === sometimes) return;
+				done.set(reading, sometimes);
+				eachApplied(cx, t.value, read, sometimes, done);
+			});
 		if (!cx.version.readsSiblings(s)) return;
 		read(s, sometimes);
 		const always = members(s, ["allOf"]);
 		for (const m of applied(s))
 			if (m !== s.get("if"))
-				eachApplied(cx, m, read, sometimes || !always.includes(m), seen);
+				eachApplied(cx, m, read, sometimes || !always.includes(m), done);
 	});
 }
 
@@ -514,27 +522,33 @@ type Kind = "scalar" | "json";
  * Whether a schema admits values of one kind only, null aside, which a form leaves out:
  * as its `type`, `enum`, `const`, references and composition say; any other schema may
  * admit both. `perItem` asks it of an array's items, not of the array: a form's field
- * sends them each. `seen` holds the references it is within, so that a cycle is not
- * followed again.
+ * sends them each. `known` holds the answer for each schema a reference reached: no, while
+ * it is asked, so that a cycle is not followed again.
  */
 function onlyKind(
 	cx: Reader,
 	s: Value | undefined,
 	kind: Kind,
 	perItem = false,
-	seen: ReadonlySet<string> = new Set(),
+	known = new Map<string, boolean>(),
 ): boolean {
 	// `false` admits no value (`items: false` past a tuple's own).
 	if (!(s instanceof JsonObject)) return s === false;
+	const target = (t: Located): boolean =>
+		cx.refs.inTarget(t, () => {
+			const reading = cx.refs.readingOf(t);
+			const before = known.get(reading);
+			if (before !== undefined) return before;
+			known.set(reading, false);
+			const is = onlyKind(cx, t.value, kind, perItem, known);
+			known.set(reading, is);
+			return is;
+		});
 	return cx.refs.inOwnResource(
 		s,
 		() =>
-			cx.refs
-				.pathTargets(s, seen, (t, on) =>
-					onlyKind(cx, t.value, kind, perItem, on),
-				)
-				.some(Boolean) ||
-			(cx.version.readsSiblings(s) && ownKind(cx, s, kind, perItem, seen)),
+			cx.refs.reached(s).some(target) ||
+			(cx.version.readsSiblings(s) && ownKind(cx, s, kind, perItem, known)),
 	);
 }
 
@@ -544,7 +558,7 @@ function ownKind(
 	s: JsonObject,
 	kind: Kind,
 	perItem: boolean,
-	seen: ReadonlySet<string>,
+	known: Map<string, boolean>,
 ): boolean {
 	const ofKind = (v: Value): boolean => v === null || kindOf(v) === kind;
 	const value = (v: Value): boolean =>
@@ -566,7 +580,7 @@ function ownKind(
 	if (Array.isArray(values) && values.every(value)) return true;
 	const constant = s.get("const");
 	if (constant !== undefined && value(constant)) return true;
-	const member = (m: Value) => onlyKind(cx, m, kind, perItem, seen);
+	const member = (m: Value) => onlyKind(cx, m, kind, perItem, known);
 	return (
 		members(s, ["allOf"]).some(member) ||
 		["anyOf", "oneOf"].some((k) => {

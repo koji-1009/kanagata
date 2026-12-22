@@ -264,9 +264,14 @@ export const absent = (key: string): Ty => ({
 export function equal(a: Ty, b: Ty, views = true): boolean {
 	if (a === b) return true;
 	const eq = (x: Ty, y: Ty) => equal(x, y, views);
-	// Both lists have the same length when their items are compared.
+	// Both lists have the same length when their items are compared. The items of a long
+	// array are one type (`array`): the same two are compared once.
 	const list = (x: Ty[], y: Ty[]) =>
-		x.length === y.length && x.every((t, i) => eq(t, y[i] as Ty));
+		x.length === y.length &&
+		x.every(
+			(t, i) =>
+				(i > 0 && t === x[i - 1] && y[i] === y[i - 1]) || eq(t, y[i] as Ty),
+		);
 	const props = (x: Prop[], y: Prop[]) =>
 		x.length === y.length &&
 		x.every((p, i) => {
