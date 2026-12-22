@@ -3,6 +3,12 @@
 export interface paths {
   "/items": {
     get: {
+      parameters: {
+        query?: {
+          /** An $anchor in the default response of another file, before the reference that reaches it. */
+          code?: Code;
+        };
+      };
       responses: {
         default: {
           content: {
@@ -58,6 +64,7 @@ export type Found = {
   page?: string[];
   raw?: number;
   depth?: 0 | 1;
+  side?: number;
   shape?: {
     side?: number;
     other?: number;

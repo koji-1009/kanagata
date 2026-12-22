@@ -3,6 +3,11 @@ info: { title: Anchors in objects named default and example, version: "1" }
 paths:
   /items:
     get:
+      parameters:
+        - name: code
+          description: An $anchor in the default response of another file, before the reference that reaches it.
+          in: query
+          schema: { $ref: "responses.yaml#code" }
       responses:
         default:
           description: The $anchor and the $dynamicRef in a default response are read.
@@ -119,6 +124,7 @@ components:
         page: { $ref: "#page" }
         raw: { $ref: "#raw" }
         depth: { $ref: "#depth" }
+        side: { $ref: "#side" }
         shape: { $ref: "#/x-shapes/default" }
 x-shapes:
   default:

@@ -2,7 +2,7 @@
 
 import { DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
-import { type Index, indexIds, isData } from "./ids.ts";
+import { type Index, indexIds, throughData } from "./ids.ts";
 import {
 	get,
 	JsonObject,
@@ -254,13 +254,8 @@ export class Documents {
 			return e as DiagError;
 		}
 		const inside = anchored ? scope : this.#within(doc, fragment, fileBase);
-		// What a $ref reaches is no data, whatever keys lead to it: in a file that is a map
-		// of responses, `default` is a name.
-		if (
-			this.#version.refSiblings &&
-			!anchored &&
-			fragment.split("/").some((token) => isData(unescapeToken(token)))
-		)
+		// Its file was indexed without it.
+		if (this.#version.refSiblings && throughData(fragment))
 			this.#indexIn(resource, value, inside);
 		return {
 			value: read,
@@ -321,9 +316,9 @@ export class Documents {
 			);
 		const ids = new Map<string, Value>();
 		for (const uri of [resource, base]) this.#inFile(uri, ids, resource);
-		if (this.#version.refSiblings) this.#indexIn(resource, doc, base);
 		this.#files.set(resource, doc);
 		this.#fileBases.set(resource, base);
+		if (this.#version.refSiblings) this.#indexIn(resource, doc, base);
 		return doc;
 	}
 
@@ -332,9 +327,20 @@ export class Documents {
 		const index = this.#ids();
 		const ids = this.#idsIn.get(resource);
 		indexIds(index, ids ?? index.ids, value, base);
-		if (ids === undefined) return;
-		const file = this.#fileOf.get(resource) as string;
-		for (const uri of ids.keys()) this.#inFile(uri, ids, file);
+		if (ids !== undefined) {
+			const file = this.#fileOf.get(resource) as string;
+			for (const uri of ids.keys()) this.#inFile(uri, ids, file);
+		}
+		this.#indexThrough(index);
+	}
+
+	/**
+	 * Indexes what the references through data reach (`Index.through`), as locating them
+	 * does, so that an `$anchor` there is found whichever reference is read first.
+	 */
+	#indexThrough(index: Index): void {
+		for (let r = index.through.pop(); r !== undefined; r = index.through.pop())
+			this.tryLocate(r.ref, r.base);
 	}
 
 	/** Notes the file a base URI is in, where none is known. */
@@ -374,11 +380,13 @@ export class Documents {
 			dynamic: new Set(),
 			resources: new Map(),
 			dynamicRefs: false,
+			through: [],
 		};
 		// A 3.0 Schema Object has none of them (`NOT_IN_30`).
 		if (this.#version.refSiblings)
 			indexIds(index, index.ids, this.root, this.documentBase);
 		this.#index = index;
+		this.#indexThrough(index);
 		return index;
 	}
 }
