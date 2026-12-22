@@ -147,15 +147,17 @@ function parseFlags(
 		binaryFormat: false,
 		help: false,
 	};
+	const isOption = (a: string) => a.startsWith("-") && a !== "-";
 	const rest = args[Symbol.iterator]();
 	for (const a of rest) {
-		const isOption = a.startsWith("-") && a !== "-";
 		const isHelp = a === "-h" || a === "--help";
-		if (isOption && !allowed.includes(a) && !isHelp)
+		if (isOption(a) && !allowed.includes(a) && !isHelp)
 			throw new Failure(`unknown option: ${a}`);
 		if (a === "-o") {
 			const path = rest.next();
-			if (path.done) throw new Failure("-o needs a path");
+			// `-o --check` would write a file named `--check`, and check nothing.
+			if (path.done || isOption(path.value))
+				throw new Failure("-o needs a path");
 			f.output = path.value;
 		} else if (a === "--check") f.check = true;
 		else if (a === "--force") f.force = true;
