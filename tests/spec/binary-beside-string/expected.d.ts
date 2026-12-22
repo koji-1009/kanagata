@@ -15,6 +15,11 @@ export interface paths {
             noString?: null;
           };
         };
+        style: {
+          "multipart/form-data": {
+            either: "image/png";
+          };
+        };
       };
       responses: {
         204: {};

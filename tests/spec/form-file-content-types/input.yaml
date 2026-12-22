@@ -1,4 +1,4 @@
-# A file sends its own type, so a field or part whose type has a Blob is not named its encoding's contentType.
+# A file that only an if says, beside an object: the encoding's contentType is named, which the object is sent in, as a file has its own type.
 openapi: 3.2.0
 info: { title: Content types of files in forms, version: "1" }
 paths:

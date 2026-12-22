@@ -1,0 +1,153 @@
+# A field or part that may be a file or something else is named its encoding's contentType, which the something else is sent in: a file keeps its own type.
+openapi: 3.2.0
+info: { title: Files or something else in forms, version: "1" }
+paths:
+  /fields:
+    post:
+      description: No name for the note, the meta, the line and the state, whose type is the default, nor for the pictures, which are files only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                table: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }] }
+                tables: { type: array, items: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }] } }
+                size: { type: [string, integer], contentMediaType: image/png }
+                note: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }] }
+                meta: { anyOf: [{ type: object }, { $ref: "#/components/schemas/Png" }] }
+                picture: { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: array, items: { $ref: "#/components/schemas/Png" } }] }
+                nullable: { type: [string, "null"], contentMediaType: image/png }
+                inIf: { type: array, items: { if: { $ref: "#/components/schemas/Png" }, then: true, else: { type: "null" } } }
+                rows: { type: array, items: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }, { type: "null" }] } }
+                one: { type: array, prefixItems: [{ $ref: "#/components/schemas/Png" }, false, { type: string }], items: { type: string } }
+                line: { type: array, prefixItems: [{ type: string }, false], items: { type: object } }
+                state: { enum: [on, off, null] }
+            encoding:
+              table: { contentType: text/csv }
+              tables: { contentType: text/csv }
+              size: { contentType: image/png }
+              note: { contentType: text/plain }
+              meta: { contentType: application/json }
+              picture: { contentType: "image/png, image/jpeg" }
+              nullable: { contentType: image/png }
+              inIf: { contentType: image/png }
+              rows: { contentType: text/csv }
+              one: { contentType: image/png }
+              line: { contentType: text/plain }
+              state: { contentType: text/plain }
+      responses: { "204": { description: ok } }
+  /members:
+    post:
+      description: The source is a file in one of the forms and text in the other, the picture a file in the form that has it.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - type: object
+                  required: [source, picture]
+                  properties:
+                    source: { $ref: "#/components/schemas/Png" }
+                    picture: { if: { $ref: "#/components/schemas/Png" }, then: true, else: false }
+                - { type: object, required: [source], properties: { source: { type: string } } }
+            encoding: { source: { contentType: text/csv }, picture: { contentType: image/png } }
+          multipart/mixed:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Named"
+                - type: object
+                  properties:
+                    source: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }] }
+                    picture: { if: { $ref: "#/components/schemas/Png" }, then: true, else: false }
+            encoding: { source: { contentType: text/csv }, picture: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+  /url-encoded:
+    post:
+      description: A file is text here, whose type is not named, but for one beside an object's.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                file: { $ref: "#/components/schemas/Png" }
+                xml: { anyOf: [{ type: object }, { type: string, contentMediaType: image/png }] }
+                json: { anyOf: [{ type: object }, { type: string, contentMediaType: image/png }] }
+            encoding:
+              file: { contentType: image/png }
+              xml: { contentType: application/xml }
+              json: { contentType: application/json }
+      responses: { "204": { description: ok } }
+  /parts:
+    post:
+      description: An itemEncoding is for the texts beside the files, but for objects, which are JSON by default.
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema: { type: array, minItems: 2, prefixItems: [{ type: string }, { $ref: "#/components/schemas/Png" }], items: false }
+            itemEncoding: { contentType: text/csv }
+          multipart/related:
+            schema: { type: array, minItems: 2, prefixItems: [{ type: object }, { $ref: "#/components/schemas/Png" }], items: false }
+            itemEncoding: { contentType: application/json }
+          multipart/x-either:
+            schema: { type: array, items: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }] } }
+            prefixEncoding: [{ contentType: text/csv }]
+            itemEncoding: { contentType: text/html }
+          multipart/x-files:
+            schema: { type: [array, "null"], items: { if: { $ref: "#/components/schemas/Png" }, then: true, else: false } }
+            itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /nulls:
+    post:
+      description: A null is left out of a form, but is a part by position, which is JSON by default.
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: array
+              minItems: 4
+              prefixItems:
+                - { type: [object, "null"] }
+                - { type: [string, "null"] }
+                - { type: [string, "null"], contentMediaType: image/png }
+                - { type: "null" }
+              items: false
+            prefixEncoding:
+              - { contentType: application/json }
+              - { contentType: text/plain }
+              - { contentType: image/png }
+              - { contentType: text/csv }
+      responses: { "204": { description: ok } }
+  /ends:
+    post:
+      description: Nothing is past a position that takes nothing, so nothing there is a file or is named a type.
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              anyOf:
+                - { type: array, minItems: 1, items: { type: string } }
+                - { type: array, prefixItems: [false], items: { if: { $ref: "#/components/schemas/Png" }, then: true, else: false } }
+            prefixEncoding: [{ contentType: text/csv }, { contentType: text/csv }]
+            itemEncoding: { contentType: text/html }
+          multipart/related:
+            schema: { type: array, prefixItems: [{ $ref: "#/components/schemas/Png" }, false, { type: string }], items: { type: string } }
+            itemEncoding: { contentType: image/png }
+          multipart/x-default:
+            schema:
+              anyOf:
+                - { type: array, minItems: 1, items: { type: string } }
+                - { type: array, prefixItems: [false], items: { type: object } }
+            prefixEncoding: [{ contentType: text/plain }, { contentType: text/plain }]
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    Named: { type: object, properties: { name: { type: string } } }

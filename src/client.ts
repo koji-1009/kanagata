@@ -150,7 +150,7 @@ type ReadonlyParts<E> = E extends {
 
 /**
  * A form's fields, those E declares a content type for that is not JSON as the text of
- * that type (`string`, `string[]` for an array, whose items it applies to each).
+ * that type (`string`, `string[]` for an array, whose items it applies to each), or a file.
  */
 type FormText<T, E> = E extends string
 	? T
@@ -212,16 +212,23 @@ type Trim<S> = S extends ` ${infer R}` | `${infer R} ` ? Trim<R> : S;
  * The text of a field's value: `string`, for an array each item's; undefined and null
  * as they are, and anything (an untyped field) as it is.
  */
-type TextOf<V, One = false> = unknown extends V
-	? V
-	: Extract<V, undefined | null> | TextItem<NonNullable<V>, One>;
+type TextOf<V, One = false> = unknown extends V ? V : TextOrNone<V, One>;
 
-/** A value's text: an array's items each (a form field by name), or, `One` (a part by position), one string. */
-type TextItem<V, One> = One extends true
-	? string
-	: V extends readonly unknown[]
-		? string[]
-		: string;
+/** `TextItem`, undefined and null as they are, which a form leaves out, in an array too. */
+type TextOrNone<V, One> =
+	Extract<V, undefined | null> | TextItem<NonNullable<V>, One>;
+
+/**
+ * A value's text: an array's items each (a form field by name), or, `One` (a part by
+ * position), one string. A file stays a Blob, which is sent in its own type.
+ */
+type TextItem<V, One> = V extends Blob
+	? V
+	: One extends true
+		? string
+		: V extends readonly (infer I)[]
+			? TextOrNone<I, true>[]
+			: string;
 
 /**
  * The styles and content types a form body of media type K declares for its fields,
