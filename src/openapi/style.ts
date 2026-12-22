@@ -197,7 +197,18 @@ function formStyle(
 		const [props, closed] = formProperties(cx, m.get("schema"));
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
-			const scalar = says(cx, schemas, (s) => onlyKinds(cx, s, SCALAR));
+			// Whether the field is of these kinds only, or, `perItem`, each item of an array: as
+			// its type says. One the type does not say (a `then` names it, or it is not sent) is
+			// as its schemas say, which also say what strings of a URL-encoded body are bytes.
+			const only = (kinds: readonly Kind[], perItem = false): boolean => {
+				const say = (of: readonly Kind[]) =>
+					says(cx, schemas, (s) => onlyKinds(cx, s, of, perItem));
+				const typed = fieldKinds(ty, name, perItem);
+				if (typed === undefined) return say(kinds);
+				const text = form && say(["bytes"]) ? "bytes" : "scalar";
+				return typed.every((k) => kinds.includes(k === "scalar" ? text : k));
+			};
+			const scalar = only(SCALAR);
 			const enc = named.find(([n]) => n === name)?.[1];
 			if (enc === undefined) return { name, scalar };
 			const eNameAt = child(eAt, name);
@@ -217,16 +228,8 @@ function formStyle(
 					: { name, scalar, literal };
 			}
 			if (contentType === undefined) return { name, scalar };
-			const said = (kinds: readonly Kind[]) =>
-				says(cx, schemas, (s) => onlyKinds(cx, s, kinds, true));
-			// A field its type does not say (a `then` names it, or it is not sent) is as its
-			// schemas say, which also say what strings of a URL-encoded body are bytes.
-			const typed = fieldKinds(ty, name);
-			const text: Kind = form && said(["bytes"]) ? "bytes" : "scalar";
 			const media = fieldMedia(contentType, !form, (kinds) =>
-				typed === undefined
-					? said(kinds)
-					: typed.every((k) => kinds.includes(k === "scalar" ? text : k)),
+				only(kinds, true),
 			);
 			return media === undefined ? { name, scalar } : { name, scalar, media };
 		};

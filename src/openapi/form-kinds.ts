@@ -140,15 +140,15 @@ const OPEN: ReadonlySet<Ty["kind"]> = new Set([
 	"nonNullish",
 ]);
 
-/** What a form writes these kinds as. */
-const written = (kinds: Iterable<Said | `${Said}[]`>): Kind[] =>
-	Array.from(kinds, (k) => WRITTEN[k.replace("[]", "") as Said]);
-
 /**
- * What a form writes its property `key` as, or each item of one that is an array; a null
- * is left out. undefined where the type does not say the property.
+ * What a form writes its property `key` as: the field, or, `perItem`, each item of one that
+ * is an array. A null is left out. undefined where the type does not say the property.
  */
-export function fieldKinds(form: FormType, key: string): Kind[] | undefined {
+export function fieldKinds(
+	form: FormType,
+	key: string,
+	perItem: boolean,
+): Kind[] | undefined {
 	const { whole, component } = form;
 	let said = false;
 	const kinds = through(whole, component, (m) => {
@@ -159,9 +159,11 @@ export function fieldKinds(form: FormType, key: string): Kind[] | undefined {
 		return OPEN.has(m.kind) ? ANY_FIELD : NONE;
 	});
 	if (!said) return undefined;
-	return written(
-		[...kinds].filter((k) => k !== "unsaid" && k !== "null" && k !== "null[]"),
-	);
+	return [...kinds].flatMap((k) => {
+		const kind = k.replace("[]", "") as Said | "unsaid";
+		if (kind !== k && !perItem) return ["json"];
+		return kind === "unsaid" || kind === "null" ? [] : [WRITTEN[kind]];
+	});
 }
 
 /** What a multipart array writes its parts from position `from` to `to` as, a null as JSON. */
@@ -169,11 +171,10 @@ export function partKinds(form: FormType, from: number, to: number): Kind[] {
 	const { whole, item, component } = form;
 	const parts: Ty =
 		item === undefined ? whole : { kind: "inter", items: [whole, array(item)] };
-	return written(
-		through(parts, component, (m) => {
-			if (m.kind === "array" || m.kind === "tuple")
-				return itemKinds(m, component, from, to);
-			return m.kind === "unknown" || m.kind === "nonNullish" ? ANY : NONE;
-		}) as ReadonlySet<Said>,
-	);
+	const kinds = through(parts, component, (m) => {
+		if (m.kind === "array" || m.kind === "tuple")
+			return itemKinds(m, component, from, to);
+		return m.kind === "unknown" || m.kind === "nonNullish" ? ANY : NONE;
+	});
+	return [...kinds].map((k) => WRITTEN[k as Said]);
 }

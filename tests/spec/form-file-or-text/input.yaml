@@ -77,6 +77,8 @@ paths:
                 file: { $ref: "#/components/schemas/Png" }
                 xml: { anyOf: [{ type: object }, { type: string, contentMediaType: image/png }] }
                 json: { anyOf: [{ type: object }, { type: string, contentMediaType: image/png }] }
+                scans: { type: array, prefixItems: [{ $ref: "#/components/schemas/Png" }], items: false }
+                list: { type: array }
                 tags: { type: array, items: { type: string } }
                 line: { type: array, prefixItems: [{ type: string }, false], items: { type: object } }
                 row: { type: array, prefixItems: [{ type: string }], items: { type: object } }
@@ -85,6 +87,8 @@ paths:
               file: { contentType: image/png }
               xml: { contentType: application/xml }
               json: { contentType: application/json }
+              scans: { contentType: image/png }
+              list: { contentType: image/png }
               tags: { contentType: text/plain }
               line: { contentType: text/plain }
               row: { contentType: text/plain }

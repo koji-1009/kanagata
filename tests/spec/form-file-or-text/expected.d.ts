@@ -74,6 +74,8 @@ export interface paths {
             file?: Png;
             xml?: Record<string, unknown> | string;
             json?: Record<string, unknown> | string;
+            scans?: [] | [Png];
+            list?: unknown[];
             tags?: string[];
             line?: [] | [string];
             row?: [] | [string, ...Record<string, unknown>[]];
@@ -84,6 +86,7 @@ export interface paths {
           "application/x-www-form-urlencoded": {
             xml: "application/xml";
             json: "application/json";
+            list: "image/png";
             row: "text/plain";
           };
         };

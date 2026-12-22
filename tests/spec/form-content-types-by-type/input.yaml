@@ -1,4 +1,4 @@
-# A field or part is named its encoding's contentType by what its type may be, with the components it refers to.
+# A field or part is named its encoding's contentType or style by what its type may be, with the components it refers to.
 openapi: 3.2.0
 info: { title: Content types by type, version: "1" }
 paths:
@@ -92,6 +92,24 @@ paths:
           application/x-www-form-urlencoded:
             schema: { type: object, properties: { tags: { items: { type: string } }, note: { $ref: "#/components/schemas/Text" } } }
             encoding: { tags: { contentType: text/plain }, note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /styles:
+    post:
+      description: The url is text, or an object where the form does not name it; the page is a number or text, neither of which has a style.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Link" }, { type: object, additionalProperties: { type: object } }] }
+            encoding: { url: { style: deepObject } }
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { page: { description: A number or a token. } }
+              anyOf:
+                - { type: object, properties: { page: { type: integer } } }
+                - { type: object, properties: { page: { type: string } } }
+            encoding: { page: { style: form, explode: false } }
       responses: { "204": { description: ok } }
   /not-in-the-type:
     post:

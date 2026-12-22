@@ -121,6 +121,33 @@ export interface paths {
       };
     };
   };
+  "/styles": {
+    /** The url is text, or an object where the form does not name it; the page is a number or text, neither of which has a style. */
+    post: {
+      requestBody: {
+        content: {
+          "application/x-www-form-urlencoded": Link | {
+            [key: string]: Record<string, unknown>;
+          };
+          "multipart/form-data": {
+            /** A number or a token. */
+            page?: number;
+          } | {
+            /** A number or a token. */
+            page?: string;
+          };
+        };
+        style: {
+          "application/x-www-form-urlencoded": {
+            url: "deepObject";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
   "/not-in-the-type": {
     /** The id is not sent, and only a condition names the reason; their schemas say what they are. */
     post: {
