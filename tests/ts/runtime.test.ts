@@ -880,6 +880,18 @@ test("a range of a suffix (application/*+json) covers the media types that end i
 		"application/merge-patch+json",
 	);
 	assert.equal(await named.text(), '{"a":1}');
+	// Every media type it covers is JSON, so a string is a JSON value under the range too.
+	await client(rec).post("/a", { body: "hi", contentType });
+	const ranged = rec.request(5);
+	assert.equal(ranged.headers.get("content-type"), null);
+	assert.equal(await ranged.text(), '"hi"');
+});
+
+test("a * in a media type's parameters makes it no range", async () => {
+	const rec = recorder();
+	const contentType = 'application/json; profile="*"';
+	await client(rec).post("/a", { body: { a: 1 }, contentType });
+	assert.equal(rec.request(0).headers.get("content-type"), contentType);
 });
 
 test("contentType: an object body is URL-encoded", async () => {

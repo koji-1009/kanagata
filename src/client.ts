@@ -864,7 +864,7 @@ async function encodeBody(
 	// A range (`*/*`, `application/*`, `text/*`) names no media type, so it sets no
 	// content-type: a raw body (a string too) carries its own, a value goes as
 	// application/json, each where the range covers it, and with none otherwise.
-	const wildcard = requested?.includes("*") === true;
+	const wildcard = requested !== undefined && essence(requested).includes("*");
 	const covered = (t: string) => !wildcard || covers(requested as string, t);
 	const contentType = wildcard ? undefined : requested;
 	const type = contentType === undefined ? undefined : essence(contentType);
@@ -954,7 +954,8 @@ async function encodeBody(
 		return urlEncode(fields(type), formats, style);
 	}
 	// A JSON body is the JSON text of the value, a string included; other bodies are sent as they are.
-	const json = type === undefined ? !wildcard : isJsonMedia(type);
+	// Every type a range such as `application/*+json` covers is JSON.
+	const json = requested === undefined || isJsonMedia(requested);
 	if (raw && !(json && typeof value === "string")) {
 		set(contentType);
 		const own = ownType(value);
