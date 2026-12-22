@@ -5,7 +5,7 @@ import { SCHEMA_PREFIX } from "../input/components.ts";
 import { DiagError } from "../input/diag.ts";
 import type { Located } from "../input/documents.ts";
 import { child, JsonObject, unescapeToken, type Value } from "../input/json.ts";
-import { DATA, REFS } from "../input/vocab.ts";
+import { DATA, NAME_MAPS, REFS } from "../input/vocab.ts";
 import { ref, type Ty } from "../ty/ty.ts";
 import { binaryAt } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
@@ -140,9 +140,9 @@ function dynamicNames(
 	seen: Set<string>,
 ): Set<string> {
 	const out = new Set<string>();
-	const walk = (x: Value, base: string): void => {
+	const walk = (x: Value, base: string, names: boolean): void => {
 		if (Array.isArray(x)) {
-			for (const y of x) walk(y, base);
+			for (const y of x) walk(y, base, false);
 			return;
 		}
 		if (!(x instanceof JsonObject)) return;
@@ -155,12 +155,14 @@ function dynamicNames(
 				out.add(new URL(target.uri).hash.slice(1));
 			if (!seen.has(target.uri)) {
 				seen.add(target.uri);
-				walk(target.value, target.base);
+				walk(target.value, target.base, false);
 			}
 		}
-		for (const [k, y] of x.entries) if (!DATA.has(k)) walk(y, here);
+		// A key that is a name (in `properties`, `$defs`, …) is not a keyword.
+		for (const [k, y] of x.entries)
+			if (names || !DATA.has(k)) walk(y, here, !names && NAME_MAPS.includes(k));
 	};
-	walk(v, base);
+	walk(v, base, false);
 	return out;
 }
 

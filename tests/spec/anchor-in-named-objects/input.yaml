@@ -1,0 +1,100 @@
+openapi: 3.2.0
+info: { title: Anchors in objects named default and example, version: "1" }
+paths:
+  /items:
+    get:
+      responses:
+        default:
+          description: The $anchor and the $dynamicRef in a default response are read.
+          content:
+            application/json:
+              schema:
+                $anchor: result
+                oneOf:
+                  - $dynamicRef: "#item"
+                  - type: string
+components:
+  examples:
+    sort:
+      summary: An example's value is data, so the $anchor in it names nothing.
+      value: { $anchor: sort, type: integer }
+  parameters:
+    default:
+      name: sort
+      in: query
+      schema: { $anchor: sort, enum: [name, date] }
+  headers:
+    example:
+      schema: { $anchor: total, type: integer }
+  requestBodies:
+    default:
+      content:
+        multipart/form-data:
+          schema:
+            $anchor: upload
+            type: object
+            properties:
+              default: { type: boolean }
+          encoding:
+            default:
+              headers:
+                X-Checked:
+                  schema: { $anchor: checked, type: boolean }
+  responses:
+    default:
+      description: A problem
+      content:
+        application/json:
+          schema:
+            $anchor: problem
+            type: object
+            properties:
+              title: { type: string }
+  callbacks:
+    default:
+      "{$request.body#/url}":
+        post:
+          requestBody:
+            content:
+              application/json:
+                schema:
+                  $anchor: event
+                  type: object
+                  properties:
+                    id: { type: string }
+          responses:
+            "200": { description: Received }
+  pathItems:
+    example:
+      get:
+        parameters:
+          - name: id
+            in: query
+            schema: { $anchor: id, type: string }
+        responses:
+          "200": { description: An item }
+  mediaTypes:
+    default:
+      schema:
+        $anchor: page
+        type: array
+        items: { type: string }
+  schemas:
+    Item:
+      $dynamicAnchor: item
+      type: object
+      properties:
+        name: { type: string }
+    Found:
+      description: $refs to an $anchor in objects named default or example, in every map of names that hold schemas.
+      type: object
+      properties:
+        result: { $ref: "#result" }
+        sort: { $ref: "#sort" }
+        total: { $ref: "#total" }
+        upload: { $ref: "#upload" }
+        checked: { $ref: "#checked" }
+        problem: { $ref: "#problem" }
+        event: { $ref: "#event" }
+        id: { $ref: "#id" }
+        page: { $ref: "#page" }

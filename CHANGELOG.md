@@ -12,6 +12,8 @@
 - YAML: read a document that declares `%YAML 1.1` as YAML 1.2, as YAML 1.2 says, so `on` and `2020-01-01` are strings there too ([#166](https://github.com/koji-1009/kanagata/pull/166))
 - YAML: warn of a tag or directive that is not read (`!include`), and read a value tagged `!!binary`, `!!timestamp` or `!!set` as it is written, not as another value or with a crash ([#166](https://github.com/koji-1009/kanagata/pull/166))
 - YAML: read a JSON number past the range of a double (`1e400`) as in JSON instead of reporting it ([#166](https://github.com/koji-1009/kanagata/pull/166))
+- Find the `$anchor`s and `$id`s in the `default` response, and in any response, parameter, request body, header, callback, path item or media type named as a keyword whose value is data (`default`, `example`, `examples`, `const`, `enum`) ([#167](https://github.com/koji-1009/kanagata/pull/167))
+- Write out a schema whose `$dynamicRef` reaches another `$dynamicAnchor` from where it is used also where it is in a property with such a name ([#167](https://github.com/koji-1009/kanagata/pull/167))
 
 ## 1.0.1
 
