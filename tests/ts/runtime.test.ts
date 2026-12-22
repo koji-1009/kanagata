@@ -2052,6 +2052,22 @@ test("an array body for a sequential media type is sent as its values (OpenAPI 3
 		name: "TypeError",
 		message: 'a application/jsonl body must be an array: {"a":1}',
 	});
+	// Only data has lines: in another field, what follows a line break would be a field, or
+	// an event, of its own.
+	for (const [field, value] of [
+		["event", "note\ndata: other"],
+		["event", "note\r"],
+		["id", "7\n\ndata: other"],
+		["retry", "1\nid: 8"],
+	] as const)
+		await assert.rejects(
+			send("text/event-stream", [{ data: "x", [field]: value }]),
+			{
+				name: "TypeError",
+				message: `an event's ${field} cannot have a line break: ${JSON.stringify(value)}`,
+			},
+		);
+	assert.equal(rec.requests.length, 4);
 });
 
 test("cookie parameters are sent in the cookie header", async () => {

@@ -943,7 +943,8 @@ async function encodeBody(
 
 /**
  * One value of a sequential media type: a JSON line, a JSON text sequence's record, or a
- * server-sent event from its fields (`event`, `id`, `retry`, and `data`, a line each).
+ * server-sent event from its fields (`event`, `id`, `retry`, and `data`, a line each). Only
+ * `data` can have more lines: in the others, the next would be a field of its own.
  */
 function sequenceItem(type: string, item: unknown): string {
 	if (type !== "text/event-stream")
@@ -951,7 +952,14 @@ function sequenceItem(type: string, item: unknown): string {
 	const event = item as Partial<Record<keyof ServerSentEvent, unknown>>;
 	const lines = (["event", "id", "retry"] as const)
 		.filter((k) => event[k] != null)
-		.map((k) => `${k}: ${String(event[k])}`);
+		.map((k) => {
+			const text = String(event[k]);
+			if (/[\r\n]/.test(text))
+				throw new TypeError(
+					`an event's ${k} cannot have a line break: ${JSON.stringify(text)}`,
+				);
+			return `${k}: ${text}`;
+		});
 	for (const line of String(event.data ?? "").split(/\r\n|\r|\n/))
 		lines.push(`data: ${line}`);
 	return `${lines.join("\n")}\n\n`;
