@@ -644,6 +644,36 @@ test("the items of two long arrays that meet are one type, met once", () => {
 	);
 });
 
+test("thousands of references through a schema named default are read one after the other", () => {
+	const n = 5000;
+	const at = "#/components/schemas/default/properties";
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: {
+				schemas: {
+					default: {
+						type: "object",
+						properties: Object.fromEntries(
+							Array.from({ length: n }, (_, i) => [
+								`p${i}`,
+								{ type: "string" },
+							]),
+						),
+					},
+					...Object.fromEntries(
+						Array.from({ length: n }, (_, i) => [
+							`U${i}`,
+							{ $ref: `${at}/p${i}` },
+						]),
+					),
+				},
+			},
+		}),
+	);
+	assert.ok(code.includes(`export type U${n - 1} = string;`));
+});
+
 test("a schema of a form or a parameter that references reach in many ways is read once", () => {
 	// Read once for each way, the last of these is read 2^20 times.
 	const n = 20;
@@ -682,6 +712,28 @@ test("a schema of a form or a parameter that references reach in many ways is re
 		}),
 	);
 	assert.ok(code.includes('file: "text/csv";'));
+});
+
+test("whether a schema names arrays is read once, however many ways references reach it", () => {
+	// Read once for each way, the last of these is read 2^22 times.
+	const n = 22;
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: {
+				schemas: {
+					...Object.fromEntries(
+						Array.from({ length: n }, (_, i) => {
+							const next = { $ref: `#/components/schemas/L${i + 1}` };
+							return [`L${i}`, { allOf: [next, { allOf: [next] }] }];
+						}),
+					),
+					[`L${n}`]: { type: "string" },
+				},
+			},
+		}),
+	);
+	assert.ok(code.includes("export type L0 = L1;"));
 });
 
 test("a bound uniqueItems gives past 9999 items is not typed, with a note at uniqueItems", () => {

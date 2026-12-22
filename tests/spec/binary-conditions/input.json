@@ -17,7 +17,11 @@
                   "alone": { "enum": ["none", "all"], "then": { "type": "string", "contentMediaType": "image/png" } },
                   "both": { "allOf": [{ "type": "string" }, { "type": "string", "contentMediaType": "image/png" }] },
                   "beside": { "$ref": "#/components/schemas/Text", "type": "string", "contentMediaType": "image/png" },
-                  "either": { "type": "string", "anyOf": [{ "type": "string", "contentMediaType": "image/png" }, { "const": "none" }] }
+                  "either": { "type": "string", "anyOf": [{ "type": "string", "contentMediaType": "image/png" }, { "const": "none" }] },
+                  "nullable": { "$ref": "#/components/schemas/Nullable", "anyOf": [{ "type": "string", "contentMediaType": "image/png" }, { "type": "null" }] },
+                  "ignored": { "type": "string", "if": { "maxLength": 3 }, "then": { "type": "string", "contentMediaType": "image/png" } },
+                  "never": { "type": "string", "if": false, "then": { "type": "string", "contentMediaType": "image/png" } },
+                  "always": { "type": "string", "if": true, "else": { "type": "string", "contentMediaType": "image/png" } }
                 }
               },
               "encoding": {
@@ -27,8 +31,25 @@
                 "alone": { "contentType": "image/png" },
                 "both": { "contentType": "image/png" },
                 "beside": { "contentType": "image/png" },
-                "either": { "contentType": "image/png" }
+                "either": { "contentType": "image/png" },
+                "nullable": { "contentType": "image/png" },
+                "ignored": { "contentType": "image/png" },
+                "never": { "contentType": "image/png" },
+                "always": { "contentType": "image/png" }
               }
+            }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      },
+      "put": {
+        "description": "A member's condition on a value the form around it declares.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": { "$ref": "#/components/schemas/Source" },
+              "encoding": { "file": { "contentType": "image/png" } }
             }
           }
         },
@@ -44,7 +65,19 @@
         "then": { "required": ["url"], "properties": { "url": { "type": "string" } } },
         "else": { "type": "string", "contentMediaType": "image/png" }
       },
-      "Text": { "type": "string" }
+      "Text": { "type": "string" },
+      "Nullable": { "type": ["string", "null"] },
+      "Source": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "enum": ["file", "url"] } },
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "file" } } },
+            "then": { "required": ["file"], "properties": { "file": { "type": "string", "contentMediaType": "image/png" } } }
+          }
+        ]
+      }
     }
   }
 }

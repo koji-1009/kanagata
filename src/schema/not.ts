@@ -7,7 +7,7 @@
 // keywords where they say (`accepts`, in accepts.ts).
 
 import { get, JsonObject, stringsIn, type Value } from "../input/json.ts";
-import { REFS } from "../input/vocab.ts";
+import { members, REFS } from "../input/vocab.ts";
 import { inter, union } from "../ty/algebra.ts";
 import { literal } from "../ty/literal.ts";
 import {
@@ -27,7 +27,7 @@ import {
 import { isValueKind, KIND_TY } from "../ty/value-kinds.ts";
 import { accepts, idle, listed, sameValue } from "./accepts.ts";
 import type { Ctx, Reader } from "./ctx.ts";
-import { leftOutKeys } from "./keys.ts";
+import { dependent, leftOutKeys } from "./keys.ts";
 import { count } from "./number.ts";
 
 /** The keywords of a schema that say which values are valid (see `idle`). */
@@ -165,6 +165,36 @@ export function refuted(
 					terms.push(leaves(cx, cond, k, x, parents, seen, here));
 		return terms.every((t) => t !== undefined) ? union(terms) : undefined;
 	});
+}
+
+/**
+ * The schemas a schema's type is built of for the same value, but an `if`, which only asks:
+ * its members, its dependent schemas, and `then` and `else`, each where it is read
+ * (`conditionalParts`). `around` holds the schemas around it (`Ctx.around`).
+ */
+export function asserting(
+	cx: Ctx,
+	s: JsonObject,
+	around: readonly JsonObject[],
+): Value[] {
+	return [...members(s), ...chosen(cx, s, around), ...dependent(s)];
+}
+
+/** `then` and `else`, but one that applies never or that no type says. */
+function chosen(
+	cx: Ctx,
+	s: JsonObject,
+	around: readonly JsonObject[],
+): Value[] {
+	const cond = s.get("if");
+	if (cond === undefined) return [];
+	const otherwise = s.get("else") ?? true;
+	const left = refuted(cx, cond, [s, ...around]);
+	if (left === undefined && otherwise === true) return [];
+	return [
+		cond === false ? true : (s.get("then") ?? true),
+		left === NEVER ? true : otherwise,
+	];
 }
 
 /** What one keyword of a schema leaves (see `refuted`), where it is said. */

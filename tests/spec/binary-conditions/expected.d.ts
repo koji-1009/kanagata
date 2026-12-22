@@ -2,6 +2,22 @@
 
 export interface paths {
   "/pictures": {
+    /** A member's condition on a value the form around it declares. */
+    put: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            kind: "file";
+            file: Blob;
+          } | {
+            kind: "url";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
     post: {
       requestBody: {
         content: {
@@ -15,11 +31,18 @@ export interface paths {
             both?: Blob;
             beside?: Blob;
             either?: Blob | "none";
+            nullable?: Blob | Nullable & null;
+            ignored?: string;
+            never?: string;
+            always?: string;
           };
         };
         style: {
           "multipart/form-data": {
             alone: "image/png";
+            ignored: "image/png";
+            never: "image/png";
+            always: "image/png";
           };
         };
       };
@@ -35,6 +58,8 @@ export interface operations {}
 export interface schemas {
   Picture: Picture;
   Text: Text;
+  Nullable: Nullable;
+  Source: Source;
 }
 
 /** A picture, or where one is. */
@@ -43,3 +68,12 @@ export type Picture = {
 } | string;
 
 export type Text = string;
+
+export type Nullable = string | null;
+
+export type Source = {
+  kind: "file";
+  file: string;
+} | {
+  kind: "url";
+};

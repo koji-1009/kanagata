@@ -1,0 +1,5 @@
+links: { $anchor: tag, type: string }
+const:
+  type: object
+  properties:
+    parent: { $ref: "#/const" }

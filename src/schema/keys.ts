@@ -97,22 +97,8 @@ function applied(s: Value): Value[] {
 	return [...members(s), ...branches(s), ...dependent(s)];
 }
 
-/**
- * The schemas that say what the value a schema is may be: `applied`, but an `if`, which
- * only asks, and a `then` or `else` without one, which apply never.
- */
-export function asserting(s: JsonObject): Value[] {
-	const chosen =
-		s.get("if") === undefined ? [] : [s.get("then"), s.get("else")];
-	return [
-		...members(s),
-		...chosen.filter((b) => b !== undefined),
-		...dependent(s),
-	];
-}
-
 /** The schemas of `dependentSchemas`. */
-function dependent(s: Value): Value[] {
+export function dependent(s: Value): Value[] {
 	const ds = get(s, "dependentSchemas");
 	return ds instanceof JsonObject ? ds.entries.map(([, d]) => d) : [];
 }

@@ -2,37 +2,43 @@
 
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
-import type { RawPosition, Reader } from "./ctx.ts";
-import { asserting } from "./keys.ts";
+import type { Ctx, RawPosition, Reader } from "./ctx.ts";
+import { asserting } from "./not.ts";
 
 /**
  * Whether a schema has bytes where it is: a binary string as a body or a part, or a
  * part that is one for a multipart body; through `$ref`, composition and conditions too.
+ * `around` holds the schemas around it (`Ctx.around`).
  */
 export function binaryAt(
-	cx: Reader,
+	cx: Ctx,
 	v: Value,
 	pos: RawPosition,
+	around: readonly JsonObject[] = [],
 	seen = new Set<string>(),
 ): boolean {
 	if (!(v instanceof JsonObject)) return false;
-	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, seen));
+	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, around, seen));
 }
 
 function bytesIn(
-	cx: Reader,
+	cx: Ctx,
 	v: JsonObject,
 	pos: RawPosition,
+	around: readonly JsonObject[],
 	seen: Set<string>,
 ): boolean {
+	const siblings = cx.version.readsSiblings(v);
+	const inside = siblings ? [...around, v] : around;
 	if (
 		cx.refs
-			.eachTarget(v, seen, (t) => binaryAt(cx, t.value, pos, seen))
+			.eachTarget(v, seen, (t) => binaryAt(cx, t.value, pos, inside, seen))
 			.some(Boolean)
 	)
 		return true;
-	if (!cx.version.readsSiblings(v)) return false;
-	if (asserting(v).some((m) => binaryAt(cx, m, pos, seen))) return true;
+	if (!siblings) return false;
+	if (asserting(cx, v, around).some((m) => binaryAt(cx, m, pos, inside, seen)))
+		return true;
 	const prefix = v.get("prefixItems");
 	// The items of a part by name, or of a multipart body that is an array, are parts.
 	const items = [v.get("items"), ...(Array.isArray(prefix) ? prefix : [])];
@@ -44,8 +50,8 @@ function bytesIn(
 				...(props instanceof JsonObject ? props.entries.map(([, s]) => s) : []),
 				...(pp instanceof JsonObject ? pp.entries.map(([, s]) => s) : []),
 				v.get("additionalProperties"),
-			].some((s) => s !== undefined && binaryAt(cx, s, "part", seen)) ||
-			items.some((s) => s !== undefined && binaryAt(cx, s, "item", seen))
+			].some((s) => s !== undefined && binaryAt(cx, s, "part", [], seen)) ||
+			items.some((s) => s !== undefined && binaryAt(cx, s, "item", [], seen))
 		);
 	}
 	const t = v.get("type");
@@ -55,7 +61,9 @@ function bytesIn(
 	)
 		return true;
 	if (pos !== "part") return false;
-	return items.some((s) => s !== undefined && binaryAt(cx, s, "part", seen));
+	return items.some(
+		(s) => s !== undefined && binaryAt(cx, s, "part", [], seen),
+	);
 }
 
 /**

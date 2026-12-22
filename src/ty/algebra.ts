@@ -174,18 +174,16 @@ export function inter(items: Ty[]): Ty {
 }
 
 /**
- * A `Blob` is a string's bytes, so it meets the types of strings next to it as itself,
- * and a union with one meets the others member by member: `string & (Blob | "none")` is
- * `Blob | "none"`. TypeScript reads `string & Blob` as a type no value is of. undefined
+ * A `Blob` is a string's bytes, so it meets the types next to it that admit strings as
+ * itself, and a union with one meets the others member by member: `string & (Blob | "none")`
+ * is `Blob | "none"`. TypeScript reads `string & Blob` as a type no value is of. undefined
  * without one.
  */
 function meetBytes(items: Ty[]): Ty | undefined {
 	const isBlob = (t: Ty): boolean => t.kind === "blob";
 	const blob = items.find(isBlob);
 	if (blob !== undefined) {
-		const others = items.filter(
-			(t) => kindSet(t)?.every((k) => k === "string") !== true,
-		);
+		const others = items.filter((t) => kindSet(t)?.includes("string") !== true);
 		return others.length === items.length - 1
 			? undefined
 			: inter([...others, blob]);

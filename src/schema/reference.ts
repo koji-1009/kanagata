@@ -73,7 +73,11 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 	const here = cx.here;
 	if (here !== undefined) {
 		const located = locate();
-		if (cx.refs.inTarget(located, () => binaryAt(cx, located.value, here)))
+		if (
+			cx.refs.inTarget(located, () =>
+				binaryAt(cx, located.value, here, cx.around),
+			)
+		)
 			return expand(cx, located, cx.components.key(located.value));
 	}
 	if (

@@ -336,12 +336,19 @@ export class Documents {
 
 	/**
 	 * Indexes what the references through data reach (`Index.through`), as locating them
-	 * does, so that an `$anchor` there is found whichever reference is read first.
+	 * does, so that an `$anchor` there is found whichever reference is read first. Those
+	 * found meanwhile, a target's reference to itself among them, wait for their turn.
 	 */
 	#indexThrough(index: Index): void {
+		if (this.#indexing) return;
+		this.#indexing = true;
 		for (let r = index.through.pop(); r !== undefined; r = index.through.pop())
 			this.tryLocate(r.ref, r.base);
+		this.#indexing = false;
 	}
+
+	/** Whether `#indexThrough` is at it. */
+	#indexing = false;
 
 	/** Notes the file a base URI is in, where none is known. */
 	#inFile(uri: string, ids: Map<string, Value>, file: string): void {

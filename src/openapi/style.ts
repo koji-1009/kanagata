@@ -8,8 +8,9 @@ import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
 import { binaryAt } from "../schema/binary.ts";
-import type { Reader } from "../schema/ctx.ts";
-import { asserting, closedKeys } from "../schema/keys.ts";
+import type { Ctx } from "../schema/ctx.ts";
+import { closedKeys } from "../schema/keys.ts";
+import { asserting } from "../schema/not.ts";
 import { union } from "../ty/algebra.ts";
 import {
 	ANY,
@@ -70,7 +71,7 @@ const SAME_FOR_SCALARS = new Set([
  * combination it marks n/a, is not one: the default applies.
  */
 export function paramStyle(
-	cx: Reader,
+	cx: Ctx,
 	loc: string,
 	p: JsonObject,
 	at: string,
@@ -101,7 +102,7 @@ export function paramStyle(
  * other field of a URL-encoded or multipart body is serialized by its content type
  * (`fieldMedia`).
  */
-export function bodyStyles(cx: Reader, body: JsonObject, at: string): Prop[] {
+export function bodyStyles(cx: Ctx, body: JsonObject, at: string): Prop[] {
 	// A request body has content, which `content` has read.
 	const declared = body.get("content") as Value;
 	const base = child(at, "content");
@@ -120,7 +121,7 @@ export function bodyStyles(cx: Reader, body: JsonObject, at: string): Prop[] {
  * where it is a form: its Encoding Objects are read as a URL-encoded body's.
  */
 export function querystringStyle(
-	cx: Reader,
+	cx: Ctx,
 	p: JsonObject,
 	at: string,
 ): Ty | undefined {
@@ -138,7 +139,7 @@ const URL_ENCODED = "application/x-www-form-urlencoded";
 
 /** The styles and content types of the fields of a form of media type `type` (its essence). */
 function formStyle(
-	cx: Reader,
+	cx: Ctx,
 	type: string,
 	raw: Value,
 	at: string,
@@ -222,19 +223,22 @@ interface PartSchema {
 /**
  * Reads the schemas that apply to the value a schema is, each where it is: those its
  * references reach, the schema itself and the schemas it applies (`asserting`), all but its
- * `allOf` members only `sometimes`: where they match, or their condition holds. `done`
- * holds the schemas references reached, and whether each was read as applying `sometimes`
- * only: one is read again only where it always applies after all, so that a cycle, which
- * the conversion reports, is not followed again.
+ * `allOf` members only `sometimes`: where they match, or their condition holds. `around`
+ * holds the schemas around it (`Ctx.around`), `done` the schemas references reached, and
+ * whether each was read as applying `sometimes` only: one is read again only where it
+ * always applies after all, so that a cycle, which the conversion reports, is not followed
+ * again.
  */
 function eachApplied(
-	cx: Reader,
+	cx: Ctx,
 	s: Value | undefined,
 	read: (s: JsonObject, sometimes: boolean) => void,
 	sometimes = false,
+	around: readonly JsonObject[] = [],
 	done = new Map<string, boolean>(),
 ): void {
 	if (!(s instanceof JsonObject)) return;
+	const inside = cx.version.readsSiblings(s) ? [...around, s] : around;
 	cx.refs.inOwnResource(s, () => {
 		for (const t of cx.refs.reached(s))
 			cx.refs.inTarget(t, () => {
@@ -242,13 +246,15 @@ function eachApplied(
 				const before = done.get(reading);
 				if (before === false || before === sometimes) return;
 				done.set(reading, sometimes);
-				eachApplied(cx, t.value, read, sometimes, done);
+				eachApplied(cx, t.value, read, sometimes, inside, done);
 			});
-		if (!cx.version.readsSiblings(s)) return;
+		if (inside === around) return;
 		read(s, sometimes);
 		const always = members(s, ["allOf"]);
-		for (const m of asserting(s))
-			eachApplied(cx, m, read, sometimes || !always.includes(m), done);
+		for (const m of asserting(cx, s, around)) {
+			const maybe = sometimes || !always.includes(m);
+			eachApplied(cx, m, read, maybe, inside, done);
+		}
 	});
 }
 
@@ -258,7 +264,7 @@ function eachApplied(
  * a schema, nothing is said.
  */
 function says(
-	cx: Reader,
+	cx: Ctx,
 	schemas: readonly PartSchema[],
 	ask: (s: Value) => boolean,
 ): boolean {
@@ -275,7 +281,7 @@ function says(
  * are its `prefixItems` or `items` member and the `itemSchema`, which apply both.
  */
 function positionalMedia(
-	cx: Reader,
+	cx: Ctx,
 	m: JsonObject,
 	at: string,
 	prefix: Value | undefined,
@@ -324,7 +330,7 @@ function positionalMedia(
  * every part past them: the `prefixItems` member, or the `items`, of each schema that
  * applies to the body.
  */
-function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
+function partSchemas(cx: Ctx, s: Value | undefined): PartSchema[][] {
 	const arrays: { prefix: PartSchema[]; rest: PartSchema[] }[] = [];
 	eachApplied(cx, s, (array, sometimes) => {
 		const schemas = (values: Value[]): PartSchema[] =>
@@ -353,7 +359,7 @@ function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
  * position (not `perItem`), an array is one part.
  */
 function fieldMedia(
-	cx: Reader,
+	cx: Ctx,
 	declared: string,
 	values: readonly (readonly PartSchema[])[],
 	perItem: boolean,
@@ -423,7 +429,7 @@ function fieldStyle(declared: {
  * always applies admits no others (`closedKeys`).
  */
 function formProperties(
-	cx: Reader,
+	cx: Ctx,
 	s: Value | undefined,
 ): [Map<string, PartSchema[]>, boolean] {
 	const props = new Map<string, PartSchema[]>();
@@ -525,7 +531,7 @@ type Kind = "scalar" | "json";
  * it is asked, so that a cycle is not followed again.
  */
 function onlyKind(
-	cx: Reader,
+	cx: Ctx,
 	s: Value | undefined,
 	kind: Kind,
 	perItem = false,
@@ -553,7 +559,7 @@ function onlyKind(
 
 /** `onlyKind` as the keywords of the schema itself say. */
 function ownKind(
-	cx: Reader,
+	cx: Ctx,
 	s: JsonObject,
 	kind: Kind,
 	perItem: boolean,
