@@ -158,6 +158,61 @@ export interface paths {
       };
     };
   };
+  "/required-where-left-out": {
+    /** The member that requires the field is the one that leaves it out. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            name: string;
+          } | {
+            title?: string;
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/required-in-both": {
+    /** One member leaves out the field a component requires, the other is the component. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            name?: string;
+          } | Signed;
+        };
+        style: {
+          "multipart/form-data": {
+            note: "text/csv";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/no-schema": {
+    /** Nothing leaves the field out. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": unknown;
+        };
+        style: {
+          "multipart/form-data": {
+            note: "text/csv";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
 }
 
 export interface operations {}

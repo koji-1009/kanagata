@@ -3,13 +3,7 @@
 
 import { DiagError } from "../input/diag.ts";
 import type { Located } from "../input/documents.ts";
-import {
-	child,
-	get,
-	JsonObject,
-	stringsIn,
-	type Value,
-} from "../input/json.ts";
+import { child, JsonObject, stringsIn, type Value } from "../input/json.ts";
 import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
@@ -236,7 +230,8 @@ function formStyle(
 		if (encoding === undefined) return undefined;
 		const eAt = child(at, "encoding");
 		const named = objectAt(encoding, eAt, "encoding").entries;
-		const { props, closed, bare } = formProperties(cx, m.get("schema"));
+		const [props, closed] = formProperties(cx, m.get("schema"));
+		const { bare } = requiredNames(cx, m.get("schema"));
 		const typesOf = (name: string) =>
 			types.whole.flatMap((t) => propTypes(t, name));
 		// A field left out of this view, or that no value is of: the call cannot send it.
@@ -247,7 +242,7 @@ function formStyle(
 			if (!says(cx, schemas, (s) => isLeftOut(cx, s))) return true;
 			// Another member may be the one that requires it, without leaving it out: the type
 			// does not say so where that member is a reference, or one of any object.
-			return bare.has(name) && schemas.every((s) => s.sometimes);
+			return bare.has(name);
 		};
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
@@ -507,15 +502,13 @@ function fieldStyle(declared: {
 /**
  * The properties a form's schema names, each with the schemas that say it: its own, and
  * those of each schema that applies to the form (`eachApplied`). And whether one that
- * always applies admits no others (`closedKeys`), and the `bare` names: those one of these
- * schemas requires and does not say.
+ * always applies admits no others (`closedKeys`).
  */
 function formProperties(
 	cx: Ctx,
 	s: Value | undefined,
-): { props: Map<string, PartSchema[]>; closed: boolean; bare: Set<string> } {
+): [Map<string, PartSchema[]>, boolean] {
 	const props = new Map<string, PartSchema[]>();
-	const bare = new Set<string>();
 	let closed = false;
 	eachApplied(cx, s, (form, sometimes) => {
 		const named = form.get("properties");
@@ -526,11 +519,61 @@ function formProperties(
 				...(props.get(name) ?? []),
 				{ value, place: cx.refs.place, sometimes },
 			]);
-		for (const name of stringsIn(form.get("required")))
-			if (get(named, name) === undefined) bare.add(name);
 		if (!sometimes && closedKeys(form) !== undefined) closed = true;
 	});
-	return { props, closed, bare };
+	return [props, closed];
+}
+
+/** The names a schema has properties for (`said`), and those it requires without (`bare`). */
+interface RequiredNames {
+	said: Set<string>;
+	bare: Set<string>;
+}
+
+/**
+ * The names a form's schema says wherever it applies: its own properties, and those of its
+ * references and `allOf` members. And those it, or a schema it applies (`asserting`),
+ * requires where no schema that applies with it says them. `done` holds the names of each
+ * schema a reference reached, as far as they are read, so that a cycle is not followed again.
+ */
+function requiredNames(
+	cx: Ctx,
+	s: Value | undefined,
+	done = new Map<string, RequiredNames>(),
+	out: RequiredNames = { said: new Set(), bare: new Set() },
+): RequiredNames {
+	if (!(s instanceof JsonObject)) return out;
+	const add = (names: RequiredNames, always: boolean) => {
+		if (always) for (const name of names.said) out.said.add(name);
+		for (const name of names.bare) out.bare.add(name);
+	};
+	cx.refs.inOwnResource(s, () => {
+		for (const t of cx.refs.reached(s))
+			cx.refs.inTarget(t, () => {
+				const reading = cx.refs.readingOf(t);
+				const before = done.get(reading);
+				if (before !== undefined) return add(before, true);
+				const names = { said: new Set<string>(), bare: new Set<string>() };
+				done.set(reading, names);
+				add(requiredNames(cx, t.value, done, names), true);
+			});
+		if (!cx.version.readsSiblings(s)) return;
+		const named = s.get("properties");
+		add(
+			{
+				said: new Set(
+					named instanceof JsonObject ? named.entries.map(([n]) => n) : [],
+				),
+				bare: new Set(stringsIn(s.get("required"))),
+			},
+			true,
+		);
+		const always = members(s, ["allOf"]);
+		for (const m of asserting(cx, s))
+			add(requiredNames(cx, m, done), always.includes(m));
+	});
+	for (const name of out.said) out.bare.delete(name);
+	return out;
 }
 
 /** A Parameter's or Encoding Object's style, explode and allowReserved, each where given. */

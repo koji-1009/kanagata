@@ -103,6 +103,45 @@ paths:
                 - { type: object, required: [note] }
             encoding: { note: { contentType: text/csv } }
       responses: { "204": { description: ok } }
+  /required-where-left-out:
+    post:
+      description: The member that requires the field is the one that leaves it out.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - allOf:
+                    - { type: object, properties: { note: { type: string, readOnly: true }, name: { type: string } } }
+                    - { required: [note, name] }
+                - { type: object, properties: { title: { type: string } } }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /required-in-both:
+    post:
+      description: One member leaves out the field a component requires, the other is the component.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - allOf:
+                    - { type: object, properties: { note: { type: string, readOnly: true }, name: { type: string } } }
+                    - { $ref: "#/components/schemas/Signed" }
+                - { $ref: "#/components/schemas/Signed" }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /no-schema:
+    post:
+      description: Nothing leaves the field out.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
 components:
   schemas:
     Signed: { type: object, required: [note] }
