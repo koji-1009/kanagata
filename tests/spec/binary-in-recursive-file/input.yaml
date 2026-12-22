@@ -1,0 +1,20 @@
+# A form in another file that refers to itself, through a schema written out for its file or directly, has its file; only where it comes again, inside JSON, is it named.
+openapi: 3.1.0
+info: { title: Files in recursive schemas of another file, version: "1" }
+paths:
+  /posts:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "posts.yaml#/Post" }
+      responses: { "204": { description: ok } }
+  /pages:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "posts.yaml#/Page" }
+      responses: { "204": { description: ok } }

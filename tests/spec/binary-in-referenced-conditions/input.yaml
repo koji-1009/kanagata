@@ -1,0 +1,66 @@
+# A schema that says a file in its if, then or else is written out where it is a part or a body: its named type has text.
+openapi: 3.1.0
+info: { title: Files in the conditions of components, version: "1" }
+paths:
+  /pictures:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                named: { $ref: "#/components/schemas/Picture" }
+                inIf: { $ref: "#/components/schemas/InIf" }
+                list: { type: array, items: { $ref: "#/components/schemas/Picture" } }
+                text: { $ref: "#/components/schemas/Text" }
+            encoding:
+              named: { contentType: image/png }
+              inIf: { contentType: image/png }
+              list: { contentType: image/png }
+              text: { contentType: text/csv }
+      responses: { "204": { description: ok } }
+    put:
+      description: The form's own condition says which field there is.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Source" }
+            encoding: { file: { contentType: image/png } }
+          application/json:
+            schema: { $ref: "#/components/schemas/Source" }
+      responses: { "204": { description: ok } }
+  /twice:
+    post:
+      description: The upload is JSON as a field, and has a file as the form.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Edit" }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Upload: { type: object, required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
+    Edit:
+      type: object
+      required: [kind]
+      properties: { kind: { enum: [new, edit] } }
+      if: { properties: { kind: { const: edit } } }
+      then: { properties: { previous: { $ref: "#/components/schemas/Upload" } } }
+      else: { $ref: "#/components/schemas/Upload" }
+    Png: { type: string, contentMediaType: image/png }
+    Text: { type: string }
+    Picture:
+      if: { type: object }
+      then: { required: [url], properties: { url: { type: string } } }
+      else: { $ref: "#/components/schemas/Png" }
+    InIf: { if: { $ref: "#/components/schemas/Png" }, then: true, else: { type: object } }
+    Source:
+      type: object
+      required: [kind]
+      properties: { kind: { enum: [file, url] } }
+      if: { properties: { kind: { const: file } } }
+      then: { required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
