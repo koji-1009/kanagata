@@ -9,7 +9,7 @@ import { DATA, NAME_MAPS, REFS } from "../input/vocab.ts";
 import { ref, type Ty } from "../ty/ty.ts";
 import { binaryAt } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
-import { leftOutGroup, leftOutKeys, namedKeys } from "./keys.ts";
+import { applied, leftOutGroup, leftOutKeys, namedKeys } from "./keys.ts";
 
 /**
  * What a `$ref` or `$dynamicRef` of `v` refers to: the same value, the keywords of `v`
@@ -73,7 +73,8 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 	const here = cx.here;
 	if (here !== undefined) {
 		const located = locate();
-		if (cx.refs.inTarget(located, () => binaryAt(cx, located.value, here)))
+		const { value } = located;
+		if (cx.refs.inTarget(located, () => binaryAt(cx, value, here, applied)))
 			return expand(cx, located, cx.components.key(located.value));
 	}
 	if (
