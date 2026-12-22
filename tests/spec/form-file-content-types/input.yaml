@@ -25,24 +25,64 @@ paths:
       responses: { "204": { description: ok } }
   /other-names:
     post:
-      description: A field no property names is what the pattern its name matches says, or additionalProperties.
+      description: The note is text, though the type of the other names has the photo's Blob too.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              patternProperties: { "^x-": { type: string } }
-              additionalProperties: { type: string, contentMediaType: image/png }
-            encoding:
-              x-note: { contentType: text/csv }
-              photo: { contentType: image/png }
+              properties: { photo: { type: string, contentMediaType: image/png } }
+              additionalProperties: { type: string }
+            encoding: { note: { contentType: text/csv } }
           multipart/mixed:
-            schema: { type: object, additionalProperties: { type: string, contentMediaType: image/png } }
-            encoding: { photo: { contentType: image/png } }
-          multipart/related:
-            schema: { type: object, patternProperties: { "^x-": { type: string, contentMediaType: image/png } }, additionalProperties: false }
-            encoding: { x-photo: { contentType: image/png }, note: {} }
+            schema:
+              allOf:
+                - { type: object, properties: { note: { type: string } } }
+                - { type: object, properties: { x-photo: { type: string, contentMediaType: image/png } }, patternProperties: { "^x-": { type: string } }, additionalProperties: false }
+            encoding: { note: { contentType: text/csv }, x-note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /all-of:
+    post:
+      description: A file only where each member admits one, the content type beside it for an object.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    file: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                    data: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                - { type: object, properties: { data: { type: object, properties: { a: { type: string } } } } }
+                - { type: object, additionalProperties: true }
+            encoding: { file: { contentType: image/png }, data: { contentType: application/xml } }
+          multipart/mixed:
+            schema: { type: array, items: { type: object } }
+            itemSchema: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+            itemEncoding: { contentType: application/xml }
+      responses: { "204": { description: ok } }
+  /any-of:
+    post:
+      description: A file where one of the members admits it.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - { type: object, required: [file], properties: { file: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } } }
+                - { type: object, required: [url], properties: { url: { type: string } } }
+            encoding: { file: { contentType: image/png } }
+          multipart/mixed:
+            schema:
+              type: [array, "null"]
+              minItems: 1
+              prefixItems: [{ type: string }]
+              items: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+            prefixEncoding: [{ contentType: text/csv }]
+            itemEncoding: { contentType: image/png }
       responses: { "204": { description: ok } }
   /parts:
     post:

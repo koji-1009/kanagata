@@ -7,13 +7,12 @@ import { child, JsonObject, type Value } from "../input/json.ts";
 import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
-import { binaryAt, hasBytes } from "../schema/binary.ts";
+import { binaryAt } from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
 import { applied, closedKeys } from "../schema/keys.ts";
 import { union } from "../ty/algebra.ts";
 import {
 	ANY,
-	admitsText,
 	lit,
 	NULL,
 	object,
@@ -23,6 +22,7 @@ import {
 	tuple,
 } from "../ty/ty.ts";
 import { arrayAt, booleanAt, objectAt } from "./fields.ts";
+import { fieldIsFile, partIsFile, restIsFiles } from "./form-files.ts";
 import { essence, mediaType } from "./media.ts";
 
 /**
@@ -116,8 +116,8 @@ export function bodyStyles(
 		const type = essence(mt);
 		if (type !== URL_ENCODED && !type.startsWith("multipart/")) continue;
 		const style = formStyle(cx, type, raw, child(base, mt), {
-			whole: propTypes(types.content, mt),
-			items: propTypes(types.items, mt),
+			whole: typeOf(types.content, mt) as Ty,
+			item: typeOf(types.items, mt),
 		});
 		if (style !== undefined) out.push(prop(mt, style));
 	}
@@ -140,60 +140,34 @@ export function querystringStyle(
 	];
 	const base = child(at, "content");
 	if (essence(mt) !== URL_ENCODED) return undefined;
-	// Bytes are text in it: no type has a Blob.
-	const types = { whole: [], items: [] };
-	return formStyle(cx, URL_ENCODED, raw, child(base, mt), types);
+	return formStyle(cx, URL_ENCODED, raw, child(base, mt));
 }
 
 const URL_ENCODED = "application/x-www-form-urlencoded";
 
-/** The types of a form: `whole`, and those of the `items` its `itemSchema` says (3.2). */
+/** The type of a form, and that of each of its items, where its `itemSchema` says one (3.2). */
 interface FormTypes {
-	whole: Ty[];
-	items: Ty[];
+	whole: Ty;
+	item: Ty | undefined;
 }
 
-/** The members of a type's unions and intersections; a type that is neither is its one. */
-function parts(t: Ty): Ty[] {
-	return t.kind === "union" || t.kind === "inter"
-		? t.items.flatMap(parts)
-		: [t];
+/** The type of a media type among those of a `content`. */
+function typeOf(content: Ty | undefined, mt: string): Ty | undefined {
+	return content?.kind === "object"
+		? content.props.find((p) => p.key === mt)?.ty
+		: undefined;
 }
 
 /**
- * The types a type gives a property, in each member of its unions and intersections: the
- * property's own, or those of the index signatures its key is one of.
+ * The styles and content types of the fields of a form of media type `type` (its essence).
+ * Without `types`, none of them is a file.
  */
-function propTypes(t: Ty | undefined, key: string): Ty[] {
-	if (t === undefined) return [];
-	return parts(t).flatMap((m) => {
-		if (m.kind !== "object" && m.kind !== "map") return [];
-		const own = m.props.find((p) => p.key === key);
-		if (own !== undefined) return [own.ty];
-		if (m.kind === "object") return [];
-		const keyed = (m.keyed ?? []).filter((k) => admitsText(k.key, key));
-		if (keyed.length > 0) return keyed.map((k) => k.ty);
-		return m.index === undefined ? [] : [m.index];
-	});
-}
-
-/** The types of an array's items from position `i` on, or at it alone (`one`), likewise. */
-function itemTypesAt(t: Ty, i: number, one: boolean): Ty[] {
-	return parts(t).flatMap((m) => {
-		if (m.kind === "array") return [m.elem];
-		if (m.kind !== "tuple") return [];
-		const items = one ? [m.items[i] ?? m.rest] : [...m.items.slice(i), m.rest];
-		return items.filter((t) => t !== undefined);
-	});
-}
-
-/** The styles and content types of the fields of a form of media type `type` (its essence). */
 function formStyle(
 	cx: Reader,
 	type: string,
 	raw: Value,
 	at: string,
-	types: FormTypes,
+	types?: FormTypes,
 ): Ty | undefined {
 	const form = type === URL_ENCODED;
 	const styled =
@@ -212,7 +186,8 @@ function formStyle(
 					child(at, "encoding"),
 					"encoding must not be present with prefixEncoding or itemEncoding",
 				);
-			return positionalMedia(cx, m, at, prefix, rest, types);
+			// Only a body is multipart, which has types.
+			return positionalMedia(cx, m, at, prefix, rest, types as FormTypes);
 		}
 		if (encoding === undefined) return undefined;
 		const eAt = child(at, "encoding");
@@ -239,9 +214,9 @@ function formStyle(
 					? { name, scalar }
 					: { name, scalar, literal };
 			}
-			const bytes = types.whole.some((t) => propTypes(t, name).some(hasBytes));
+			const file = types !== undefined && fieldIsFile(types.whole, name);
 			const media =
-				contentType === undefined || bytes
+				contentType === undefined || file
 					? undefined
 					: fieldMedia(cx, contentType, [schemas], true);
 			return media === undefined ? { name, scalar } : { name, scalar, media };
@@ -349,11 +324,8 @@ function positionalMedia(
 	const media = (enc: Value, eAt: string, i: number, one: boolean) => {
 		const contentType = contentTypeOf(objectAt(enc, eAt, "an encoding"), eAt);
 		const values = one ? from(i).slice(0, 1) : from(i);
-		const bytes = [
-			...types.items,
-			...types.whole.flatMap((t) => itemTypesAt(t, i, one)),
-		].some(hasBytes);
-		return contentType === undefined || bytes
+		const file = (one ? partIsFile : restIsFiles)(types.whole, types.item, i);
+		return contentType === undefined || file
 			? undefined
 			: fieldMedia(
 					cx,
@@ -409,9 +381,9 @@ function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
  * a list (`image/png, image/jpeg`) is its media types, a range (`text/*` or
  * `application/*+json`, with parameters or not) any media type it covers. None where the
  * value may be bytes, which a Blob's own type says: here as its schemas say, and as its
- * type does where the callers ask `hasBytes`. None either where the one type declared is
- * the default for every value the schemas admit: OpenAPI's, `text/plain` for a scalar,
- * `application/json` for an object or array.
+ * type does where the callers ask it (form-files.ts). None either where the one type
+ * declared is the default for every value the schemas admit: OpenAPI's, `text/plain` for a
+ * scalar, `application/json` for an object or array.
  * `values` holds the schemas of each value it is declared for: the field, or the parts.
  * `perItem`, for a form field by name, reads an array's items each, each a part; by
  * position (not `perItem`), an array is one part.

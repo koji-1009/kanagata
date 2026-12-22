@@ -25,24 +25,83 @@ export interface paths {
     };
   };
   "/other-names": {
-    /** A field no property names is what the pattern its name matches says, or additionalProperties. */
+    /** The note is text, though the type of the other names has the photo's Blob too. */
     post: {
       requestBody: {
         content: {
           "multipart/form-data": {
-            [key: `x-${string}`]: string;
-            [key: string]: Blob | string;
+            photo?: Blob;
+            [key: string]: string | Blob | undefined;
           };
           "multipart/mixed": {
-            [key: string]: Blob;
-          };
-          "multipart/related": {
-            [key: `x-${string}`]: Blob;
+            note?: string;
+          } & {
+            "x-photo"?: Blob & string;
+            [key: `x-${string}`]: string | Blob & string | undefined;
           };
         };
         style: {
           "multipart/form-data": {
+            note: "text/csv";
+          };
+          "multipart/mixed": {
+            note: "text/csv";
             "x-note": "text/csv";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/all-of": {
+    /** A file only where each member admits one, the content type beside it for an object. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            [key: string]: unknown;
+          } & {
+            file?: Blob | Record<string, unknown>;
+            data?: (Blob | Record<string, unknown>) & {
+              a?: string;
+            };
+          };
+          "multipart/mixed": Record<string, unknown>[];
+        };
+        itemContent: {
+          "multipart/mixed": Blob | Record<string, unknown>;
+        };
+        style: {
+          "multipart/form-data": {
+            data: "application/xml";
+          };
+          "multipart/mixed": {
+            itemEncoding: "application/xml";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/any-of": {
+    /** A file where one of the members admits it. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            file: Blob | Record<string, unknown>;
+          } | {
+            url: string;
+          };
+          "multipart/mixed": [string, ...(Blob | Record<string, unknown>)[]] | null;
+        };
+        style: {
+          "multipart/mixed": {
+            prefixEncoding: ["text/csv"];
           };
         };
       };
