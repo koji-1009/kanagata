@@ -75,7 +75,7 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 		const located = locate();
 		const { value } = located;
 		if (cx.refs.inTarget(located, () => binaryAt(cx, value, here, applied)))
-			return expand(cx, located, cx.components.key(located.value));
+			return expand(cx, located, cx.components.key(value), true);
 	}
 	if (
 		r.startsWith(SCHEMA_PREFIX) &&
@@ -167,8 +167,16 @@ function dynamicNames(
 	return out;
 }
 
-/** A `$ref`'s target written out where it is used, in the position the `$ref` is in. */
-function expand(cx: Ctx, located: Located, key: string | undefined): Ty {
+/**
+ * A `$ref`'s target written out where it is used, in the position the `$ref` is in;
+ * `bytes` where it has some there, which its name does not say.
+ */
+function expand(
+	cx: Ctx,
+	located: Located,
+	key: string | undefined,
+	bytes = false,
+): Ty {
 	const { value: target, base, uri, where } = located;
 	const { components } = cx;
 	// A schema reached again while it is expanded inline is a cycle: a component is
@@ -180,7 +188,7 @@ function expand(cx: Ctx, located: Located, key: string | undefined): Ty {
 			cx.withRaw(cx.here, () => cx.schema(target, where)),
 		);
 		// It reached itself, so it has a name now: every view refers to it by that.
-		return components.isHoisted(located)
+		return !bytes && components.isHoisted(located)
 			? ref(components.hoist(target, located), cx.mode)
 			: t;
 	} finally {

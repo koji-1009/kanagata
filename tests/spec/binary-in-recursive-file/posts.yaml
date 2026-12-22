@@ -1,0 +1,16 @@
+Post:
+  type: object
+  required: [file]
+  properties:
+    file: { type: string, contentMediaType: image/png }
+    cover: { $ref: "#/Cover" }
+Cover:
+  if: { type: object }
+  then: { properties: { post: { $ref: "#/Post" } } }
+  else: { type: string, contentMediaType: image/png }
+Page:
+  type: object
+  required: [file]
+  properties:
+    file: { type: string, contentMediaType: image/png }
+    next: { $ref: "#/Page" }
