@@ -220,6 +220,15 @@ export const tuple = (items: Ty[]): Ty => ({
 	min: items.length,
 });
 
+/**
+ * The types of a tuple's items and of its rest, once for items in a row of one type: those
+ * of a long tuple are one, which may be a union of thousands.
+ */
+export function itemTypes(t: TupleTy): Ty[] {
+	const items = t.items.filter((item, i) => item !== t.items[i - 1]);
+	return t.rest === undefined ? items : [...items, t.rest];
+}
+
 /** A required property without documentation. */
 export const prop = (key: string, ty: Ty): Prop => ({
 	key,
@@ -324,8 +333,7 @@ export function refs(t: Ty, out = new Set<string>()): Set<string> {
 			refs(t.elem, out);
 			break;
 		case "tuple":
-			for (const i of t.items) refs(i, out);
-			if (t.rest !== undefined) refs(t.rest, out);
+			for (const i of itemTypes(t)) refs(i, out);
 			break;
 		case "object":
 			props(t.props);

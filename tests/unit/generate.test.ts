@@ -612,6 +612,25 @@ export type Nested = {
 	]);
 });
 
+test("the items of a long array are one type, gone through once", () => {
+	// A walk through the 65,535 ports for each item takes far longer than a test may
+	// (vitest's testTimeout).
+	const ports =
+		'{"type":"array","maxItems":9999,"items":{"type":"integer","minimum":1,"maximum":65535}}';
+	const names = ["Open", "Closed", "Filtered"];
+	const { code } = generate(
+		schemas(names.map((name) => `"${name}":${ports}`).join(",")),
+	);
+	for (const name of names)
+		assert.match(
+			code,
+			new RegExp(
+				`^export type ${name} = integers<.+>\\[\\] & \\{ length: \\[\\.\\.\\.repeated<\\[unknown\\?\\], 9999>\\]\\["length"\\] \\};$`,
+				"m",
+			),
+		);
+});
+
 test("a bound uniqueItems gives past 9999 items is not typed, with a note at uniqueItems", () => {
 	const values = Array.from({ length: 10_000 }, (_, i) => `v${i}`);
 	const src = JSON.stringify({

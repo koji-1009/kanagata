@@ -4,6 +4,7 @@ import { union } from "../ty/algebra.ts";
 import {
 	array,
 	equal,
+	itemTypes,
 	type Keyed,
 	MAX_ITEMS,
 	type Prop,
@@ -162,20 +163,21 @@ class Out {
 	 */
 	private members(t: TupleTy): Member[] {
 		if (t.items.length > MAX_ITEMS) {
-			const all = t.rest === undefined ? t.items : [...t.items, t.rest];
-			const text = this.text(array(union(all)), Prec.Union);
+			const text = this.text(array(union(itemTypes(t))), Prec.Union);
 			return [{ text, bounded: false, repeated: false, lazy: false }];
 		}
 		const { items, rest, k } = tupleShape(t);
 		const n = items.length;
 		const texts: string[] = [];
-		for (const [i, item] of items.entries())
+		const back: boolean[] = [];
+		for (const [i, item] of items.entries()) {
+			// An item equal to the one before it is written as that is, and reaches what it does.
+			const again = i > 0 && equal(item, items[i - 1] as Ty);
 			texts.push(
-				i > 0 && equal(item, items[i - 1] as Ty)
-					? (texts[i - 1] as string)
-					: this.text(item, Prec.Union),
+				again ? (texts[i - 1] as string) : this.text(item, Prec.Union),
 			);
-		const back = items.map((item) => this.reaches(item));
+			back.push(again ? (back[i - 1] as boolean) : this.reaches(item));
+		}
 		const exact = (length: number, more?: Ty): Member =>
 			this.row(texts.slice(0, length), back, more);
 		if (t.min === n) return this.use([exact(n, rest)]);

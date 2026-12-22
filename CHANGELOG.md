@@ -15,6 +15,7 @@
 - Find the `$anchor`s and `$id`s in the `default` response, and in any response, parameter, request body, header, callback, path item or media type named as a keyword whose value is data (`default`, `example`, `examples`, `const`, `enum`) ([#167](https://github.com/koji-1009/kanagata/pull/167))
 - Write out a schema whose `$dynamicRef` reaches another `$dynamicAnchor` from where it is used also where it is in a property with such a name ([#167](https://github.com/koji-1009/kanagata/pull/167))
 - Read a count of `.` or of a negated class in a `pattern` as any text, not as a template for each number of times: `^.{1,2048}$` took seconds, and a few of them all memory ([#168](https://github.com/koji-1009/kanagata/pull/168))
+- Go through the type of an array's items once, not for each item up to `maxItems`, which took 5 s for 9999 port numbers ([#168](https://github.com/koji-1009/kanagata/pull/168))
 
 ## 1.0.1
 
