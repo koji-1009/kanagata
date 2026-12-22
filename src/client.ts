@@ -231,7 +231,8 @@ type FormEntry<B, K> = B extends { style: infer S }
 /**
  * A media type range (`image/*`) is named as written, or as a media type it covers
  * (`image/png`), which is sent. Under `*\/*` and `application/*` a covered type may be
- * one the client encodes a value by (JSON, a form), so naming it takes a raw body.
+ * one the client encodes a value by (JSON, a form), so naming it takes a raw body. Those a
+ * range of a suffix (`application/*+json`) covers are all encoded alike.
  */
 type RangeVariant<K, T> = K extends `${infer R}/*` | `${infer R}/*;${string}`
 	? Lowercase<R> extends "*" | "application"
@@ -242,7 +243,15 @@ type RangeVariant<K, T> = K extends `${infer R}/*` | `${infer R}/*;${string}`
 						body: string | RawBinary;
 				  }
 		: { contentType: K | `${R}/${string}`; body: BodyOf<T> }
-	: { contentType: K; body: BodyOf<T> };
+	: K extends `${infer R}/*+${infer S}`
+		? {
+				contentType: K | Suffixed<`${R}/${string}+${TypeEssence<S> & string}`>;
+				body: BodyOf<T>;
+			}
+		: { contentType: K; body: BodyOf<T> };
+
+/** Media types M, with parameters or not. */
+type Suffixed<M extends string> = M | `${M};${string}`;
 
 type BodyVariants<B> = B extends { content: infer C }
 	? {
@@ -976,10 +985,15 @@ function ownType(body: BodyInit): string {
 	return "";
 }
 
-/** Whether a media type range (`*\/*`, `image/*`) covers a media type. */
+/** Whether a media type range (`*\/*`, `image/*`, `application/*+json`) covers a media type. */
 function covers(range: string, mediaType: string): boolean {
 	const r = essence(range);
-	return r === "*/*" || essence(mediaType).startsWith(r.slice(0, -1));
+	const mt = essence(mediaType);
+	const star = r.indexOf("*");
+	return (
+		r === "*/*" ||
+		(mt.startsWith(r.slice(0, star)) && mt.endsWith(r.slice(star + 1)))
+	);
 }
 
 /**

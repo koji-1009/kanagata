@@ -26,6 +26,7 @@
                   "objs": { "$ref": "#/components/schemas/Objs" },
                   "ranged": { "type": "string" },
                   "upper": { "type": "object" },
+                  "patch": { "type": "object" },
                   "bad": { "type": "object" }
                 },
                 "required": ["sdp"]
@@ -46,6 +47,7 @@
                 "objs": { "contentType": "application/json" },
                 "ranged": { "contentType": "Text/*; charset=utf-8, */*" },
                 "upper": { "contentType": "Application/JSON" },
+                "patch": { "contentType": "Application/*+JSON; charset=utf-8, */*+xml" },
                 "bad": { "style": "matrix", "contentType": "application/xml" }
               }
             }

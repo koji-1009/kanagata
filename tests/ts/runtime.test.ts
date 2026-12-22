@@ -792,6 +792,36 @@ test("under a range, a body whose content-type the range does not cover is sent 
 	);
 });
 
+test("a range of a suffix (application/*+json) covers the media types that end in it", async () => {
+	const rec = recorder();
+	const contentType = "application/*+json";
+	for (const type of [
+		"application/merge-patch+json",
+		"application/json",
+		"application/soap+xml",
+		"image/svg+json",
+	])
+		await client(rec).post("/a", {
+			body: new Blob(["{}"], { type }),
+			contentType,
+		});
+	assert.deepEqual(
+		rec.requests.map((r) => r.headers.get("content-type")),
+		["application/merge-patch+json", null, null, null],
+	);
+	// A media type it covers is named, and a value is encoded by it.
+	await client(rec).post("/a", {
+		body: { a: 1 },
+		contentType: "application/merge-patch+json",
+	});
+	const named = rec.request(4);
+	assert.equal(
+		named.headers.get("content-type"),
+		"application/merge-patch+json",
+	);
+	assert.equal(await named.text(), '{"a":1}');
+});
+
 test("contentType: an object body is URL-encoded", async () => {
 	const rec = recorder();
 	const when = new Date("2026-11-10T00:00:00Z");

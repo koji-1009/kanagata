@@ -798,6 +798,7 @@ export async function declaredContentTypes(): Promise<void> {
 			styled: "deepObject",
 			maybe: "application/json",
 			ranged: "text/markdown",
+			patch: "application/merge-patch+json",
 			bad: "form",
 		},
 	} as const;
@@ -812,6 +813,23 @@ export async function declaredContentTypes(): Promise<void> {
 		body: { sdp: "v=0" },
 		// @ts-expect-error a range names a media type, not a style
 		style: { body: { ...style.body, wild: "deepObject" } },
+	});
+	// A range of a suffix is a media type that ends in it: JSON ones take the value.
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0", patch: { k: 1 } },
+		style,
+	});
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0", patch: "<svg/>" },
+		style: { body: { ...style.body, patch: "image/svg+xml" } },
+	});
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0" },
+		// @ts-expect-error application/json does not end in +json
+		style: { body: { ...style.body, patch: "application/json" } },
 	});
 	// A field that declares a content type other than JSON is the text of that type.
 	await f.post("/calls", {
@@ -1041,6 +1059,27 @@ export async function wildcard(): Promise<void> {
 	await r.post("/app", { body: "<a/>", contentType: "application/xml" });
 	// @ts-expect-error a value the client would encode by its media type needs the range
 	await r.post("/app", { body: { a: 1 }, contentType: "application/xml" });
+	// Every type a range of a suffix covers is encoded alike, so it takes a value.
+	await r.post("/suffix", {
+		body: { a: 1 },
+		contentType: "application/*+json",
+	});
+	await r.post("/suffix", {
+		body: { a: 1 },
+		contentType: "application/merge-patch+json",
+	});
+	await r.post("/suffix", {
+		body: { a: 1 },
+		contentType: "application/merge-patch+json; charset=utf-8",
+	});
+	await r.post("/suffix", { body: "<a/>", contentType: "text/x+xml" });
+	await r.post("/suffix", {
+		// @ts-expect-error the body follows the range's schema
+		body: { a: "x" },
+		contentType: "application/merge-patch+json",
+	});
+	// @ts-expect-error application/json does not end in +json
+	await r.post("/suffix", { body: { a: 1 }, contentType: "application/json" });
 }
 
 interface RangePaths {
@@ -1059,6 +1098,17 @@ interface RangePaths {
 	"/app": {
 		post: {
 			requestBody: { content: { "application/*": { a: number } } };
+			responses: { 204: Record<never, never> };
+		};
+	};
+	"/suffix": {
+		post: {
+			requestBody: {
+				content: {
+					"application/*+json": { a: number };
+					"text/*+xml; charset=utf-8": string;
+				};
+			};
 			responses: { 204: Record<never, never> };
 		};
 	};
