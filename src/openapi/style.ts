@@ -519,36 +519,51 @@ export function styleGroup(
 type Kind = "scalar" | "json";
 
 /**
+ * What `onlyKind` has asked of the schemas references reach: the answers `known`, and those
+ * it is `within`, so that a cycle is not followed again. Once one was (`cut`), a no may be
+ * for that alone, and is not kept.
+ */
+interface Asked {
+	known: Map<string, boolean>;
+	within: Set<string>;
+	cut: boolean;
+}
+
+/**
  * Whether a schema admits values of one kind only, null aside, which a form leaves out:
  * as its `type`, `enum`, `const`, references and composition say; any other schema may
  * admit both. `perItem` asks it of an array's items, not of the array: a form's field
- * sends them each. `known` holds the answer for each schema a reference reached: no, while
- * it is asked, so that a cycle is not followed again.
+ * sends them each.
  */
 function onlyKind(
 	cx: Reader,
 	s: Value | undefined,
 	kind: Kind,
 	perItem = false,
-	known = new Map<string, boolean>(),
+	asked: Asked = { known: new Map(), within: new Set(), cut: false },
 ): boolean {
 	// `false` admits no value (`items: false` past a tuple's own).
 	if (!(s instanceof JsonObject)) return s === false;
 	const target = (t: Located): boolean =>
 		cx.refs.inTarget(t, () => {
 			const reading = cx.refs.readingOf(t);
-			const before = known.get(reading);
+			const before = asked.known.get(reading);
 			if (before !== undefined) return before;
-			known.set(reading, false);
-			const is = onlyKind(cx, t.value, kind, perItem, known);
-			known.set(reading, is);
+			if (asked.within.has(t.uri)) {
+				asked.cut = true;
+				return false;
+			}
+			asked.within.add(t.uri);
+			const is = onlyKind(cx, t.value, kind, perItem, asked);
+			asked.within.delete(t.uri);
+			if (is || !asked.cut) asked.known.set(reading, is);
 			return is;
 		});
 	return cx.refs.inOwnResource(
 		s,
 		() =>
 			cx.refs.reached(s).some(target) ||
-			(cx.version.readsSiblings(s) && ownKind(cx, s, kind, perItem, known)),
+			(cx.version.readsSiblings(s) && ownKind(cx, s, kind, perItem, asked)),
 	);
 }
 
@@ -558,7 +573,7 @@ function ownKind(
 	s: JsonObject,
 	kind: Kind,
 	perItem: boolean,
-	known: Map<string, boolean>,
+	asked: Asked,
 ): boolean {
 	const ofKind = (v: Value): boolean => v === null || kindOf(v) === kind;
 	const value = (v: Value): boolean =>
@@ -580,7 +595,7 @@ function ownKind(
 	if (Array.isArray(values) && values.every(value)) return true;
 	const constant = s.get("const");
 	if (constant !== undefined && value(constant)) return true;
-	const member = (m: Value) => onlyKind(cx, m, kind, perItem, known);
+	const member = (m: Value) => onlyKind(cx, m, kind, perItem, asked);
 	return (
 		members(s, ["allOf"]).some(member) ||
 		["anyOf", "oneOf"].some((k) => {

@@ -322,7 +322,7 @@ function arraysIn(cx: Ctx, t: Ty, at: string): Arrays | undefined {
  * Whether a schema names arrays, so that its type may have array types: by a `type` that
  * names `array`, `const` / `enum` with an array, array keywords without `type`, a `$ref`
  * or `$dynamicRef` to such a schema, or an `allOf`, `oneOf` or `anyOf` member that is one.
- * Each schema references reach is read once (`seen`).
+ * Each schema references reach is read once in each dynamic scope (`seen`).
  */
 function namesArrays(cx: Reader, v: Value, seen = new Set<string>()): boolean {
 	if (!(v instanceof JsonObject)) return false;
@@ -330,9 +330,14 @@ function namesArrays(cx: Reader, v: Value, seen = new Set<string>()): boolean {
 }
 
 function ownNamesArrays(cx: Reader, v: JsonObject, seen: Set<string>): boolean {
-	const viaRef = cx.refs
-		.eachTarget(v, seen, (t) => namesArrays(cx, t.value, seen))
-		.some(Boolean);
+	const viaRef = cx.refs.reached(v).some((t) =>
+		cx.refs.inTarget(t, () => {
+			const reading = cx.refs.readingOf(t);
+			if (seen.has(reading)) return false;
+			seen.add(reading);
+			return namesArrays(cx, t.value, seen);
+		}),
+	);
 	// In 3.0 the keywords next to $ref are ignored.
 	if (viaRef || !cx.version.readsSiblings(v)) return viaRef;
 	const type = v.get("type");

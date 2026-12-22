@@ -1,0 +1,16 @@
+# Both schemas admit strings only, though Text is asked first inside Never, which refers to it.
+openapi: 3.1.0
+info: { title: Styles of schemas in a cycle, version: "1" }
+paths:
+  /search:
+    get:
+      parameters:
+        - name: q
+          in: query
+          style: deepObject
+          schema: { anyOf: [{ $ref: "#/components/schemas/Never" }, { $ref: "#/components/schemas/Text" }] }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Never: { allOf: [{ $ref: "#/components/schemas/Text" }, { type: string }, { type: integer }] }
+    Text: { anyOf: [{ $ref: "#/components/schemas/Never" }, { type: string }] }
