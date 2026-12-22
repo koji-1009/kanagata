@@ -692,26 +692,33 @@ test("a schema of a form or a parameter that references reach in many ways is re
 	assert.ok(!code.includes("deepObject"));
 });
 
-test("whether a schema names arrays is read once, however many ways references reach it", () => {
-	// Read once for each way, the last of these is read 2^22 times.
-	const n = 22;
-	const { code } = generate(
-		JSON.stringify({
-			openapi: "3.1.0",
-			components: {
-				schemas: {
-					...Object.fromEntries(
-						Array.from({ length: n }, (_, i) => {
-							const next = { $ref: `#/components/schemas/L${i + 1}` };
-							return [`L${i}`, { allOf: [next, { allOf: [next] }] }];
-						}),
-					),
-					[`L${n}`]: { type: "string" },
+test("the kinds of a schema, and whether it names arrays, are read once, however many ways references reach it", () => {
+	// Read once for each way, the last of these is read 2^26 times.
+	const n = 26;
+	const levels = (own: object, last: object) =>
+		generate(
+			JSON.stringify({
+				openapi: "3.1.0",
+				components: {
+					schemas: {
+						...Object.fromEntries(
+							Array.from({ length: n }, (_, i) => {
+								const next = { $ref: `#/components/schemas/L${i + 1}` };
+								return [`L${i}`, { ...own, allOf: [next, { allOf: [next] }] }];
+							}),
+						),
+						[`L${n}`]: last,
+					},
 				},
-			},
-		}),
+			}),
+		).code;
+	assert.ok(levels({}, { type: "string" }).includes("export type L0 = L1;"));
+	const own = { properties: { a: { type: "string" } } };
+	assert.ok(
+		levels(own, { type: "object" }).includes(
+			"export type L0 = L1 & {\n  a?: string;\n};",
+		),
 	);
-	assert.ok(code.includes("export type L0 = L1;"));
 });
 
 test("thousands of references through a schema named default are read one after the other", () => {

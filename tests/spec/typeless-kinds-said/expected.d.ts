@@ -43,8 +43,8 @@ export type ItemsOfOneOf = string | Record<string, unknown>;
 /** And of all anyOf members, through $ref too; an array is one of those kinds, so minItems constrains it. */
 export type ItemsOfAnyOfRefs = [unknown, ...unknown[]] | Record<string, unknown> & Anything;
 
-/** A member without type says nothing, so neither does its group: the keywords say the kind. */
-export type ItemsOfSomeTyped = [unknown, ...unknown[]] & { length: 1 | 2 | 3 };
+/** A member without type does not say the kinds of the group: the value is of those the keywords say, and of those the other members do. */
+export type ItemsOfSomeTyped = [unknown, ...unknown[]] & { length: 1 | 2 | 3 } | Record<string, unknown>;
 
 /** const and enum say the kinds of the values they list, as type does: minItems constrains the arrays, and the string passes it. */
 export type ItemsOfEnum = ["a"] | "none";

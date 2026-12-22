@@ -264,6 +264,7 @@ function choiceParts(
 				members,
 				admitted(members, cx.membersIn(v, members, group, child(at, key))),
 			),
+			members,
 		);
 		if (key === "anyOf") {
 			out.push(union(tys));

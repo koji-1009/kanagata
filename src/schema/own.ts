@@ -26,11 +26,12 @@ import {
 	hasObjectKeywords,
 	keywordKinds,
 	keywordsOf,
+	kindsSaid,
+	ofKind,
 	text,
 } from "./kinds.ts";
 import { numeric } from "./number.ts";
 import { object } from "./object.ts";
-import { passed } from "./passing.ts";
 
 /** The type given by `type`, or inferred from object / array keywords; `unknown` when neither says anything. */
 export function own(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
@@ -45,21 +46,20 @@ export function own(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 	// `typelessKinds`): it is of its object and array kinds.
 	// Keywords of no kind say none (most schemas without `type`: references, compositions).
 	// Where they say some, the schemas its references reach say kinds of the value too.
-	const of =
-		keywordKinds(cx, v).length === 0
-			? undefined
-			: keywordsOf(cx, v, keywordKinds(cx, v, true));
-	if (of !== undefined)
-		return union(
-			of.map((k) =>
-				k === "object" || k === "array"
-					? typed(cx, v, k, at, read)
-					: passed(cx, v, k, [...cx.around]),
-			),
-		);
-	if (hasObjectKeywords(v) || readsKeys(read.keys()))
-		return object(cx, v, at, read);
-	if (hasArrayKeywords(v)) return array(cx, v, at);
+	const of = keywordKinds(cx, v).length === 0 ? undefined : keywordsOf(cx, v);
+	const kind = (k: string): Ty =>
+		k === "object" || k === "array"
+			? typed(cx, v, k, at, read)
+			: ofKind(cx, v, k);
+	if (of !== undefined) return union(of.map(kind));
+	const one =
+		hasObjectKeywords(v) || readsKeys(read.keys())
+			? "object"
+			: hasArrayKeywords(v)
+				? "array"
+				: undefined;
+	if (one !== undefined)
+		return union([...new Set([one, ...kindsSaid(cx, v).some])].map(kind));
 	// Keywords for strings and numbers without type constrain those kinds alone.
 	const s = text(v);
 	const n = numeric(cx, v, false);
