@@ -5,7 +5,20 @@ import { notUriReference, resolveId } from "./uri.ts";
 import { DATA, NAME_MAPS } from "./vocab.ts";
 
 /** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
-const NAMES = new Set([...NAME_MAPS, "schemas", "paths", "webhooks"]);
+const NAMES = new Set([
+	...NAME_MAPS,
+	"schemas",
+	"responses",
+	"parameters",
+	"requestBodies",
+	"headers",
+	"callbacks",
+	"pathItems",
+	"mediaTypes",
+	"encoding",
+	"paths",
+	"webhooks",
+]);
 
 /** The schema resources and anchors found in the documents read. */
 export interface Index {
@@ -23,7 +36,7 @@ export interface Index {
 /**
  * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
  * absolute URI. Values of `example`, `default`, `const` and `enum` are data, not schemas,
- * unless the key names a property (in `properties`, `$defs`, …).
+ * unless the key is a name (in `properties`, `$defs`, `responses`, …).
  */
 export function indexIds(
 	index: Index,

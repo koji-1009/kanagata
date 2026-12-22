@@ -1,0 +1,18 @@
+openapi: 3.1.0
+components:
+  schemas:
+    Setting:
+      description: A setting whose default is what the outermost resource with a value anchor says.
+      $id: https://example.com/setting
+      type: object
+      properties:
+        name: { type: string }
+        default: { $dynamicRef: "#value" }
+      $defs:
+        any: { $dynamicAnchor: value }
+    PortSetting:
+      description: Reached through this resource, the default is a port; a property named default is a schema, not data.
+      $id: https://example.com/port-setting
+      $ref: setting
+      $defs:
+        port: { $dynamicAnchor: value, type: integer }
