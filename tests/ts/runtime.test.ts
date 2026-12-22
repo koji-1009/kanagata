@@ -603,16 +603,20 @@ test("a path's fragment, which only tells operations on one URL apart, is not in
 		query: { fields: "shared_link" },
 	});
 	await api.get("/files?own=1#list", { query: { call: 2 } });
+	// A # in a parameter's name begins none.
+	await api.get("/files/{file#}#one", { path: { "file#": 3 } });
 	assert.deepEqual(
 		rec.requests.map((r) => r.url),
 		[
 			"https://api.test/v1/files/1?fields=shared_link",
 			"https://api.test/v1/files?own=1&call=2",
+			"https://api.test/v1/files/3",
 		],
 	);
 	assert.deepEqual(called, [
 		"/files/{id}#add_shared_link",
 		"/files?own=1#list",
+		"/files/{file#}#one",
 	]);
 });
 
