@@ -44,17 +44,51 @@ export interface paths {
       };
     };
   };
+  "/twice": {
+    /** The upload is JSON as a field, and has a file as the form. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": {
+            kind: "edit";
+            previous?: Upload;
+          } | {
+            kind: "new";
+            file: Blob;
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
 }
 
 export interface operations {}
 
 export interface schemas {
+  Upload: Upload;
+  Edit: Edit;
   Png: Png;
   Text: Text;
   Picture: Picture;
   InIf: InIf;
   Source: Source;
 }
+
+export type Upload = {
+  file: Png;
+};
+
+export type Edit = {
+  kind: "new" | "edit";
+} & ({
+  kind?: "edit";
+  previous?: Upload;
+} | {
+  kind: "new";
+} & Upload);
 
 export type Png = string;
 

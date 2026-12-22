@@ -32,8 +32,25 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/Source" }
       responses: { "204": { description: ok } }
+  /twice:
+    post:
+      description: The upload is JSON as a field, and has a file as the form.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Edit" }
+      responses: { "204": { description: ok } }
 components:
   schemas:
+    Upload: { type: object, required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
+    Edit:
+      type: object
+      required: [kind]
+      properties: { kind: { enum: [new, edit] } }
+      if: { properties: { kind: { const: edit } } }
+      then: { properties: { previous: { $ref: "#/components/schemas/Upload" } } }
+      else: { $ref: "#/components/schemas/Upload" }
     Png: { type: string, contentMediaType: image/png }
     Text: { type: string }
     Picture:

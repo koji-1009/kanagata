@@ -16,15 +16,24 @@ export function binaryAt(
 	pos: RawPosition,
 	beside: (s: Value) => Value[] = members,
 ): boolean {
-	return bytesAt(cx, v, pos, beside, new Set());
+	const seen: Seen = {
+		body: new Set(),
+		parts: new Set(),
+		part: new Set(),
+		item: new Set(),
+	};
+	return bytesAt(cx, v, pos, beside, seen);
 }
+
+/** The schemas references reached, by where: one with bytes as a form may have none as a part of it. */
+type Seen = Record<RawPosition, Set<string>>;
 
 function bytesAt(
 	cx: Reader,
 	v: Value,
 	pos: RawPosition,
 	beside: (s: Value) => Value[],
-	seen: Set<string>,
+	seen: Seen,
 ): boolean {
 	if (!(v instanceof JsonObject)) return false;
 	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, beside, seen));
@@ -35,10 +44,10 @@ function bytesIn(
 	v: JsonObject,
 	pos: RawPosition,
 	beside: (s: Value) => Value[],
-	seen: Set<string>,
+	seen: Seen,
 ): boolean {
 	const at = (s: Value, p: RawPosition) => bytesAt(cx, s, p, beside, seen);
-	if (cx.refs.eachTarget(v, seen, (t) => at(t.value, pos)).some(Boolean))
+	if (cx.refs.eachTarget(v, seen[pos], (t) => at(t.value, pos)).some(Boolean))
 		return true;
 	if (!cx.version.readsSiblings(v)) return false;
 	if (beside(v).some((m) => at(m, pos))) return true;
