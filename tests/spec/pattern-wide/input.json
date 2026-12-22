@@ -17,6 +17,12 @@
       "Dot": { "description": "A dot is any text, between the parts beside it.", "type": "string", "pattern": "^a.b$" },
       "AfterDot": { "description": "A finite repetition after it is written out, with no any text after it.", "type": "string", "pattern": "^.[ab]{2}$" },
       "AnyBounded": { "description": "Any character a finite number of times, none included, is any text.", "type": "string", "pattern": "^x[\\s\\S]{0,2}$" },
+      "DotBounded": { "description": "So is a dot.", "type": "string", "pattern": "^x.{0,255}$" },
+      "Line": { "description": "However many times.", "type": "string", "pattern": "^[^\\u0000\\u0085\\u2028\\u2029\\r\\n]{3,4357}$" },
+      "LongLine": { "description": "Or without a most.", "type": "string", "pattern": "^.{4000,}$" },
+      "Words": { "description": "And a group of any text.", "type": "string", "pattern": "^([^ ]+|.){1,400}$" },
+      "Arn": { "description": "So counts of them make no more strings, which would be past those kanagata writes.", "type": "string", "pattern": "^arn:[^:]{1,63}:[^:]{0,63}:[^:]{0,63}:(vpc|subnet)$" },
+      "Role": { "description": "A sequence with fixed text is not any text: a template for each number of times.", "type": "string", "pattern": "^([^/]{1,64}/){1,2}$" },
       "Han": { "description": "A class of more characters than kanagata writes is any text, with a note, under + too.", "type": "string", "pattern": "^[\\u4e00-\\u9fa5]+$" },
       "Unreadable": { "description": "A pattern JavaScript cannot read is any string.", "type": "string", "pattern": "^(a" }
     }

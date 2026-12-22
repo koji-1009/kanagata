@@ -19,6 +19,12 @@ export interface schemas {
   Dot: Dot;
   AfterDot: AfterDot;
   AnyBounded: AnyBounded;
+  DotBounded: DotBounded;
+  Line: Line;
+  LongLine: LongLine;
+  Words: Words;
+  Arn: Arn;
+  Role: Role;
   Han: Han;
   Unreadable: Unreadable;
 }
@@ -67,6 +73,24 @@ export type AfterDot = `${string}${"a" | "b"}${"a" | "b"}`;
 
 /** Any character a finite number of times, none included, is any text. */
 export type AnyBounded = `x${string}`;
+
+/** So is a dot. */
+export type DotBounded = `x${string}`;
+
+/** However many times. */
+export type Line = string;
+
+/** Or without a most. */
+export type LongLine = string;
+
+/** And a group of any text. */
+export type Words = string;
+
+/** So counts of them make no more strings, which would be past those kanagata writes. */
+export type Arn = `arn:${string}:${string}:${string}:vpc` | `arn:${string}:${string}:${string}:subnet`;
+
+/** A sequence with fixed text is not any text: a template for each number of times. */
+export type Role = `${string}/` | `${string}/${string}/`;
 
 /** A class of more characters than kanagata writes is any text, with a note, under + too. */
 export type Han = string;

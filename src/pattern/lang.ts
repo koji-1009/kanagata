@@ -111,9 +111,11 @@ function wide(re: Re, cut: { past: boolean }): Lang {
 		}, EMPTY);
 	if ("alt" in re)
 		return many(() => bounded(re.alt.flatMap((r) => wide(r, cut))));
-	if (re.max === Infinity || ("chars" in re.rep && re.rep.text === "any"))
-		return many(() =>
-			concat(repeated(wide(re.rep, cut), re.min, re.min), [[ANY]]),
-		);
-	return many(() => repeated(wide(re.rep, cut), re.min, re.max));
+	const atom = wide(re.rep, cut);
+	// Any text a number of times is any text, so `.{1,2048}` is one template, not 2048.
+	if (atom.every((seq) => seq.length > 0 && seq.every((s) => s === ANY)))
+		return [[ANY]];
+	if (re.max === Infinity)
+		return many(() => concat(repeated(atom, re.min, re.min), [[ANY]]));
+	return many(() => repeated(atom, re.min, re.max));
 }
