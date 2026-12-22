@@ -3,7 +3,13 @@
 
 import { DiagError } from "../input/diag.ts";
 import type { Located } from "../input/documents.ts";
-import { child, JsonObject, type Value } from "../input/json.ts";
+import {
+	child,
+	get,
+	JsonObject,
+	stringsIn,
+	type Value,
+} from "../input/json.ts";
 import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
@@ -178,6 +184,18 @@ function propTypes(t: Ty | undefined, key: string): Ty[] {
 	});
 }
 
+/**
+ * Whether a type says that no object of it has a property (`key?: never`): every member of
+ * a union does, or a member of an intersection. A reference says nothing here: the
+ * component it names may have the property.
+ */
+function forbids(t: Ty, key: string): boolean {
+	if (t.kind === "union") return t.items.every((m) => forbids(m, key));
+	if (t.kind === "inter") return t.items.some((m) => forbids(m, key));
+	const own = propTypes(t, key);
+	return own.length > 0 && own.every((p) => p.kind === "never");
+}
+
 /** The types of an array's items from position `i` on, or at it alone (`one`), likewise. */
 function itemTypesAt(t: Ty, i: number, one: boolean): Ty[] {
 	return parts(t).flatMap((m) => {
@@ -218,15 +236,21 @@ function formStyle(
 		if (encoding === undefined) return undefined;
 		const eAt = child(at, "encoding");
 		const named = objectAt(encoding, eAt, "encoding").entries;
-		const [props, closed] = formProperties(cx, m.get("schema"));
+		const { props, closed, bare } = formProperties(cx, m.get("schema"));
 		const typesOf = (name: string) =>
 			types.whole.flatMap((t) => propTypes(t, name));
 		// A field left out of this view, or that no value is of: the call cannot send it.
 		const sent = (name: string): boolean => {
-			const tys = typesOf(name);
-			return tys.length > 0
-				? tys.some((t) => t.kind !== "never")
-				: !says(cx, props.get(name) ?? [], (s) => isLeftOut(cx, s));
+			if (types.whole.some((t) => forbids(t, name))) return false;
+			if (typesOf(name).some((t) => t.kind !== "never")) return true;
+			const schemas = props.get(name) ?? [];
+			if (!says(cx, schemas, (s) => isLeftOut(cx, s))) return true;
+			// A named member may be the one that requires it without leaving it out.
+			return (
+				bare.has(name) &&
+				schemas.every((s) => s.sometimes) &&
+				types.whole.flatMap(parts).some((t) => t.kind === "ref")
+			);
 		};
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
@@ -486,13 +510,15 @@ function fieldStyle(declared: {
 /**
  * The properties a form's schema names, each with the schemas that say it: its own, and
  * those of each schema that applies to the form (`eachApplied`). And whether one that
- * always applies admits no others (`closedKeys`).
+ * always applies admits no others (`closedKeys`), and the `bare` names: those one of these
+ * schemas requires and does not say.
  */
 function formProperties(
 	cx: Ctx,
 	s: Value | undefined,
-): [Map<string, PartSchema[]>, boolean] {
+): { props: Map<string, PartSchema[]>; closed: boolean; bare: Set<string> } {
 	const props = new Map<string, PartSchema[]>();
+	const bare = new Set<string>();
 	let closed = false;
 	eachApplied(cx, s, (form, sometimes) => {
 		const named = form.get("properties");
@@ -503,9 +529,11 @@ function formProperties(
 				...(props.get(name) ?? []),
 				{ value, place: cx.refs.place, sometimes },
 			]);
+		for (const name of stringsIn(form.get("required")))
+			if (get(named, name) === undefined) bare.add(name);
 		if (!sometimes && closedKeys(form) !== undefined) closed = true;
 	});
-	return [props, closed];
+	return { props, closed, bare };
 }
 
 /** A Parameter's or Encoding Object's style, explode and allowReserved, each where given. */

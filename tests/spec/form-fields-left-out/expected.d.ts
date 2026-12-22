@@ -77,17 +77,96 @@ export interface paths {
       };
     };
   };
+  "/either-named": {
+    /** Each field is left out of the other member only. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": Table & {
+            note?: never;
+          } | Note & {
+            table?: never;
+          };
+        };
+        style: {
+          "multipart/form-data": {
+            table: "text/csv";
+            note: "text/csv";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/with-another": {
+    /** The field is left out only where the other is. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": ReportInput & ({
+            name?: string;
+            table?: never;
+          } | {
+            name: string;
+          });
+        };
+        style: {
+          "multipart/form-data": {
+            table: "text/csv";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
+  "/required-elsewhere": {
+    /** One member leaves the field out, the other requires it without saying what it is. */
+    post: {
+      requestBody: {
+        content: {
+          "multipart/form-data": ReportInput | Signed;
+        };
+        style: {
+          "multipart/form-data": {
+            note: "text/csv";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+  };
 }
 
 export interface operations {}
 
 export interface schemas {
+  Signed: Signed;
+  Table: Table;
+  Note: Note;
   Anything: Anything;
   Count: Count;
   Report: Report;
   Size: Size;
   Bytes: Bytes;
 }
+
+export type Signed = {
+  note: {} | null;
+};
+
+export type Table = {
+  table?: string;
+};
+
+export type Note = {
+  note?: string;
+};
 
 export type Anything = unknown;
 

@@ -57,8 +57,45 @@ paths:
             schema: { type: object, patternProperties: { "^img": { type: string, contentMediaType: image/png } }, additionalProperties: false }
             encoding: { imgA: { contentType: image/png }, other: { contentType: text/csv } }
       responses: { "204": { description: ok } }
+  /either-named:
+    post:
+      description: Each field is left out of the other member only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { oneOf: [{ $ref: "#/components/schemas/Table" }, { $ref: "#/components/schemas/Note" }] }
+            encoding: { table: { contentType: text/csv }, note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /with-another:
+    post:
+      description: The field is left out only where the other is.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { name: { type: string } }
+              allOf: [{ $ref: "#/components/schemas/Report" }]
+              dependentRequired: { table: [name] }
+            encoding: { table: { contentType: text/csv }, note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /required-elsewhere:
+    post:
+      description: One member leaves the field out, the other requires it without saying what it is.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Signed" }] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
 components:
   schemas:
+    Signed: { type: object, required: [note] }
+    Table: { type: object, properties: { table: { type: string } }, additionalProperties: false }
+    Note: { type: object, properties: { note: { type: string } }, additionalProperties: false }
     Anything: true
     Count: { type: integer }
     Report:
