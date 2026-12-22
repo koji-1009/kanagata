@@ -718,12 +718,14 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 		const queryFormats: Formats = { array, object: object ?? "form" };
 		const formats: Formats = { array, object: object ?? "json" };
 		const styles = init.style ?? {};
-		// A path may carry its own query (`/responses?beta=true`).
-		const mark = path.indexOf("?");
-		const template = mark === -1 ? path : path.slice(0, mark);
+		// A path may carry its own query (`/responses?beta=true`), and a fragment that tells
+		// operations on one URL apart (`/files/{id}#add_shared_link`), which is not sent.
+		const [target] = path.split("#", 1) as [string];
+		const mark = target.indexOf("?");
+		const template = mark === -1 ? target : target.slice(0, mark);
 		const query = [
 			base.search.slice(1),
-			mark === -1 ? "" : path.slice(mark + 1),
+			mark === -1 ? "" : target.slice(mark + 1),
 			urlEncode(init.query ?? {}, queryFormats, styles.query),
 			queryString(init.querystring, formats),
 		]

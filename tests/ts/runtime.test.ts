@@ -535,6 +535,34 @@ test("a path's own query goes after the baseUrl's and before the call's", async 
 	assert.equal(rec.request(1).url, "https://api.test/responses?beta=true");
 });
 
+test("a path's fragment, which only tells operations on one URL apart, is not in the request", async () => {
+	const rec = recorder();
+	const called: string[] = [];
+	const api = client(rec, {
+		onData: (data, call) => {
+			called.push(call.path);
+			return data;
+		},
+	});
+	// Box names its operations on one URL so.
+	await api.put("/files/{id}#add_shared_link", {
+		path: { id: 1 },
+		query: { fields: "shared_link" },
+	});
+	await api.get("/files?own=1#list", { query: { call: 2 } });
+	assert.deepEqual(
+		rec.requests.map((r) => r.url),
+		[
+			"https://api.test/v1/files/1?fields=shared_link",
+			"https://api.test/v1/files?own=1&call=2",
+		],
+	);
+	assert.deepEqual(called, [
+		"/files/{id}#add_shared_link",
+		"/files?own=1#list",
+	]);
+});
+
 test("trailing slashes of a baseUrl make no difference", async () => {
 	const rec = recorder();
 	for (const baseUrl of [

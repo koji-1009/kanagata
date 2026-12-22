@@ -21,6 +21,7 @@
 - Report a form whose schema, or a field's, refers only to itself, instead of looping ([#169](https://github.com/koji-1009/kanagata/pull/169))
 - Name the `contentType` of a form's array field, and of a multipart array's parts, wherever it is not the default of each item or part: with `prefixItems`, an `allOf`, or an array or another value ([#169](https://github.com/koji-1009/kanagata/pull/169))
 - CLI: report `-o` without a path before another option (`-o --check`) instead of writing a file named after the option ([#170](https://github.com/koji-1009/kanagata/pull/170))
+- Client: send the query of a call whose path has a fragment (`/files/{id}#add_shared_link`), which had taken the query in and is now left out of the URL ([#171](https://github.com/koji-1009/kanagata/pull/171))
 
 ## 1.0.1
 
