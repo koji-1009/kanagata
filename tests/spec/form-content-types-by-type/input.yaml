@@ -1,0 +1,234 @@
+# A field or part is named its encoding's contentType or style by what its type may be, with the components it refers to.
+openapi: 3.2.0
+info: { title: Content types by type, version: "1" }
+paths:
+  /fields:
+    post:
+      description: The scan and the photo are text and a file or an object, so files; the tag is a file or the text its type is the default for; the tree and the meta are JSON.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                scan: { allOf: [{ $ref: "#/components/schemas/Text" }, { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }] }
+                photo: { allOf: [{ $ref: "#/components/schemas/Text" }, { if: { $ref: "#/components/schemas/Png" }, then: true, else: { type: object } }] }
+                row: { anyOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Png" }] }
+                tag: { anyOf: [{ $ref: "#/components/schemas/Text" }, { type: array, prefixItems: [{ $ref: "#/components/schemas/Png" }], maxItems: 1 }] }
+                tree: { $ref: "#/components/schemas/Tree" }
+                meta: { properties: { a: { type: string } } }
+            encoding:
+              scan: { contentType: image/png }
+              photo: { contentType: image/png }
+              row: { contentType: text/csv }
+              tag: { contentType: text/plain }
+              tree: { contentType: application/json }
+              meta: { contentType: application/json }
+      responses: { "204": { description: ok } }
+  /forms:
+    post:
+      description: Files or a link; a file or any label, which may be text; a picture or its name; a file or its address; a letter, if any, of two kinds that have an ancestor in common; a reference that is no string, which an upload may be too; an upload or a letter, whose file may be a number; a report whose rows are listed; anything; an array of parts, without a schema, which has no fields.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - { type: object, required: [files], properties: { files: { type: array, allOf: [{ items: { $ref: "#/components/schemas/Png" } }] } } }
+                - $ref: "#/components/schemas/Link"
+            encoding: { files: { contentType: image/png } }
+          multipart/mixed:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Upload" }, { $ref: "#/components/schemas/Labels" }] }
+            encoding: { file: { contentType: text/csv } }
+          multipart/related:
+            schema:
+              type: object
+              properties: { picture: { description: Its bytes or its name. } }
+              anyOf:
+                - { type: object, properties: { picture: { $ref: "#/components/schemas/Png" } } }
+                - { type: object, properties: { picture: { type: string } } }
+            encoding: { picture: { contentType: text/plain } }
+          multipart/x-address:
+            schema:
+              oneOf:
+                - { type: object, required: [file], properties: { file: { $ref: "#/components/schemas/Png" }, url: false } }
+                - { type: object, required: [url], properties: { file: false, url: { type: string } } }
+            encoding: { file: { contentType: image/png }, url: { contentType: text/uri-list } }
+          multipart/x-letter:
+            schema:
+              anyOf:
+                - allOf: [{ $ref: "#/components/schemas/Draft" }, { $ref: "#/components/schemas/Signed" }]
+                - type: "null"
+            encoding: { text: { contentType: text/markdown }, note: { contentType: text/plain } }
+          multipart/x-source:
+            schema: { oneOf: [{ $ref: "#/components/schemas/Upload" }, { $ref: "#/components/schemas/Reference" }] }
+            encoding: { file: { contentType: application/json } }
+          multipart/x-upload:
+            schema: { oneOf: [{ $ref: "#/components/schemas/Upload" }, { $ref: "#/components/schemas/Letter" }] }
+            encoding: { file: { contentType: application/json } }
+          multipart/x-report:
+            schema: { allOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Table" }] }
+            encoding: { rows: { contentType: application/json }, title: { contentType: application/json } }
+          multipart/x-any:
+            schema: {}
+            encoding: { note: { contentType: text/plain } }
+          multipart/x-parts:
+            encoding: { note: { contentType: text/plain } }
+      responses: { "204": { description: ok } }
+  /url-encoded:
+    get:
+      description: A filter, or any label, which is text.
+      parameters:
+        - in: querystring
+          name: form
+          content:
+            application/x-www-form-urlencoded:
+              schema: { anyOf: [{ $ref: "#/components/schemas/Filter" }, { $ref: "#/components/schemas/Labels" }] }
+              encoding: { filter: { contentType: application/json } }
+      responses: { "204": { description: ok } }
+    post:
+      description: The tags are text, whose type their own is the default for; the note is text too, of another type. The scans and the photo are files, as text; the upload is files or any text.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                tags: { items: { type: string } }
+                note: { $ref: "#/components/schemas/Text" }
+                scans: { items: { $ref: "#/components/schemas/Png" } }
+                photo: { allOf: [{ $ref: "#/components/schemas/Text" }, { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }] }
+                upload: { allOf: [{ items: { $ref: "#/components/schemas/Png" } }, { type: [string, array] }] }
+            encoding:
+              tags: { contentType: text/plain }
+              note: { contentType: text/csv }
+              scans: { contentType: image/png }
+              photo: { contentType: image/png }
+              upload: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /styles:
+    post:
+      description: The url is text, or an object where the form does not name it; the page is a number or text, neither of which has a style.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Link" }, { type: object, additionalProperties: { type: object } }] }
+            encoding: { url: { style: deepObject } }
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { page: { description: A number or a token. } }
+              anyOf:
+                - { type: object, properties: { page: { type: integer } } }
+                - { type: object, properties: { page: { type: string } } }
+            encoding: { page: { style: form, explode: false } }
+      responses: { "204": { description: ok } }
+    put:
+      description: Two objects, of which one has a style, and a style for a field the form does not have, so the style is not that of the whole form.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { where: { type: object }, sort: { type: object } }, additionalProperties: false }
+            encoding: { where: { style: deepObject } }
+          multipart/form-data:
+            schema: { type: object, properties: { where: { type: object } }, additionalProperties: false }
+            encoding: { where: { style: deepObject }, sort: { style: deepObject } }
+      responses: { "204": { description: ok } }
+  /not-in-the-type:
+    post:
+      description: The id is not sent, also where the form has nothing else, or is a cat or a dog that may have any other field, or no object, and only a condition names the reason, the codes, the line, the words and the place; their schemas say what they are, the codes, the line and the words arrays of text. The detail is text by one condition and an object by another. The filter is an object, or text, which the type does not say beside the one that is not sent. Nothing names the meta of a form that may be null, nor the filter of one that may be text, so they may be anything.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { id: { type: string, readOnly: true }, size: { type: integer } }
+              if: { required: [size], properties: { size: { minimum: 100 } } }
+              then:
+                properties:
+                  reason: { type: string }
+                  codes: { enum: [[a], [a, b]] }
+                  line: { type: array, prefixItems: [{ type: string }, false], items: { type: object } }
+                  words: { type: array, items: { type: string } }
+                $ref: "#/components/schemas/Placed"
+              allOf:
+                - { if: { required: [size], properties: { size: { minimum: 10 } } }, then: { properties: { detail: { type: string } } } }
+                - { if: { required: [size], properties: { size: { minimum: 20 } } }, then: { properties: { detail: { type: object } } } }
+            encoding:
+              id: { contentType: text/plain }
+              reason: { contentType: text/csv }
+              codes: { contentType: text/plain }
+              line: { contentType: text/plain }
+              words: { style: form, explode: false }
+              place: { contentType: text/plain }
+              detail: { contentType: text/plain }
+          multipart/related:
+            schema: { type: object, properties: { id: { type: string, readOnly: true } } }
+            encoding: { id: { contentType: text/plain } }
+          multipart/x-pet:
+            schema:
+              anyOf:
+                - { type: object, required: [meow], properties: { id: { type: string, readOnly: true }, meow: { type: string } }, additionalProperties: true }
+                - { type: object, required: [bark], properties: { id: { type: string, readOnly: true }, bark: { type: string } }, additionalProperties: true }
+                - { type: "null" }
+                - { enum: [none] }
+            encoding: { id: { contentType: text/plain } }
+          multipart/x-filter:
+            schema:
+              anyOf:
+                - { type: object, properties: { filter: { type: string, readOnly: true } } }
+                - { type: object, properties: { filter: { type: string } } }
+                - $ref: "#/components/schemas/Filter"
+            encoding: { filter: { contentType: application/json } }
+          multipart/mixed:
+            schema: { type: [object, "null"], properties: { size: { type: integer } } }
+            encoding: { meta: { contentType: application/xml } }
+          application/x-www-form-urlencoded:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Link" }, { type: string }] }
+            encoding: { filter: { style: deepObject } }
+      responses: { "204": { description: ok } }
+  /parts:
+    post:
+      description: A file and anything after it; files only, of a named type; an object, which has no parts by position; anything.
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              anyOf:
+                - { type: array, items: { $ref: "#/components/schemas/Png" } }
+                - { type: array, minItems: 1, prefixItems: [{ $ref: "#/components/schemas/Png" }] }
+            itemEncoding: { contentType: text/csv }
+          multipart/related:
+            schema: { $ref: "#/components/schemas/Scans" }
+            itemEncoding: { contentType: image/png }
+          multipart/x-object:
+            schema: { type: object }
+            itemEncoding: { contentType: text/csv }
+          multipart/x-any:
+            schema: {}
+            itemEncoding: { contentType: text/csv }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    Text: { type: string }
+    Tree: { type: array, items: { $ref: "#/components/schemas/Tree" } }
+    Link: { type: object, required: [url], properties: { url: { type: string } } }
+    Upload: { type: object, required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
+    Reference: { type: object, required: [file], properties: { file: { type: [string, object] } } }
+    Report: { type: object, properties: { title: { type: string }, rows: { anyOf: [{ type: string }, { type: array, items: { type: object } }] } } }
+    Table: { type: object, required: [rows], properties: { rows: { type: array } } }
+    Filter: { type: object, required: [filter], properties: { filter: { type: object } } }
+    Placed: { $id: https://example.com/placed, properties: { place: { $ref: "#/$defs/name" } }, $defs: { name: { type: string } } }
+    Labels: { type: object, additionalProperties: { type: string } }
+    Scans: { type: array, items: { allOf: [{ $ref: "#/components/schemas/Text" }, { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }] } }
+    Letter: { type: object, required: [text], properties: { text: { type: string } } }
+    Common: { allOf: [{ $ref: "#/components/schemas/Letter" }, { type: object, properties: { note: { type: string } } }] }
+    Draft: { allOf: [{ $ref: "#/components/schemas/Common" }, { type: object, properties: { revision: { type: integer } } }] }
+    Signed: { allOf: [{ $ref: "#/components/schemas/Common" }, { type: object, properties: { signature: { type: string } } }] }

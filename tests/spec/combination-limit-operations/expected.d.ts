@@ -12,6 +12,26 @@ export interface paths {
       };
     };
   };
+  "/form": {
+    post: {
+      /** The same in a form, whose type is read for its field's contentType too. */
+      requestBody?: {
+        content: {
+          "multipart/form-data": {
+            code?: Trailing;
+          };
+        };
+        style: {
+          "multipart/form-data": {
+            code: "text/csv";
+          };
+        };
+      };
+      responses: {
+        200: {};
+      };
+    };
+  };
 }
 
 export interface webhooks {

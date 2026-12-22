@@ -645,24 +645,34 @@ test("the items of two long arrays that meet are one type, met once", () => {
 });
 
 test("a schema of a form or a parameter that references reach in many ways is read once", () => {
-	// Read once for each way, the last of these is read 2^20 times.
+	// Read once for each way, the last of each is read 2^20 times.
 	const n = 20;
-	const levels = Array.from({ length: n }, (_, i) => {
-		const next = { $ref: `#/components/schemas/L${i + 1}` };
-		return [`L${i}`, { anyOf: [next, { allOf: [next] }] }];
-	});
-	const level = { $ref: "#/components/schemas/L0" };
+	const levels = (name: string, last: object) => [
+		...Array.from({ length: n }, (_, i) => {
+			const next = { $ref: `#/components/schemas/${name}${i + 1}` };
+			return [`${name}${i}`, { anyOf: [next, { allOf: [next] }] }];
+		}),
+		[`${name}${n}`, last],
+	];
+	const file = { type: "object", properties: { file: { type: "string" } } };
 	const { code } = generate(
 		JSON.stringify({
 			openapi: "3.1.0",
 			paths: {
 				"/a": {
 					post: {
-						parameters: [{ name: "p", in: "query", schema: level }],
+						parameters: [
+							{
+								name: "p",
+								in: "query",
+								style: "deepObject",
+								schema: { $ref: "#/components/schemas/Text0" },
+							},
+						],
 						requestBody: {
 							content: {
 								"multipart/form-data": {
-									schema: level,
+									schema: { $ref: "#/components/schemas/Form0" },
 									encoding: { file: { contentType: "text/csv" } },
 								},
 							},
@@ -671,17 +681,15 @@ test("a schema of a form or a parameter that references reach in many ways is re
 				},
 			},
 			components: {
-				schemas: {
-					...Object.fromEntries(levels),
-					[`L${n}`]: {
-						type: "object",
-						properties: { file: { type: "string" } },
-					},
-				},
+				schemas: Object.fromEntries([
+					...levels("Form", file),
+					...levels("Text", { type: "string" }),
+				]),
 			},
 		}),
 	);
 	assert.ok(code.includes('file: "text/csv";'));
+	assert.ok(!code.includes("deepObject"));
 });
 
 test("whether a schema names arrays is read once, however many ways references reach it", () => {

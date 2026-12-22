@@ -16,6 +16,7 @@ import { leavingOut, refsMet } from "./ty/algebra.ts";
 import {
 	type Component,
 	type Converted,
+	componentTypes,
 	differingViews,
 	presentIn,
 	refKinds,
@@ -122,7 +123,7 @@ export function generate(
 		const built = build();
 		return [built, refsMet() !== before];
 	};
-	const [p, pathsMet] = meeting(() => paths(cx, root));
+	const [pathsOf, pathsMet] = meeting(() => paths(cx, root));
 
 	// Every component schema, then every schema from another file that got a key (the
 	// list grows as they are converted), named, in both views; the write view gets its
@@ -167,6 +168,12 @@ export function generate(
 			: {}),
 		name: names[i] as string,
 	}));
+	// The types of forms are read with a `refKinds` of their own: `kinds` notes what a type
+	// leaves out only where its `refKinds` reads that type first.
+	const p = pathsOf({
+		type: refKinds(converted),
+		component: componentTypes(components),
+	});
 	const differing = differingViews(components);
 	const withInput = components.filter((c) => differing.has(c.key));
 	const inputs = inputNames(

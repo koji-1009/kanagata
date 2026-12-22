@@ -55,6 +55,7 @@
 - Name the `contentType` of a multipart array's part that may be null (`type: [string, "null"]` under `text/plain`), which is sent as JSON where none is named ([#183](https://github.com/koji-1009/kanagata/pull/183))
 - Leave out the `contentType` of a form's field that is only null, and of a position past a multipart array's end, where there is no value to send in it ([#183](https://github.com/koji-1009/kanagata/pull/183))
 - Client: take a `null` in an array field whose `contentType` is named, which was a type error; it is left out, as in any array of a form ([#183](https://github.com/koji-1009/kanagata/pull/183))
+- Leave out the `contentType` or `style` of a form's field or part also where only its type shows that there is none to name: a file, a scalar, or a value the `contentType` is the default for, in an `allOf` or `oneOf` with a named type, in a form beside a named one, or in an object or array schema without `type` ([#184](https://github.com/koji-1009/kanagata/pull/184))
 
 ## 1.0.1
 
