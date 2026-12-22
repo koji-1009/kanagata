@@ -191,6 +191,12 @@ test("no more strings than kanagata writes a union of", () => {
 	assert.equal(tooManyStrings("^a.$"), false, "no template at all");
 });
 
+test("parts of thousands of strings each are too many together, without writing them out", () => {
+	// 4096 ways to write a string, twice: 16,777,216, which take all memory.
+	assert.equal(printed("^(a?a?){6}(a?a?){6}$"), undefined);
+	assert.equal(tooManyStrings("^(a?a?){6}(a?a?){6}$"), true);
+});
+
 test("whether a value's pattern is typed wider for its size", () => {
 	assert.equal(
 		wideForSize("^.[0-9]{3}[a-z]{2}$"),

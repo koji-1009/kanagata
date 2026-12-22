@@ -380,9 +380,15 @@ function meetArrays(arrays: ArrayTy[]): Ty {
 	);
 	if (min > length) return NEVER;
 	// Below `length`, a closed tuple has the item and an open one its item or `rest`.
-	const items = Array.from({ length }, (_, i) =>
-		inter(rows.map((r) => r.items[i] ?? (r.rest as Ty))),
-	);
+	// The items of a long array are one type (`array`), and so is what they meet as.
+	const items: Ty[] = [];
+	let last: Ty[] = [];
+	for (let i = 0; i < length; i++) {
+		const met = rows.map((r) => r.items[i] ?? (r.rest as Ty));
+		const again = i > 0 && met.every((t, k) => t === last[k]);
+		items.push(again ? (items[i - 1] as Ty) : inter(met));
+		last = met;
+	}
 	if (items.slice(0, min).some((t) => t.kind === "never")) return NEVER;
 	if (closed.length > 0) return { kind: "tuple", items, min };
 	const rest = inter(rows.map((r) => r.rest as Ty));

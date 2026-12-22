@@ -196,6 +196,17 @@ export class Resolver {
 		return out;
 	}
 
+	/**
+	 * What a schema reached is, read here, for a reader to read it once however many ways
+	 * reach it: its URI, and the resources of the dynamic scope, outermost first, where
+	 * `$dynamicRef`s read them.
+	 */
+	readingOf(target: Located): string {
+		return this.dynamicScope
+			? [target.uri, ...new Set(this.scope)].join(" ")
+			: target.uri;
+	}
+
 	/** Reads a schema a reference reaches where it is: in the resource it is in, and its own. */
 	inTarget<T>(target: Located, f: () => T): T {
 		const own = this.#docs.ownResource(target.value);
