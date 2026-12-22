@@ -3,7 +3,7 @@
 
 import { DiagError } from "../input/diag.ts";
 import type { Located } from "../input/documents.ts";
-import { child, JsonObject, type Value } from "../input/json.ts";
+import { child, get, JsonObject, type Value } from "../input/json.ts";
 import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
@@ -197,7 +197,12 @@ function formStyle(
 		const [props, closed] = formProperties(cx, m.get("schema"));
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
-			const always = schemas.some((s) => !s.sometimes);
+			// Whether the form names it whichever of its anyOf and oneOf members match.
+			const always = saidOfEach(
+				cx,
+				m.get("schema"),
+				(s) => get(s.get("properties"), name) !== undefined,
+			);
 			const typed = (perItem: boolean) => fieldKinds(ty, name, perItem, always);
 			const say = (kinds: readonly Kind[], of: Asking) =>
 				says(cx, schemas, (s) => onlyKinds(cx, s, kinds, of));
@@ -524,7 +529,7 @@ export function styleGroup(
 const SCALAR: readonly Kind[] = ["scalar", "bytes"];
 
 /**
- * What `onlyKinds` has asked of the schemas references reach: the answers `known`, and those
+ * What `saidOfEach` has asked of the schemas references reach: the answers `known`, and those
  * it is `within`, so that a cycle is not followed again. Once one was (`cut`), a no may be
  * for that alone, and is not kept.
  */
@@ -532,6 +537,49 @@ interface Asked {
 	known: Map<string, boolean>;
 	within: Set<string>;
 	cut: boolean;
+}
+
+/**
+ * Whether a schema says something of each value it admits, as `own` tells of its keywords:
+ * its own do, those of a schema a reference reaches or of an `allOf` member, or those of
+ * every member of an `anyOf` or `oneOf`.
+ */
+function saidOfEach(
+	cx: Reader,
+	s: Value | undefined,
+	own: (s: JsonObject) => boolean,
+	asked: Asked = { known: new Map(), within: new Set(), cut: false },
+): boolean {
+	// `false` admits no value (`items: false` past a tuple's own).
+	if (!(s instanceof JsonObject)) return s === false;
+	const said = (m: Value) => saidOfEach(cx, m, own, asked);
+	const target = (t: Located): boolean =>
+		cx.refs.inTarget(t, () => {
+			const reading = cx.refs.readingOf(t);
+			const before = asked.known.get(reading);
+			if (before !== undefined) return before;
+			if (asked.within.has(t.uri)) {
+				asked.cut = true;
+				return false;
+			}
+			asked.within.add(t.uri);
+			const is = said(t.value);
+			asked.within.delete(t.uri);
+			if (is || !asked.cut) asked.known.set(reading, is);
+			return is;
+		});
+	return cx.refs.inOwnResource(
+		s,
+		() =>
+			cx.refs.reached(s).some(target) ||
+			(cx.version.readsSiblings(s) &&
+				(own(s) ||
+					members(s, ["allOf"]).some(said) ||
+					["anyOf", "oneOf"].some((k) => {
+						const each = members(s, [k]);
+						return each.length > 0 && each.every(said);
+					}))),
+	);
 }
 
 /**
@@ -550,40 +598,16 @@ function onlyKinds(
 	s: Value | undefined,
 	kinds: readonly Kind[],
 	of: Asking = "value",
-	asked: Asked = { known: new Map(), within: new Set(), cut: false },
 ): boolean {
-	// `false` admits no value (`items: false` past a tuple's own).
-	if (!(s instanceof JsonObject)) return s === false;
-	const target = (t: Located): boolean =>
-		cx.refs.inTarget(t, () => {
-			const reading = cx.refs.readingOf(t);
-			const before = asked.known.get(reading);
-			if (before !== undefined) return before;
-			if (asked.within.has(t.uri)) {
-				asked.cut = true;
-				return false;
-			}
-			asked.within.add(t.uri);
-			const is = onlyKinds(cx, t.value, kinds, of, asked);
-			asked.within.delete(t.uri);
-			if (is || !asked.cut) asked.known.set(reading, is);
-			return is;
-		});
-	return cx.refs.inOwnResource(
-		s,
-		() =>
-			cx.refs.reached(s).some(target) ||
-			(cx.version.readsSiblings(s) && ownKinds(cx, s, kinds, of, asked)),
-	);
+	return saidOfEach(cx, s, (own) => ownKinds(cx, own, kinds, of));
 }
 
-/** `onlyKinds` as the keywords of the schema itself say. */
+/** `onlyKinds` as the schema's own `type`, `enum` or `const` says. */
 function ownKinds(
 	cx: Reader,
 	s: JsonObject,
 	kinds: readonly Kind[],
 	of: Asking,
-	asked: Asked,
 ): boolean {
 	const ofKind = (v: Value): boolean => v === null || kinds.includes(kindOf(v));
 	const value = (v: Value): boolean =>
@@ -611,15 +635,7 @@ function ownKinds(
 	const values = s.get("enum");
 	if (Array.isArray(values) && values.every(value)) return true;
 	const constant = s.get("const");
-	if (constant !== undefined && value(constant)) return true;
-	const member = (m: Value) => onlyKinds(cx, m, kinds, of, asked);
-	return (
-		members(s, ["allOf"]).some(member) ||
-		["anyOf", "oneOf"].some((k) => {
-			const each = members(s, [k]);
-			return each.length > 0 && each.every(member);
-		})
-	);
+	return constant !== undefined && value(constant);
 }
 
 /** The kind of a JSON value that is not null. */

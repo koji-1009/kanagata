@@ -143,8 +143,9 @@ const OPEN: ReadonlySet<Ty["kind"]> = new Set([
 /**
  * What a form writes its property `key` as: the field, or, `perItem`, each item of one that
  * is an array. A null is left out. undefined where no object the type says has the property:
- * a value that is none (a null for a form) has no fields, and one a schema that `always`
- * applies names is left out of what is sent, whatever other keys the type may have.
+ * a value that is none (a null for a form) has no fields, and one whose type admits other
+ * keys than it says has this one only where the form's schemas do not `always` name it (its
+ * type leaves out one they name that is not sent).
  */
 export function fieldKinds(
 	form: FormType,
