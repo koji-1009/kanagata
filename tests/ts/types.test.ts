@@ -872,6 +872,17 @@ export async function declaredContentTypes(): Promise<void> {
 		body: { sdp: "v=0", table: "a,b" },
 		style,
 	});
+	// A media type a range of a suffix covers may have parameters.
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0", patch: { k: 1 } },
+		style: {
+			body: {
+				...style.body,
+				patch: "application/merge-patch+json; charset=utf-8",
+			},
+		},
+	});
 	// A range of a suffix is a media type that ends in it: JSON ones take the value.
 	await f.post("/calls", {
 		contentType: "multipart/form-data",
@@ -1135,6 +1146,16 @@ export async function wildcard(): Promise<void> {
 		contentType: "application/merge-patch+json; charset=utf-8",
 	});
 	await r.post("/suffix", { body: "<a/>", contentType: "text/x+xml" });
+	// Media types have no case, and both sides may be ranges.
+	await r.post("/cased", {
+		body: { a: 1 },
+		contentType: "application/merge-patch+json; charset=utf-8",
+	});
+	await r.post("/cased", { body: new Blob([]), contentType: "image/png" });
+	await r.post("/cased", { body: new Blob([]), contentType: "Image/png" });
+	await r.post("/cased", { body: "<a/>", contentType: "application/soap+xml" });
+	// @ts-expect-error application/xml does not end in +xml
+	await r.post("/cased", { body: "<a/>", contentType: "application/xml" });
 	await r.post("/suffix", {
 		// @ts-expect-error the body follows the range's schema
 		body: { a: "x" },
@@ -1145,6 +1166,18 @@ export async function wildcard(): Promise<void> {
 }
 
 interface RangePaths {
+	"/cased": {
+		post: {
+			requestBody: {
+				content: {
+					"Application/*+JSON; charset=utf-8": { a: number };
+					"*/*+xml": string;
+					"Image/*": Blob;
+				};
+			};
+			responses: { 204: Record<never, never> };
+		};
+	};
 	"/image": {
 		post: {
 			requestBody: { content: { "image/*": Blob } };

@@ -651,18 +651,22 @@ test("a path's fragment, which only tells operations on one URL apart, is not in
 	await api.get("/files?own=1#list", { query: { call: 2 } });
 	// A # in a parameter's name begins none.
 	await api.get("/files/{file#}#one", { path: { "file#": 3 } });
+	// Nor does a ? in one begin the path's own query.
+	await api.get("/files/{f?}?own={o?}#one", { path: { "f?": 4, "o?": 5 } });
 	assert.deepEqual(
 		rec.requests.map((r) => r.url),
 		[
 			"https://api.test/v1/files/1?fields=shared_link",
 			"https://api.test/v1/files?own=1&call=2",
 			"https://api.test/v1/files/3",
+			"https://api.test/v1/files/4?own=5",
 		],
 	);
 	assert.deepEqual(called, [
 		"/files/{id}#add_shared_link",
 		"/files?own=1#list",
 		"/files/{file#}#one",
+		"/files/{f?}?own={o?}#one",
 	]);
 });
 
@@ -854,6 +858,16 @@ test("a range of a suffix (application/*+json) covers the media types that end i
 	assert.deepEqual(
 		rec.requests.map((r) => r.headers.get("content-type")),
 		["application/merge-patch+json", null, null, null],
+	);
+	const soap = recorder();
+	for (const type of ["application/soap+xml", "application/xml"])
+		await client(soap).post("/a", {
+			body: new Blob(["<a/>"], { type }),
+			contentType: "*/*+xml",
+		});
+	assert.deepEqual(
+		soap.requests.map((r) => r.headers.get("content-type")),
+		["application/soap+xml", null],
 	);
 	// A media type it covers is named, and a value is encoded by it.
 	await client(rec).post("/a", {
@@ -2046,6 +2060,10 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 		"boundary=b ; charset=utf-8",
 		'boundary="b" ; charset=utf-8',
 		"charset=utf-8 ; boundary=b ",
+		// A quoted value may hold a semicolon, and a \ before any character.
+		'start-info="q; boundary=z"; boundary=b',
+		'start-info="\\"; boundary=z"; Boundary="\\b"',
+		'x; boundary="b',
 	])
 		assert.deepEqual(
 			await read(`multipart/mixed ; ${parameters}`, "--b\r\n\r\nx\r\n--b--"),
@@ -2160,6 +2178,19 @@ test("an array body for a sequential media type is sent as its values (OpenAPI 3
 		await assert.rejects(send(type, [undefined]), {
 			name: "TypeError",
 			message: `a value of a ${type} body cannot be undefined`,
+		});
+	// Nor has a function, or an object whose toJSON gives undefined, wherever JSON is written.
+	const none = { toJSON: () => undefined };
+	for (const [type, body] of [
+		["application/jsonl", [() => 1]],
+		["application/json-seq", [none]],
+		["multipart/mixed", [none]],
+		["multipart/form-data", { a: none }],
+		["application/json", none],
+	] as const)
+		await assert.rejects(send(type, body), {
+			name: "TypeError",
+			message: /^a value of the request has no JSON text: (function|object)$/,
 		});
 	assert.equal(rec.requests.length, 4);
 	await send("application/jsonl", [null]);

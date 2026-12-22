@@ -247,13 +247,18 @@ type RangeVariant<K, T> = K extends `${infer R}/*` | `${infer R}/*;${string}`
 						contentType: R extends "*" ? string : `${Lowercase<R>}/${string}`;
 						body: string | RawBinary;
 				  }
-		: { contentType: K | `${R}/${string}`; body: BodyOf<T> }
+		: { contentType: K | `${AnyCase<R>}/${string}`; body: BodyOf<T> }
 	: K extends `${infer R}/*+${infer S}`
 		? {
-				contentType: K | Suffixed<`${R}/${string}+${TypeEssence<S> & string}`>;
+				contentType:
+					| K
+					| Suffixed<`${R extends "*" ? string : AnyCase<R>}/${string}+${AnyCase<TypeEssence<S> & string>}`>;
 				body: BodyOf<T>;
 			}
 		: { contentType: K; body: BodyOf<T> };
+
+/** A part of a media type as it is written, or in lower case: it has no case. */
+type AnyCase<S extends string> = S | Lowercase<S>;
 
 /** Media types M, with parameters or not. */
 type Suffixed<M extends string> = M | `${M};${string}`;
@@ -741,14 +746,14 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 		const styles = init.style ?? {};
 		// A path may carry its own query (`/responses?beta=true`), and a fragment that tells
 		// operations on one URL apart (`/files/{id}#add_shared_link`), which is not sent.
-		const [target] = /^(?:\{[^}]*\}|[^#])*/.exec(path) as unknown as [string];
-		const mark = target.indexOf("?");
-		const template = mark === -1 ? target : target.slice(0, mark);
+		// Neither begins inside a parameter's name.
+		const [, template, own = ""] =
+			/^((?:\{[^}]*\}|[^?#])*)(?:\?((?:\{[^}]*\}|[^#])*))?/.exec(
+				path,
+			) as unknown as [string, string, string?];
 		const query = [
 			base.search.slice(1),
-			mark === -1
-				? ""
-				: fillPath(target.slice(mark + 1), init.path, styles.path, true),
+			fillPath(own, init.path, styles.path, true),
 			urlEncode(init.query ?? {}, queryFormats, styles.query),
 			queryString(init.querystring, formats, styles.querystring),
 		]
@@ -962,9 +967,20 @@ async function encodeBody(
 			]);
 		return value;
 	}
-	if (!covered("application/json")) return new Blob([JSON.stringify(value)]);
+	const text = jsonText(value);
+	if (!covered("application/json")) return new Blob([text]);
 	set(contentType ?? "application/json");
-	return JSON.stringify(value);
+	return text;
+}
+
+/** The JSON text of a value; a function or an object whose `toJSON` gives undefined has none. */
+function jsonText(value: unknown): string {
+	const text: string | undefined = JSON.stringify(value);
+	if (text === undefined)
+		throw new TypeError(
+			`a value of the request has no JSON text: ${typeof value}`,
+		);
+	return text;
 }
 
 /**
@@ -976,7 +992,7 @@ function sequenceItem(type: string, item: unknown): string {
 	if (item === undefined)
 		throw new TypeError(`a value of a ${type} body cannot be undefined`);
 	if (type !== "text/event-stream")
-		return `${isJsonSeq(type) ? "\x1e" : ""}${JSON.stringify(item)}\n`;
+		return `${isJsonSeq(type) ? "\x1e" : ""}${jsonText(item)}\n`;
 	const event = item as Partial<Record<keyof ServerSentEvent, unknown>>;
 	const lines = (["event", "id", "retry"] as const)
 		.filter((k) => event[k] != null)
@@ -1006,10 +1022,10 @@ function ownType(body: BodyInit): string {
 function covers(range: string, mediaType: string): boolean {
 	const r = essence(range);
 	const mt = essence(mediaType);
-	const star = r.indexOf("*");
+	// Before the first * and after the last: `*\/*+xml` has two.
 	return (
-		r === "*/*" ||
-		(mt.startsWith(r.slice(0, star)) && mt.endsWith(r.slice(star + 1)))
+		mt.startsWith(r.slice(0, r.indexOf("*"))) &&
+		mt.endsWith(r.slice(r.lastIndexOf("*") + 1))
 	);
 }
 
@@ -1032,7 +1048,7 @@ function part(item: unknown, media: string | undefined): (string | Blob)[] {
 						typeof item === "boolean" ||
 						item instanceof Date
 					? ["text/plain", scalar(item)]
-					: ["application/json", JSON.stringify(item)];
+					: ["application/json", jsonText(item)];
 	return [`Content-Type: ${type}\r\n\r\n`, content];
 }
 
@@ -1111,7 +1127,7 @@ function partMedia(
  * a string included; its text under any other.
  */
 function mediaText(type: string, value: unknown): string {
-	return isJsonMedia(essence(type)) ? JSON.stringify(value) : scalar(value);
+	return isJsonMedia(essence(type)) ? jsonText(value) : scalar(value);
 }
 
 /** A style, whether it explodes, and whether it allows reserved characters (allowReserved). */
@@ -1434,7 +1450,7 @@ function serialize(
 		for (const item of items) parts.push(`${itemKey}=${item}`);
 	} else if (typeof value === "object" && !(value instanceof Date)) {
 		if (formats.object === "json") {
-			parts.push(`${key}=${encodeURIComponent(JSON.stringify(value))}`);
+			parts.push(`${key}=${encodeURIComponent(jsonText(value))}`);
 			return;
 		}
 		for (const [name, item] of Object.entries(value)) {
@@ -1462,7 +1478,7 @@ function isList(value: unknown): boolean {
 /** One value as text: dates in ISO form, objects as JSON. */
 function scalar(value: unknown): string {
 	if (value instanceof Date) return value.toISOString();
-	return typeof value === "object" ? JSON.stringify(value) : String(value);
+	return typeof value === "object" ? jsonText(value) : String(value);
 }
 
 /**
@@ -1694,9 +1710,8 @@ async function readParts(
 ): Promise<unknown[] | undefined> {
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (bytes.length === 0) return undefined;
-	// A boundary does not end in white space: what is before a semicolon is no part of it.
-	const boundary = /;\s*boundary="?([^";]*[^";\s])"?/i.exec(type)?.[1];
-	if (boundary === undefined)
+	const boundary = boundaryOf(type);
+	if (boundary === "")
 		throw new TypeError(`a ${essence(type)} response without a boundary`);
 	const text = new TextDecoder("latin1").decode(bytes);
 	const delimiter = `--${boundary}`;
@@ -1732,6 +1747,21 @@ async function readParts(
 		start = end + 2;
 	}
 	return parts;
+}
+
+/**
+ * The `boundary` of a content-type, or "" without one. Its parameters are read in order, as
+ * a quoted one may hold a semicolon, and `\` before any character (RFC 9110, 5.6.4, 5.6.6).
+ * A boundary does not end in white space (RFC 2046, 5.1.1).
+ */
+function boundaryOf(type: string): string {
+	const parameters = /;\s*([^\s;="]+)=(?:"((?:[^"\\]|\\.)*)"|"?([^;]*))/g;
+	for (const [, name, quoted, plain] of type.matchAll(parameters) as Iterable<
+		[string, string, string?, string?]
+	>)
+		if (name.toLowerCase() === "boundary")
+			return (quoted?.replace(/\\(.)/g, "$1") ?? (plain as string)).trimEnd();
+	return "";
 }
 
 /** A body that is not valid JSON where its content-type (or parseAs) says JSON, such as an HTML error page. */

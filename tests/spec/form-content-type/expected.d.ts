@@ -62,7 +62,7 @@ export interface paths {
             styled: "deepObject";
             maybe: "application/json";
             ranged: `text/${string}` | `${string}/${string}`;
-            patch: `application/${string}+json` | `${string}/${string}+xml`;
+            patch: `application/${string}+json` | `application/${string}+json;${string}` | `${string}/${string}+xml` | `${string}/${string}+xml;${string}`;
             table: `text/${string}`;
             bad: "form";
           };
