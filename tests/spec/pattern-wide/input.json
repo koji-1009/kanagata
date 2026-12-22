@@ -18,6 +18,7 @@
       "AfterDot": { "description": "A finite repetition after it is written out, with no any text after it.", "type": "string", "pattern": "^.[ab]{2}$" },
       "AnyBounded": { "description": "Any character a finite number of times, none included, is any text.", "type": "string", "pattern": "^x[\\s\\S]{0,2}$" },
       "DotBounded": { "description": "So is a dot.", "type": "string", "pattern": "^x.{0,255}$" },
+      "None": { "description": "But no times is no text.", "type": "string", "pattern": "^x.{0}y.$" },
       "Line": { "description": "However many times.", "type": "string", "pattern": "^[^\\u0000\\u0085\\u2028\\u2029\\r\\n]{3,4357}$" },
       "LongLine": { "description": "Or without a most.", "type": "string", "pattern": "^.{4000,}$" },
       "Words": { "description": "And a group of any text.", "type": "string", "pattern": "^([^ ]+|.){1,400}$" },

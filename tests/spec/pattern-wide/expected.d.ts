@@ -20,6 +20,7 @@ export interface schemas {
   AfterDot: AfterDot;
   AnyBounded: AnyBounded;
   DotBounded: DotBounded;
+  None: None;
   Line: Line;
   LongLine: LongLine;
   Words: Words;
@@ -76,6 +77,9 @@ export type AnyBounded = `x${string}`;
 
 /** So is a dot. */
 export type DotBounded = `x${string}`;
+
+/** But no times is no text. */
+export type None = `xy${string}`;
 
 /** However many times. */
 export type Line = string;
