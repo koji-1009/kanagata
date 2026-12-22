@@ -153,7 +153,7 @@ export function memberKinds(m: Ty): ValueKind[] | undefined {
 		valueKind(m) ??
 		(m.kind === "array"
 			? "array"
-			: m.kind === "template"
+			: m.kind === "template" || m.kind === "blob"
 				? "string"
 				: undefined);
 	return k === undefined ? undefined : ONE_KIND[k];

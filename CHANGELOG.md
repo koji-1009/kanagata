@@ -48,6 +48,7 @@
 - Count the strings of a `pattern`'s parts together before writing them out, which ran out of memory for `^(a?a?){6}(a?a?){6}$` ([#179](https://github.com/koji-1009/kanagata/pull/179))
 - Leave out the `contentType` of a form's field or part also where only an `if`, a `$dynamicRef` or `unevaluatedItems` says it is a file, whose type is a `Blob`: the `Blob`'s own type is sent ([#180](https://github.com/koji-1009/kanagata/pull/180))
 - Read a form's fields that are `$dynamicRef`s in their dynamic scope, as their types are, to tell whether they are scalars and what their default content type is ([#180](https://github.com/koji-1009/kanagata/pull/180))
+- Type a file whose `type: string` is beside, not in, the schema that says it is one (in an `allOf` or `anyOf` member) as `Blob`, not `string & Blob`, which no value is ([#181](https://github.com/koji-1009/kanagata/pull/181))
 
 ## 1.0.1
 
