@@ -3,7 +3,25 @@
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
 import { members } from "../input/vocab.ts";
+import { itemTypes, type Ty } from "../ty/ty.ts";
 import type { RawPosition, Reader } from "./ctx.ts";
+
+/** Whether the type of a form's field or part has a `Blob`: it, a member of it, or an item. */
+export function hasBytes(t: Ty): boolean {
+	switch (t.kind) {
+		case "blob":
+			return true;
+		case "array":
+			return hasBytes(t.elem);
+		case "tuple":
+			return itemTypes(t).some(hasBytes);
+		case "union":
+		case "inter":
+			return t.items.some(hasBytes);
+		default:
+			return false;
+	}
+}
 
 /**
  * Whether a schema has bytes where it is: a binary string as a body or a part, or a

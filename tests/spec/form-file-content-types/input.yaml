@@ -1,0 +1,75 @@
+# A file sends its own type, so a field or part whose type has a Blob is not named its encoding's contentType.
+openapi: 3.2.0
+info: { title: Content types of files in forms, version: "1" }
+paths:
+  /fields:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+                files: { type: array, items: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } } }
+                ignored: { type: string, if: { maxLength: 3 }, then: { type: string, contentMediaType: image/png } }
+                id: { type: string, contentMediaType: image/png, readOnly: true }
+                text: { type: string }
+            encoding:
+              file: { contentType: image/png }
+              files: { contentType: image/png }
+              ignored: { contentType: image/png }
+              id: { contentType: image/png }
+              text: { contentType: text/csv }
+      responses: { "204": { description: ok } }
+  /other-names:
+    post:
+      description: A field no property names is what the pattern its name matches says, or additionalProperties.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              patternProperties: { "^x-": { type: string } }
+              additionalProperties: { type: string, contentMediaType: image/png }
+            encoding:
+              x-note: { contentType: text/csv }
+              photo: { contentType: image/png }
+          multipart/mixed:
+            schema: { type: object, additionalProperties: { type: string, contentMediaType: image/png } }
+            encoding: { photo: { contentType: image/png } }
+          multipart/related:
+            schema: { type: object, patternProperties: { "^x-": { type: string, contentMediaType: image/png } }, additionalProperties: false }
+            encoding: { x-photo: { contentType: image/png }, note: {} }
+      responses: { "204": { description: ok } }
+  /parts:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema:
+              type: array
+              minItems: 2
+              prefixItems:
+                - { type: string }
+                - { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+              items: { type: string }
+            prefixEncoding: [{ contentType: text/csv }, { contentType: image/png }]
+            itemEncoding: { contentType: text/csv }
+          multipart/related:
+            itemSchema: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }
+            itemEncoding: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /url-encoded:
+    post:
+      description: A file is text here, whose type is not named.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { file: { type: string, contentMediaType: image/png } } }
+            encoding: { file: { contentType: image/png } }
+      responses: { "204": { description: ok } }

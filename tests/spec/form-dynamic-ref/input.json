@@ -1,0 +1,70 @@
+{
+  "openapi": "3.2.0",
+  "info": { "title": "Form fields and parts that are $dynamicRefs, read in their dynamic scope", "version": "1" },
+  "paths": {
+    "/uploads": {
+      "post": {
+        "description": "Reached through Upload, the image is a file, whose own type is sent, and meta an object, JSON by default.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": { "$ref": "#/components/schemas/Upload" },
+              "encoding": { "image": { "contentType": "image/png" }, "meta": { "contentType": "application/json" } }
+            },
+            "multipart/mixed": {
+              "schema": { "$ref": "#/components/schemas/Uploads" },
+              "itemEncoding": { "contentType": "image/png" }
+            }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      },
+      "put": {
+        "description": "Reached from the document, both are text of the types named.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": { "$ref": "#/components/schemas/Form" },
+              "encoding": { "image": { "contentType": "image/png" }, "meta": { "contentType": "application/json" } }
+            }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Form": {
+        "$id": "https://example.com/form",
+        "type": "object",
+        "properties": { "image": { "$dynamicRef": "#image" }, "meta": { "$dynamicRef": "#meta" } },
+        "$defs": {
+          "image": { "$dynamicAnchor": "image", "type": "string" },
+          "meta": { "$dynamicAnchor": "meta", "type": "string" }
+        }
+      },
+      "Upload": {
+        "$id": "https://example.com/upload",
+        "$ref": "form",
+        "$defs": {
+          "image": { "$dynamicAnchor": "image", "type": "string", "contentMediaType": "image/png" },
+          "meta": { "$dynamicAnchor": "meta", "type": "object", "properties": { "alt": { "type": "string" } } }
+        }
+      },
+      "Forms": {
+        "$id": "https://example.com/forms",
+        "type": "array",
+        "items": { "$dynamicRef": "#part" },
+        "$defs": { "part": { "$dynamicAnchor": "part", "type": "string" } }
+      },
+      "Uploads": {
+        "$id": "https://example.com/uploads",
+        "$ref": "forms",
+        "$defs": { "part": { "$dynamicAnchor": "part", "type": "string", "contentMediaType": "image/png" } }
+      }
+    }
+  }
+}
