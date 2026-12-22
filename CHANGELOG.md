@@ -40,7 +40,7 @@
 - Client: throw a TypeError for a value to send as JSON that has no JSON text (a function, or an object whose `toJSON` gives `undefined`), which was sent as `undefined` or as an empty body ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Client: fill in a path parameter whose name has a `?` (`/files/{id?}`), which was read as the start of the path's query ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Client: take a media type that `*/*+xml` covers (`application/soap+xml`) for a body, and those of a range written in another case (`Application/*+JSON`, `Image/*`) in lower case ([#176](https://github.com/koji-1009/kanagata/pull/176))
-- Client: send a string body named `application/*+json` as its JSON text (`"hi"`), as under any JSON type, not as it is (`hi`), which is not JSON ([#176](https://github.com/koji-1009/kanagata/pull/176))
+- Client: send a string body named `application/*+json` as its JSON text (`"hi"`), as under any JSON type, not as it is (`hi`), which is not JSON; code that passes JSON text already encoded passes the value, or a `Blob` of the text, now ([#176](https://github.com/koji-1009/kanagata/pull/176))
 - Take parameters (`application/merge-patch+json; charset=utf-8`) for a form field whose encoding's `contentType` is a range of a suffix ([#176](https://github.com/koji-1009/kanagata/pull/176))
 
 ## 1.0.1
