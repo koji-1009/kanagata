@@ -53,7 +53,7 @@
 - Name the `contentType` of a form's field, or of a multipart array's part, that may be a file or something else (`anyOf: [{ type: string }, { type: string, contentMediaType: image/png }]`), which was left out, so that its text was sent as `text/plain`. A `Blob` is still sent in its own type, but a call that passes one there names the `contentType` too now, and is a type error until it does ([#183](https://github.com/koji-1009/kanagata/pull/183))
 - Name the `contentType` of a file in a URL-encoded body, which is text there, where it is JSON: it was left out, and the text not sent as JSON ([#183](https://github.com/koji-1009/kanagata/pull/183))
 - Name the `contentType` of a multipart array's part that may be null (`type: [string, "null"]` under `text/plain`), which is sent as JSON where none is named ([#183](https://github.com/koji-1009/kanagata/pull/183))
-- Leave out the `contentType` of a form's field, or of a multipart array's part, that can have no value to send in it: one that is only null, or a position past the array's end ([#183](https://github.com/koji-1009/kanagata/pull/183))
+- Leave out the `contentType` of a form's field that is only null, and of a position past a multipart array's end, where there is no value to send in it ([#183](https://github.com/koji-1009/kanagata/pull/183))
 - Client: take a `null` in an array field whose `contentType` is named, which was a type error; it is left out, as in any array of a form ([#183](https://github.com/koji-1009/kanagata/pull/183))
 
 ## 1.0.1
