@@ -1,0 +1,3 @@
+#/components/schemas/First/allOf/0/if: if / then / else cannot be expressed in TypeScript; ignored
+#/components/schemas/Nested/if: if / then / else cannot be expressed in TypeScript; ignored
+#/components/schemas/Second/if: if / then / else cannot be expressed in TypeScript; ignored

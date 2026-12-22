@@ -1,0 +1,87 @@
+# Form fields one member of the form leaves out (readOnly), and another gives without a property.
+openapi: 3.1.0
+info: { title: Form fields given elsewhere, version: "1" }
+paths:
+  /with-another:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Attached" }] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /any-name:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Fields" }] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /names-by-pattern:
+    post:
+      description: The pattern `^no` admits no value, and any other key is a string.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - type: object
+                  properties: { note: { type: string, readOnly: true }, xnote: { type: string, readOnly: true }, other: { type: string, readOnly: true } }
+                - $ref: "#/components/schemas/Patterns"
+            encoding: { note: { contentType: text/csv }, xnote: { contentType: text/csv }, other: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /conditions:
+    post:
+      description: Second refers to First, which requires the note, and First to Second.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - allOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/First" }]
+                - $ref: "#/components/schemas/Second"
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /conditions-swapped:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              anyOf:
+                - $ref: "#/components/schemas/Second"
+                - allOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/First" }]
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /given-by-none:
+    post:
+      description: Nested refers to itself and says nothing of the note, nor does the condition's other branch.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Nested" }] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Nested: { type: object, if: { minProperties: 2 }, then: { $ref: "#/components/schemas/Nested" }, else: true }
+    Report: { type: object, properties: { note: { type: string, readOnly: true }, table: { type: string } } }
+    Attached: { type: object, properties: { file: { type: string } }, dependentRequired: { file: [note] } }
+    Fields: { type: object, additionalProperties: { type: string } }
+    Patterns:
+      type: object
+      patternProperties: { "^no": false, "^x": { type: string } }
+      additionalProperties: { type: string }
+    First:
+      type: object
+      allOf:
+        - { if: { minProperties: 2 }, then: { $ref: "#/components/schemas/Second" } }
+        - { required: [note] }
+    Second: { type: object, if: { minProperties: 2 }, then: { $ref: "#/components/schemas/First" } }

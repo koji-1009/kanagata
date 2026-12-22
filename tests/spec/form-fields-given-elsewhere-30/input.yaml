@@ -1,0 +1,27 @@
+# In OpenAPI 3.0 the keywords beside a $ref say nothing: only the component gives the field.
+openapi: 3.0.3
+info: { title: Form fields given elsewhere, version: "1" }
+paths:
+  /required-beside-a-reference:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Named", required: [note] }] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /required-by-the-component:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Report" }, { $ref: "#/components/schemas/Signed" }] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Report: { type: object, properties: { note: { type: string, readOnly: true }, table: { type: string } } }
+    Named: { type: object, properties: { name: { type: string } } }
+    Signed: { type: object, required: [note] }

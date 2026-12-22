@@ -3,13 +3,25 @@
 
 import { DiagError } from "../input/diag.ts";
 import type { Located } from "../input/documents.ts";
-import { child, JsonObject, stringsIn, type Value } from "../input/json.ts";
+import {
+	child,
+	get,
+	JsonObject,
+	stringsIn,
+	type Value,
+} from "../input/json.ts";
 import type { Place } from "../input/resolver.ts";
 import { members } from "../input/vocab.ts";
+import { regex } from "../pattern/regex.ts";
 import { render } from "../pattern/template.ts";
 import { hasBytes } from "../schema/binary.ts";
 import type { Ctx } from "../schema/ctx.ts";
-import { asserting, closedKeys, isLeftOut } from "../schema/keys.ts";
+import {
+	asserting,
+	closedKeys,
+	dependencies,
+	isLeftOut,
+} from "../schema/keys.ts";
 import { union } from "../ty/algebra.ts";
 import {
 	ANY,
@@ -231,7 +243,6 @@ function formStyle(
 		const eAt = child(at, "encoding");
 		const named = objectAt(encoding, eAt, "encoding").entries;
 		const [props, closed] = formProperties(cx, m.get("schema"));
-		const { bare } = requiredNames(cx, m.get("schema"));
 		const typesOf = (name: string) =>
 			types.whole.flatMap((t) => propTypes(t, name));
 		// A field left out of this view, or that no value is of: the call cannot send it.
@@ -240,9 +251,10 @@ function formStyle(
 			if (typesOf(name).some((t) => t.kind !== "never")) return true;
 			const schemas = props.get(name) ?? [];
 			if (!says(cx, schemas, (s) => isLeftOut(cx, s))) return true;
-			// Another member may be the one that requires it, without leaving it out: the type
-			// does not say so where that member is a reference, or one of any object.
-			return bare.has(name);
+			// Another member may be the one that gives it, without leaving it out: the type
+			// does not say so where that member is a reference, or one of any object. A field
+			// left out has a schema, so the form has one.
+			return offersUnsaid(cx, m.get("schema") as Value, name);
 		};
 		const field = (name: string): StyledField => {
 			const schemas = props.get(name) ?? [];
@@ -524,56 +536,68 @@ function formProperties(
 	return [props, closed];
 }
 
-/** The names a schema has properties for (`said`), and those it requires without (`bare`). */
-interface RequiredNames {
-	said: Set<string>;
-	bare: Set<string>;
+/**
+ * Whether a form's schema, or one it applies (`asserting`), gives a field without a
+ * property for it (`givesUnsaid`), where no schema that applies with that one has the
+ * property. The schemas that apply together, those of references and `allOf`, are read as
+ * one; the others each such schema applies are then asked, unless the property is there.
+ * `asked` holds those asked, by the schema a reference reached (`from`) they are in: each
+ * is asked once, and the answer is whether any gives the field, in whatever order.
+ */
+function offersUnsaid(
+	cx: Ctx,
+	s: Value,
+	name: string,
+	from = "",
+	asked = new Map<string, Set<Value>>(),
+): boolean {
+	const here = asked.get(from) ?? new Set();
+	if (here.has(s)) return false;
+	asked.set(from, here.add(s));
+	let said = false;
+	let given = false;
+	const others: { value: Value; place: Place; from: string }[] = [];
+	const seen = new Set<string>();
+	const read = (s: Value, from: string): void => {
+		if (!(s instanceof JsonObject)) return;
+		cx.refs.inOwnResource(s, () => {
+			cx.refs.eachTarget(s, seen, (t) => read(t.value, cx.refs.readingOf(t)));
+			if (!cx.version.readsSiblings(s)) return;
+			if (get(s.get("properties"), name) !== undefined) said = true;
+			else if (givesUnsaid(s, name)) given = true;
+			const always = members(s, ["allOf"]);
+			for (const m of asserting(cx, s))
+				if (always.includes(m)) read(m, from);
+				else others.push({ value: m, place: cx.refs.place, from });
+		});
+	};
+	read(s, from);
+	if (said || given) return !said;
+	return others.some((o) =>
+		cx.refs.inPlace(o.place, () =>
+			offersUnsaid(cx, o.value, name, o.from, asked),
+		),
+	);
 }
 
 /**
- * The names a form's schema says wherever it applies: its own properties, and those of its
- * references and `allOf` members. And those it, or a schema it applies (`asserting`),
- * requires where no schema that applies with it says them. `done` holds the names of each
- * schema a reference reached, as far as they are read, so that a cycle is not followed again.
+ * Whether a schema's own keywords give a key it has no property for: they require it, or
+ * type it as an index signature does, by a pattern it matches or as any other key.
  */
-function requiredNames(
-	cx: Ctx,
-	s: Value | undefined,
-	done = new Map<string, RequiredNames>(),
-	out: RequiredNames = { said: new Set(), bare: new Set() },
-): RequiredNames {
-	if (!(s instanceof JsonObject)) return out;
-	const add = (names: RequiredNames, always: boolean) => {
-		if (always) for (const name of names.said) out.said.add(name);
-		for (const name of names.bare) out.bare.add(name);
-	};
-	cx.refs.inOwnResource(s, () => {
-		for (const t of cx.refs.reached(s))
-			cx.refs.inTarget(t, () => {
-				const reading = cx.refs.readingOf(t);
-				const before = done.get(reading);
-				if (before !== undefined) return add(before, true);
-				const names = { said: new Set<string>(), bare: new Set<string>() };
-				done.set(reading, names);
-				add(requiredNames(cx, t.value, done, names), true);
-			});
-		if (!cx.version.readsSiblings(s)) return;
-		const named = s.get("properties");
-		add(
-			{
-				said: new Set(
-					named instanceof JsonObject ? named.entries.map(([n]) => n) : [],
-				),
-				bare: new Set(stringsIn(s.get("required"))),
-			},
-			true,
-		);
-		const always = members(s, ["allOf"]);
-		for (const m of asserting(cx, s))
-			add(requiredNames(cx, m, done), always.includes(m));
-	});
-	for (const name of out.said) out.bare.delete(name);
-	return out;
+function givesUnsaid(s: JsonObject, name: string): boolean {
+	const required = [
+		s.get("required"),
+		...dependencies(s).map(([, names]) => names),
+	];
+	if (required.some((names) => stringsIn(names).includes(name))) return true;
+	const patterns = s.get("patternProperties");
+	const rest = s.get("additionalProperties");
+	if (!(patterns instanceof JsonObject))
+		return rest !== undefined && rest !== false;
+	const matched = patterns.entries.filter(([p]) => regex(p)?.test(name));
+	return matched.length > 0
+		? matched.every(([, v]) => v !== false)
+		: rest !== false;
 }
 
 /** A Parameter's or Encoding Object's style, explode and allowReserved, each where given. */
