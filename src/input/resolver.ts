@@ -142,7 +142,7 @@ export class Resolver {
 
 	/**
 	 * `f` of each schema `s`'s references reach, read where it is, but one already in
-	 * `seen`, which this adds each to.
+	 * `seen`, which this adds each to, as it is read here (`readingOf`).
 	 */
 	eachTarget<T>(
 		s: Value,
@@ -152,11 +152,13 @@ export class Resolver {
 		const targets = this.reached(s);
 		if (targets.length === 0) return NO_RESULTS;
 		const out: T[] = [];
-		for (const target of targets) {
-			if (seen.has(target.uri)) continue;
-			seen.add(target.uri);
-			out.push(this.inTarget(target, () => f(target)));
-		}
+		for (const target of targets)
+			this.inTarget(target, () => {
+				const reading = this.readingOf(target);
+				if (seen.has(reading)) return;
+				seen.add(reading);
+				out.push(f(target));
+			});
 		return out;
 	}
 

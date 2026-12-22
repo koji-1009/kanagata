@@ -1,0 +1,3 @@
+#/components/schemas/NotTyped/if: if / then / else cannot be expressed in TypeScript; ignored
+#/paths/~1condition-left-out/post/requestBody/content/multipart~1form-data/schema/if: if / then / else cannot be expressed in TypeScript; ignored
+#/components/schemas/Source/if: if / then / else cannot be expressed in TypeScript; ignored

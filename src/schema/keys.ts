@@ -93,12 +93,28 @@ function ownKeysOf(
 }
 
 /** The schemas that apply to the same value as a schema where they match: its members, `if` / `then` / `else` and dependent schemas. */
-function applied(s: Value): Value[] {
+export function applied(s: Value): Value[] {
 	return [...members(s), ...branches(s), ...dependent(s)];
 }
 
+/**
+ * The schemas that say what the value a schema is may be: `applied`, but an `if`, which
+ * only asks, and a `then` or `else` without one, which apply never; in 3.0, which has no
+ * conditions, its members alone.
+ */
+export function asserting(cx: Reader, s: JsonObject): Value[] {
+	if (!cx.version.refSiblings) return members(s);
+	const chosen =
+		s.get("if") === undefined ? [] : [s.get("then"), s.get("else")];
+	return [
+		...members(s),
+		...chosen.filter((b) => b !== undefined),
+		...dependent(s),
+	];
+}
+
 /** The schemas of `dependentSchemas`. */
-export function dependent(s: Value): Value[] {
+function dependent(s: Value): Value[] {
 	const ds = get(s, "dependentSchemas");
 	return ds instanceof JsonObject ? ds.entries.map(([, d]) => d) : [];
 }

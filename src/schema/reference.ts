@@ -7,7 +7,7 @@ import type { Located } from "../input/documents.ts";
 import { child, JsonObject, unescapeToken, type Value } from "../input/json.ts";
 import { DATA, NAME_MAPS, REFS } from "../input/vocab.ts";
 import { ref, type Ty } from "../ty/ty.ts";
-import { binaryAt } from "./binary.ts";
+import { binaryAt, hasBytes } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { leftOutGroup, leftOutKeys, namedKeys } from "./keys.ts";
 
@@ -69,16 +69,16 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 		return expand(cx, located, cx.components.key(located.value));
 	}
 	// Where bytes are bytes, a schema with them is written out here: its named type,
-	// which is the same wherever it is used, has text.
+	// which is the same wherever it is used, has text. Only its type written out says
+	// whether it has them here (a condition may be decided by the schemas around it).
 	const here = cx.here;
+	let written: Ty | undefined;
 	if (here !== undefined) {
 		const located = locate();
-		if (
-			cx.refs.inTarget(located, () =>
-				binaryAt(cx, located.value, here, cx.around),
-			)
-		)
-			return expand(cx, located, cx.components.key(located.value));
+		if (cx.refs.inTarget(located, () => binaryAt(cx, located.value, here))) {
+			written = expand(cx, located, cx.components.key(located.value));
+			if (hasBytes(written)) return written;
+		}
 	}
 	if (
 		r.startsWith(SCHEMA_PREFIX) &&
@@ -97,7 +97,7 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 	// A named type is the target as reached from the document. Where a $dynamicRef in it
 	// reaches another $dynamicAnchor from here, it is written out here.
 	if (cx.refs.dynamicScope && rescoped(cx, target, base))
-		return expand(cx, located, cx.components.key(target));
+		return written ?? expand(cx, located, cx.components.key(target));
 	// An $anchor, $id or file naming a component schema refers to that type (except
 	// in the component's own definition, which is what defines it).
 	const key = cx.components.key(target);
@@ -106,7 +106,7 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 	} else if (cx.docs.isFile(base) || cx.components.isHoisted(located)) {
 		return ref(cx.components.hoist(target, located), cx.mode);
 	}
-	return expand(cx, located, key);
+	return written ?? expand(cx, located, key);
 }
 
 /**

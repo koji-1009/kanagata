@@ -1,0 +1,21 @@
+# OpenAPI 3.0 has no if / then / else nor dependentSchemas: they say no bytes.
+openapi: 3.0.3
+info: { title: Conditions in 3.0, version: "1" }
+paths:
+  /fields:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                a: { type: string, if: { type: string }, then: { type: string, format: binary } }
+                b: { type: string, dependentSchemas: { x: { type: string, format: binary } } }
+                c: { type: string, format: binary }
+            encoding:
+              a: { contentType: image/png }
+              b: { contentType: image/png }
+              c: { contentType: image/png }
+      responses: { "204": { description: ok } }

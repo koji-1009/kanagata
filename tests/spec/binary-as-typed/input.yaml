@@ -1,0 +1,89 @@
+# A field is named its encoding's contentType exactly where its type has no Blob, whatever its schemas say.
+openapi: 3.1.0
+info: { title: Files as typed, version: "1" }
+paths:
+  /fields:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                elseNever: { type: string, if: { type: string }, else: { $ref: "#/components/schemas/Png" } }
+                thenNever: { type: string, if: { type: "null" }, then: { $ref: "#/components/schemas/Png" } }
+                inIf: { if: { $ref: "#/components/schemas/Png" }, then: true, else: { type: object } }
+                inIfOfRef: { $ref: "#/components/schemas/InIf" }
+                notTyped: { $ref: "#/components/schemas/NotTyped" }
+            encoding:
+              elseNever: { contentType: image/png }
+              thenNever: { contentType: image/png }
+              inIf: { contentType: image/png }
+              inIfOfRef: { contentType: image/png }
+              notTyped: { contentType: image/png }
+      responses: { "204": { description: ok } }
+  /condition-left-out:
+    post:
+      description: The default content type of a field the type leaves out is not to be named.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { a: { type: string } }
+              if: { properties: { a: { minLength: 3 } } }
+              then: { properties: { note: { type: string } } }
+            encoding: { note: { contentType: text/plain } }
+      responses: { "204": { description: ok } }
+  /reached-twice:
+    post:
+      description: The condition is said the second time the schema is reached only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Twice" }
+            encoding: { file: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+  /url-encoded:
+    post:
+      description: A file is text in a URL-encoded form.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { file: { $ref: "#/components/schemas/Png" } } }
+            encoding: { file: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+  /beside-the-reference:
+    post:
+      description: The schema with the reference declares what the condition asks.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind]
+              properties: { kind: { enum: [file, url] } }
+              $ref: "#/components/schemas/Source"
+            encoding: { file: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    InIf: { if: { $ref: "#/components/schemas/Png" }, then: true, else: { type: object } }
+    NotTyped: { type: string, if: { maxLength: 3 }, then: { $ref: "#/components/schemas/Png" } }
+    Source:
+      type: object
+      if: { required: [kind], properties: { kind: { const: file } } }
+      then: { required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
+    Twice:
+      anyOf:
+        - $ref: "#/components/schemas/Source"
+        - type: object
+          required: [kind]
+          properties: { kind: { enum: [file, url] } }
+          allOf: [{ $ref: "#/components/schemas/Source" }]

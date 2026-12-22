@@ -2,56 +2,81 @@
 
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
-import type { Ctx, RawPosition, Reader } from "./ctx.ts";
-import { asserting } from "./not.ts";
+import { itemTypes, type Ty } from "../ty/ty.ts";
+import type { RawPosition, Reader } from "./ctx.ts";
+import { applied } from "./keys.ts";
 
 /**
- * Whether a schema has bytes where it is: a binary string as a body or a part, or a
- * part that is one for a multipart body; through `$ref`, composition and conditions too.
- * `around` holds the schemas around it (`Ctx.around`).
+ * Whether a type has a `Blob` in it. A reference has none: a schema with bytes is written
+ * out where they are bytes (`reference`).
+ */
+export function hasBytes(t: Ty): boolean {
+	switch (t.kind) {
+		case "blob":
+			return true;
+		case "array":
+			return hasBytes(t.elem);
+		case "tuple":
+			return itemTypes(t).some(hasBytes);
+		case "object":
+			return t.props.some((p) => hasBytes(p.ty));
+		case "map":
+			return [
+				...t.props.map((p) => p.ty),
+				...(t.keyed ?? []).map((k) => k.ty),
+				...(t.index === undefined ? [] : [t.index]),
+			].some(hasBytes);
+		case "union":
+		case "inter":
+			return t.items.some(hasBytes);
+		default:
+			return false;
+	}
+}
+
+/**
+ * Whether a schema may have bytes where it is: a binary string as a body or a part, or a
+ * part that is one for a multipart body; through `$ref`, composition and conditions too,
+ * whether its type says them or not (`hasBytes` of its type tells).
  */
 export function binaryAt(
-	cx: Ctx,
+	cx: Reader,
 	v: Value,
 	pos: RawPosition,
-	around: readonly JsonObject[] = [],
 	seen = new Set<string>(),
 ): boolean {
 	if (!(v instanceof JsonObject)) return false;
-	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, around, seen));
+	return cx.refs.inOwnResource(v, () => bytesIn(cx, v, pos, seen));
 }
 
 function bytesIn(
-	cx: Ctx,
+	cx: Reader,
 	v: JsonObject,
 	pos: RawPosition,
-	around: readonly JsonObject[],
 	seen: Set<string>,
 ): boolean {
-	const siblings = cx.version.readsSiblings(v);
-	const inside = siblings ? [...around, v] : around;
 	if (
 		cx.refs
-			.eachTarget(v, seen, (t) => binaryAt(cx, t.value, pos, inside, seen))
+			.eachTarget(v, seen, (t) => binaryAt(cx, t.value, pos, seen))
 			.some(Boolean)
 	)
 		return true;
-	if (!siblings) return false;
-	if (asserting(cx, v, around).some((m) => binaryAt(cx, m, pos, inside, seen)))
-		return true;
+	if (!cx.version.readsSiblings(v)) return false;
+	if (applied(v).some((m) => binaryAt(cx, m, pos, seen))) return true;
 	const prefix = v.get("prefixItems");
 	// The items of a part by name, or of a multipart body that is an array, are parts.
 	const items = [v.get("items"), ...(Array.isArray(prefix) ? prefix : [])];
 	if (pos === "parts") {
 		const props = v.get("properties");
 		const pp = v.get("patternProperties");
+		// A schema reached as the body is another as a part of it.
 		return (
 			[
 				...(props instanceof JsonObject ? props.entries.map(([, s]) => s) : []),
 				...(pp instanceof JsonObject ? pp.entries.map(([, s]) => s) : []),
 				v.get("additionalProperties"),
-			].some((s) => s !== undefined && binaryAt(cx, s, "part", [], seen)) ||
-			items.some((s) => s !== undefined && binaryAt(cx, s, "item", [], seen))
+			].some((s) => s !== undefined && binaryAt(cx, s, "part")) ||
+			items.some((s) => s !== undefined && binaryAt(cx, s, "item"))
 		);
 	}
 	const t = v.get("type");
@@ -61,9 +86,7 @@ function bytesIn(
 	)
 		return true;
 	if (pos !== "part") return false;
-	return items.some(
-		(s) => s !== undefined && binaryAt(cx, s, "part", [], seen),
-	);
+	return items.some((s) => s !== undefined && binaryAt(cx, s, "part", seen));
 }
 
 /**

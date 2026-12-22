@@ -337,13 +337,21 @@ export class Documents {
 	/**
 	 * Indexes what the references through data reach (`Index.through`), as locating them
 	 * does, so that an `$anchor` there is found whichever reference is read first. Those
-	 * found meanwhile, a target's reference to itself among them, wait for their turn.
+	 * found meanwhile, a target's reference to itself among them, wait for their turn, and
+	 * one whose target is not found is tried again after others were.
 	 */
 	#indexThrough(index: Index): void {
 		if (this.#indexing) return;
 		this.#indexing = true;
-		for (let r = index.through.pop(); r !== undefined; r = index.through.pop())
-			this.tryLocate(r.ref, r.base);
+		let found = true;
+		while (found) {
+			const refs = index.through.splice(0);
+			const missing = refs.filter(
+				(r) => this.tryLocate(r.ref, r.base) === undefined,
+			);
+			found = missing.length < refs.length;
+			index.through.push(...missing);
+		}
 		this.#indexing = false;
 	}
 
