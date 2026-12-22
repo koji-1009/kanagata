@@ -69,6 +69,61 @@ export interface paths {
       };
     };
   };
+  "/replies": {
+    /** A file where a condition holds, and one beside a key. */
+    put: {
+      requestBody?: {
+        content: {
+          "multipart/form-data": {
+            kind: "file";
+            file: Blob;
+          } | {
+            kind: "url";
+            url: string;
+          };
+          "multipart/mixed": {
+            kind?: never;
+          } | {
+            kind?: string;
+            file: Blob;
+          };
+        };
+        style: {
+          "multipart/form-data": {
+            kind: "application/json";
+          };
+        };
+      };
+      responses: {
+        200: {};
+      };
+    };
+    post: {
+      requestBody?: {
+        content: {
+          "multipart/form-data": Session & {
+            attachment?: Blob;
+            labels?: Labels;
+            topics?: Labels;
+            pair?: [] | [Record<string, unknown>, ...string[]];
+            either?: string[] | Record<string, unknown>;
+            point?: [] | [number] | [number, number];
+            preset?: ["a"] | ["a", "b"];
+          };
+        };
+        style: {
+          "multipart/form-data": {
+            topics: "application/json";
+            pair: "text/plain";
+            either: "text/plain";
+          };
+        };
+      };
+      responses: {
+        200: {};
+      };
+    };
+  };
 }
 
 export interface operations {}
@@ -76,6 +131,7 @@ export interface operations {}
 export interface schemas {
   Session: Session;
   Objs: Objs;
+  Labels: Labels;
 }
 
 export type Session = {
@@ -83,3 +139,5 @@ export type Session = {
 };
 
 export type Objs = Session[];
+
+export type Labels = string[];

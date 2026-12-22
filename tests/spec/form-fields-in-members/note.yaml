@@ -1,0 +1,9 @@
+Note:
+  type: object
+  properties:
+    text: { $ref: "#/Text" }
+    meta: { $ref: "#/Meta" }
+    tags: { type: array, items: { $ref: "#/Meta" } }
+    source: { $ref: "#/Text" }
+Text: { type: string }
+Meta: { type: object, properties: { id: { type: integer } } }

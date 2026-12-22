@@ -2,11 +2,12 @@
 // multipart fields and parts, as the call names them.
 
 import { DiagError } from "../input/diag.ts";
-import type { Located } from "../input/documents.ts";
-import { child, get, JsonObject, str, type Value } from "../input/json.ts";
+import { child, JsonObject, type Value } from "../input/json.ts";
+import { members } from "../input/vocab.ts";
 import { render } from "../pattern/template.ts";
 import { binaryAt } from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
+import { applied, closedKeys } from "../schema/keys.ts";
 import { union } from "../ty/algebra.ts";
 import {
 	ANY,
@@ -75,7 +76,7 @@ export function paramStyle(
 	const declared = styleFields(p, at);
 	const s = p.get("schema");
 	if (s === undefined) return { scalar: false };
-	const scalar = scalarOnly(cx, s, new Set());
+	const scalar = onlyKind(cx, s, "scalar");
 	const rule = PARAM_STYLES[loc] as { fallback: string; styles: string[] };
 	const style = declared.style ?? rule.fallback;
 	if (!rule.styles.includes(style) || (style === "cookie" && !cx.version.v32))
@@ -130,8 +131,9 @@ export function bodyStyles(cx: Reader, body: JsonObject, at: string): Prop[] {
 			const eAt = child(mAt, "encoding");
 			const named = objectAt(encoding, eAt, "encoding").entries;
 			const [props, closed] = formProperties(cx, m.get("schema"));
-			const field = (name: string, schema: Value | undefined): StyledField => {
-				const scalar = scalarOnly(cx, schema, new Set());
+			const field = (name: string): StyledField => {
+				const schemas = props.get(name) ?? [];
+				const scalar = says(cx, schemas, (s) => onlyKind(cx, s, "scalar"));
 				const enc = named.find(([n]) => n === name)?.[1];
 				if (enc === undefined) return { name, scalar };
 				const eNameAt = child(eAt, name);
@@ -153,20 +155,14 @@ export function bodyStyles(cx: Reader, body: JsonObject, at: string): Prop[] {
 				const media =
 					contentType === undefined
 						? undefined
-						: fieldMedia(
-								cx,
-								contentType,
-								schema === undefined
-									? []
-									: [{ value: schema, base: cx.refs.base }],
-								true,
-							);
+						: fieldMedia(cx, contentType, [schemas], true);
 				return media === undefined ? { name, scalar } : { name, scalar, media };
 			};
-			const fields = [...props].map(([name, schema]) => field(name, schema));
-			for (const [name] of named)
-				if (!props.has(name)) fields.push(field(name, undefined));
-			return styleGroup(fields, closed && named.every(([n]) => props.has(n)));
+			const names = new Set([...props.keys(), ...named.map(([n]) => n)]);
+			return styleGroup(
+				[...names].map((name) => field(name)),
+				closed && named.every(([n]) => props.has(n)),
+			);
 		});
 		if (style !== undefined) out.push(prop(mt, style));
 	}
@@ -181,10 +177,58 @@ function contentTypeOf(e: JsonObject, at: string): string | undefined {
 	throw new DiagError(child(at, "contentType"), "contentType must be a string");
 }
 
-/** A schema, with the base URI its `$ref`s resolve against. */
+/**
+ * A schema of a form field or part, with the base URI its `$ref`s resolve against, and
+ * whether it applies only `sometimes` (see `eachApplied`).
+ */
 interface PartSchema {
 	value: Value;
 	base: string;
+	sometimes: boolean;
+}
+
+/**
+ * Reads the schemas that apply to the value a schema is, each where it is: those its
+ * references reach, the schema itself and the schemas it applies (`applied`), all but its
+ * `allOf` members only `sometimes`: where they match, or their condition holds. An `if`,
+ * which asks and asserts nothing, is none. `seen` holds the references it is within, so
+ * that a cycle, which the conversion reports, is not followed again.
+ */
+function eachApplied(
+	cx: Reader,
+	s: Value | undefined,
+	read: (s: JsonObject, sometimes: boolean) => void,
+	sometimes = false,
+	seen: ReadonlySet<string> = new Set(),
+): void {
+	if (!(s instanceof JsonObject)) return;
+	cx.refs.inOwnResource(s, () => {
+		cx.refs.pathTargets(s, seen, (t, on) =>
+			eachApplied(cx, t.value, read, sometimes, on),
+		);
+		if (!cx.version.readsSiblings(s)) return;
+		read(s, sometimes);
+		const always = members(s, ["allOf"]);
+		for (const m of applied(s))
+			if (m !== s.get("if"))
+				eachApplied(cx, m, read, sometimes || !always.includes(m), seen);
+	});
+}
+
+/**
+ * Whether the schemas of a field or part say something of each of its values: one that
+ * always applies does, or, without one, every one that sometimes does. Of a field without
+ * a schema, nothing is said.
+ */
+function says(
+	cx: Reader,
+	schemas: readonly PartSchema[],
+	ask: (s: Value) => boolean,
+): boolean {
+	const asked = (s: PartSchema) => cx.refs.withBase(s.base, () => ask(s.value));
+	const always = schemas.filter((s) => !s.sometimes);
+	if (always.length > 0) return always.some(asked);
+	return schemas.length > 0 && schemas.every(asked);
 }
 
 /**
@@ -202,27 +246,31 @@ function positionalMedia(
 ): Ty | undefined {
 	const item = m.get("itemSchema");
 	const each: PartSchema[] =
-		item === undefined ? [] : [{ value: item, base: cx.refs.base }];
-	const [heads, tail] = partSchemas(cx, m.get("schema"));
-	const media = (enc: Value, eAt: string, schema: PartSchema | undefined) => {
+		item === undefined
+			? []
+			: [{ value: item, base: cx.refs.base, sometimes: false }];
+	const parts = partSchemas(cx, m.get("schema"));
+	// The parts from a position on: past the schema's own positions, those it says of the rest.
+	const from = (i: number) => parts.slice(Math.min(i, parts.length - 1));
+	const media = (enc: Value, eAt: string, values: PartSchema[][]) => {
 		const contentType = contentTypeOf(objectAt(enc, eAt, "an encoding"), eAt);
 		return contentType === undefined
 			? undefined
 			: fieldMedia(
 					cx,
 					contentType,
-					schema === undefined ? each : [schema, ...each],
+					values.map((schemas) => [...schemas, ...each]),
 					false,
 				);
 	};
 	const pAt = child(at, "prefixEncoding");
 	const positions = arrayAt(prefix, pAt, "prefixEncoding").map((enc, i) =>
-		media(enc, child(pAt, String(i)), i < heads.length ? heads[i] : tail),
+		media(enc, child(pAt, String(i)), from(i).slice(0, 1)),
 	);
 	const items =
 		rest === undefined
 			? undefined
-			: media(rest, child(at, "itemEncoding"), tail);
+			: media(rest, child(at, "itemEncoding"), from(positions.length));
 	// The positions are all there, so that itemEncoding applies past them only.
 	const props: Prop[] = [];
 	if (
@@ -235,26 +283,26 @@ function positionalMedia(
 }
 
 /**
- * The schemas of the parts of a multipart array body, through `$ref`s, each with its own
- * base URI: its `prefixItems`, and its `items` for the rest.
+ * The schemas of each part of a multipart array body by position, the last entry those of
+ * every part past them: the `prefixItems` member, or the `items`, of each schema that
+ * applies to the body.
  */
-function partSchemas(
-	cx: Reader,
-	s: Value | undefined,
-): [PartSchema[], PartSchema | undefined] {
-	const r = str(s, "$ref");
-	if (r !== undefined) {
-		// The body's content, converted before, has resolved it.
-		const target = cx.refs.tryLocate(r) as Located;
-		return cx.refs.withBase(target.base, () => partSchemas(cx, target.value));
-	}
-	const located = (value: Value): PartSchema => ({ value, base: cx.refs.base });
-	const prefix = get(s, "prefixItems");
-	const items = get(s, "items");
-	return [
-		Array.isArray(prefix) ? prefix.map(located) : [],
-		items === undefined ? undefined : located(items),
-	];
+function partSchemas(cx: Reader, s: Value | undefined): PartSchema[][] {
+	const arrays: { prefix: PartSchema[]; rest: PartSchema[] }[] = [];
+	eachApplied(cx, s, (array, sometimes) => {
+		const schemas = (values: Value[]): PartSchema[] =>
+			values.map((value) => ({ value, base: cx.refs.base, sometimes }));
+		const prefix = array.get("prefixItems");
+		const items = array.get("items");
+		arrays.push({
+			prefix: schemas(Array.isArray(prefix) ? prefix : []),
+			rest: schemas(items === undefined ? [] : [items]),
+		});
+	});
+	const longest = Math.max(0, ...arrays.map((a) => a.prefix.length));
+	return Array.from({ length: longest + 1 }, (_, i) =>
+		arrays.flatMap(({ prefix, rest }) => prefix[i] ?? rest),
+	);
 }
 
 /**
@@ -262,32 +310,37 @@ function partSchemas(
  * a list (`image/png, image/jpeg`) is its media types, a range (`text/*`, with parameters
  * or not) any media type it covers. None where the value may be bytes, which a Blob's own
  * type says, or where the one type declared is the default for every value the schemas
- * (which apply all) admit: OpenAPI's, `text/plain` for a scalar, `application/json` for
- * an object or array. `perItem`, for a form field by name, reads an array's items each,
- * each a part; by position (not `perItem`), an array is one part.
+ * admit: OpenAPI's, `text/plain` for a scalar, `application/json` for an object or array.
+ * `values` holds the schemas of each value it is declared for: the field, or the parts.
+ * `perItem`, for a form field by name, reads an array's items each, each a part; by
+ * position (not `perItem`), an array is one part.
  */
 function fieldMedia(
 	cx: Reader,
 	declared: string,
-	schemas: readonly PartSchema[],
+	values: readonly (readonly PartSchema[])[],
 	perItem: boolean,
 ): Ty | undefined {
-	const any = (ask: (s: Value) => boolean) =>
-		schemas.some((s) => cx.refs.withBase(s.base, () => ask(s.value)));
-	if (any((s) => binaryAt(cx, s, perItem ? "part" : "item"))) return undefined;
+	const bytes = (s: PartSchema) =>
+		cx.refs.withBase(s.base, () =>
+			binaryAt(cx, s.value, perItem ? "part" : "item"),
+		);
+	if (values.some((schemas) => schemas.some(bytes))) return undefined;
 	const types = declared
 		.split(",")
 		.map((t) => t.trim())
 		.filter((t) => t !== "");
-	const [only] = types;
-	if (types.length === 1) {
-		const lower = (only as string).toLowerCase();
-		const defaultFor = (item: Value | undefined) =>
-			(lower === "text/plain" && scalarOnly(cx, item, new Set())) ||
-			(lower === "application/json" && jsonOnly(cx, item, new Set()));
-		if (any((s) => (perItem ? eachItem(cx, s, defaultFor) : defaultFor(s))))
-			return undefined;
-	}
+	const kind =
+		types.length === 1
+			? DEFAULT_FOR.get((types[0] as string).toLowerCase())
+			: undefined;
+	if (
+		kind !== undefined &&
+		values.every((schemas) =>
+			says(cx, schemas, (s) => onlyKind(cx, s, kind, perItem)),
+		)
+	)
+		return undefined;
 	return union(
 		types.map((t) => {
 			const range = /^([^/;\s]+)\/\*\s*(?:;.*)?$/.exec(t);
@@ -298,27 +351,11 @@ function fieldMedia(
 	);
 }
 
-/**
- * Asks of the values a form field's encoding applies to each: an array schema's items
- * (through `$ref`s, against their own documents; `type` naming `array` among others too),
- * any other schema itself.
- */
-function eachItem(
-	cx: Reader,
-	written: Value | undefined,
-	ask: (item: Value | undefined) => boolean,
-): boolean {
-	const r = str(written, "$ref");
-	if (r !== undefined) {
-		// The body's content, converted before, has resolved it.
-		const target = cx.refs.tryLocate(r) as Located;
-		return cx.refs.withBase(target.base, () => eachItem(cx, target.value, ask));
-	}
-	const type = get(written, "type");
-	const array =
-		type === "array" || (Array.isArray(type) && type.includes("array"));
-	return ask(array ? get(written, "items") : written);
-}
+/** The kind of value each default content type of a form's field or part is for. */
+const DEFAULT_FOR: ReadonlyMap<string, Kind> = new Map([
+	["text/plain", "scalar"],
+	["application/json", "json"],
+]);
 
 /** The style an Encoding Object declares with style, explode or allowReserved, as the call names it. */
 function fieldStyle(declared: {
@@ -338,19 +375,28 @@ function fieldStyle(declared: {
 }
 
 /**
- * The properties a form's schema names, and whether it admits no others
- * (`additionalProperties: false`): only those of the schema itself, through `$ref`s.
+ * The properties a form's schema names, each with the schemas that say it: its own, and
+ * those of each schema that applies to the form (`eachApplied`). And whether one that
+ * always applies admits no others (`closedKeys`).
  */
 function formProperties(
 	cx: Reader,
-	written: Value | undefined,
-): [Map<string, Value>, boolean] {
-	let s = written;
-	for (let r = str(s, "$ref"); r !== undefined; r = str(s, "$ref"))
-		s = cx.refs.tryLocate(r)?.value;
-	const named = get(s, "properties");
-	const props = new Map(named instanceof JsonObject ? named.entries : []);
-	return [props, get(s, "additionalProperties") === false];
+	s: Value | undefined,
+): [Map<string, PartSchema[]>, boolean] {
+	const props = new Map<string, PartSchema[]>();
+	let closed = false;
+	eachApplied(cx, s, (form, sometimes) => {
+		const named = form.get("properties");
+		for (const [name, value] of named instanceof JsonObject
+			? named.entries
+			: [])
+			props.set(name, [
+				...(props.get(name) ?? []),
+				{ value, base: cx.refs.base, sometimes },
+			]);
+		if (!sometimes && closedKeys(form) !== undefined) closed = true;
+	});
+	return [props, closed];
 }
 
 /** A Parameter's or Encoding Object's style, explode and allowReserved, each where given. */
@@ -425,88 +471,76 @@ export function styleGroup(
 	);
 }
 
+/** What a style or a form writes alike: scalars, or objects and arrays (`json`). */
+type Kind = "scalar" | "json";
+
 /**
- * Whether a schema admits only scalars, no object or array, as its `type`, `enum`,
- * `const`, `$ref` and composition say; any other schema may be an object or array.
- * `seen` holds the schemas it is within, so a cycle is not followed again.
+ * Whether a schema admits values of one kind only, null aside, which a form leaves out:
+ * as its `type`, `enum`, `const`, references and composition say; any other schema may
+ * admit both. `perItem` asks it of an array's items, not of the array: a form's field
+ * sends them each. `seen` holds the references it is within, so that a cycle is not
+ * followed again.
  */
-function scalarOnly(
-	cx: Reader,
-	s: Value | undefined,
-	seen: Set<Value>,
-): boolean {
-	return onlyKind(cx, s, false, seen);
-}
-
-/** Whether a schema admits only objects and arrays (and null), as `scalarOnly` reads it. */
-function jsonOnly(cx: Reader, s: Value | undefined, seen: Set<Value>): boolean {
-	return onlyKind(cx, s, true, seen);
-}
-
-/** Whether a schema admits only objects and arrays (`json`), or only scalars. */
 function onlyKind(
 	cx: Reader,
 	s: Value | undefined,
-	json: boolean,
-	seen: Set<Value>,
+	kind: Kind,
+	perItem = false,
+	seen: ReadonlySet<string> = new Set(),
 ): boolean {
-	if (!(s instanceof JsonObject) || seen.has(s)) return false;
-	seen.add(s);
-	try {
-		return kindSchema(cx, s, json, seen);
-	} finally {
-		seen.delete(s);
-	}
+	// `false` admits no value (`items: false` past a tuple's own).
+	if (!(s instanceof JsonObject)) return s === false;
+	return cx.refs.inOwnResource(
+		s,
+		() =>
+			cx.refs
+				.pathTargets(s, seen, (t, on) =>
+					onlyKind(cx, t.value, kind, perItem, on),
+				)
+				.some(Boolean) ||
+			(cx.version.readsSiblings(s) && ownKind(cx, s, kind, perItem, seen)),
+	);
 }
 
-function kindSchema(
+/** `onlyKind` as the keywords of the schema itself say. */
+function ownKind(
 	cx: Reader,
 	s: JsonObject,
-	json: boolean,
-	seen: Set<Value>,
+	kind: Kind,
+	perItem: boolean,
+	seen: ReadonlySet<string>,
 ): boolean {
-	const r = s.str("$ref");
-	if (r !== undefined) {
-		const target = cx.refs.tryLocate(r);
-		if (
-			target !== undefined &&
-			cx.refs.withBase(target.base, () =>
-				onlyKind(cx, target.value, json, seen),
-			)
-		)
-			return true;
-		// OpenAPI 3.0 ignores the keywords beside a $ref.
-		if (!cx.version.refSiblings) return false;
-	}
-	// A value of the kind asked: null is left out of a form, so it is either.
-	const ofKind = (v: Value) => v === null || isComposite(v) === json;
+	const ofKind = (v: Value): boolean => v === null || kindOf(v) === kind;
+	const value = (v: Value): boolean =>
+		perItem && Array.isArray(v) ? v.every(ofKind) : ofKind(v);
+	const items = () => {
+		const prefix = s.get("prefixItems");
+		return [...(Array.isArray(prefix) ? prefix : []), s.get("items")];
+	};
+	const typed = (t: Value): boolean =>
+		t === "null" ||
+		(perItem && t === "array"
+			? items().every((item) => onlyKind(cx, item, kind))
+			: (t === "object" || t === "array" ? "json" : "scalar") === kind);
 	const type = s.get("type");
 	const types =
 		typeof type === "string" ? [type] : Array.isArray(type) ? type : undefined;
-	if (
-		types?.every(
-			(t) => t === "null" || (t === "object" || t === "array") === json,
-		)
-	)
-		return true;
+	if (types?.every(typed)) return true;
 	const values = s.get("enum");
-	if (Array.isArray(values) && values.every(ofKind)) return true;
-	if (s.get("const") !== undefined && ofKind(s.get("const") as Value))
-		return true;
-	const all = s.get("allOf");
-	if (Array.isArray(all) && all.some((m) => onlyKind(cx, m, json, seen)))
-		return true;
-	return ["anyOf", "oneOf"].some((k) => {
-		const members = s.get(k);
-		return (
-			Array.isArray(members) &&
-			members.length > 0 &&
-			members.every((m) => onlyKind(cx, m, json, seen))
-		);
-	});
+	if (Array.isArray(values) && values.every(value)) return true;
+	const constant = s.get("const");
+	if (constant !== undefined && value(constant)) return true;
+	const member = (m: Value) => onlyKind(cx, m, kind, perItem, seen);
+	return (
+		members(s, ["allOf"]).some(member) ||
+		["anyOf", "oneOf"].some((k) => {
+			const each = members(s, [k]);
+			return each.length > 0 && each.every(member);
+		})
+	);
 }
 
-/** Whether a JSON value is an object or array. */
-function isComposite(v: Value): boolean {
-	return v instanceof JsonObject || Array.isArray(v);
+/** The kind of a JSON value. */
+function kindOf(v: Value): Kind {
+	return v instanceof JsonObject || Array.isArray(v) ? "json" : "scalar";
 }

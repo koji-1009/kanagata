@@ -81,12 +81,85 @@
         },
         "responses": { "200": { "description": "ok" } }
       }
+    },
+    "/replies": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Session",
+                "properties": {
+                  "attachment": { "type": "string", "contentMediaType": "image/png" },
+                  "labels": { "allOf": [{ "$ref": "#/components/schemas/Labels" }] },
+                  "topics": { "allOf": [{ "$ref": "#/components/schemas/Labels" }] },
+                  "pair": { "type": "array", "prefixItems": [{ "type": "object" }], "items": { "type": "string" } },
+                  "either": { "type": ["array", "object"], "items": { "type": "string" } },
+                  "point": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "items": false },
+                  "preset": { "enum": [["a"], ["a", "b"]] }
+                }
+              },
+              "encoding": {
+                "model": { "contentType": "text/plain" },
+                "attachment": { "contentType": "image/png" },
+                "labels": { "contentType": "text/plain" },
+                "topics": { "contentType": "application/json" },
+                "pair": { "contentType": "text/plain" },
+                "either": { "contentType": "text/plain" },
+                "point": { "contentType": "text/plain" },
+                "preset": { "contentType": "text/plain" }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      },
+      "put": {
+        "description": "A file where a condition holds, and one beside a key.",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": { "kind": { "enum": ["file", "url"] } },
+                "required": ["kind"],
+                "if": { "properties": { "kind": { "const": "file" } } },
+                "then": {
+                  "required": ["file"],
+                  "properties": { "file": { "type": "string", "contentMediaType": "image/png" } }
+                },
+                "else": { "required": ["url"], "properties": { "url": { "type": "string" } } }
+              },
+              "encoding": {
+                "kind": { "contentType": "application/json" },
+                "file": { "contentType": "image/png" },
+                "url": { "contentType": "text/plain" }
+              }
+            },
+            "multipart/mixed": {
+              "schema": {
+                "type": "object",
+                "properties": { "kind": { "type": "string" } },
+                "dependentSchemas": {
+                  "kind": {
+                    "required": ["file"],
+                    "properties": { "file": { "type": "string", "contentMediaType": "image/png" } }
+                  }
+                }
+              },
+              "encoding": { "file": { "contentType": "image/png" } }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
     }
   },
   "components": {
     "schemas": {
       "Session": { "type": "object", "properties": { "model": { "type": "string" } } },
-      "Objs": { "type": "array", "items": { "$ref": "#/components/schemas/Session" } }
+      "Objs": { "type": "array", "items": { "$ref": "#/components/schemas/Session" } },
+      "Labels": { "type": "array", "items": { "type": "string" } }
     }
   }
 }

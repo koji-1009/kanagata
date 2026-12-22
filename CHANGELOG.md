@@ -16,6 +16,10 @@
 - Write out a schema whose `$dynamicRef` reaches another `$dynamicAnchor` from where it is used also where it is in a property with such a name ([#167](https://github.com/koji-1009/kanagata/pull/167))
 - Read a count of `.` or of a negated class in a `pattern` as any text, not as a template for each number of times: `^.{1,2048}$` took seconds, and a few of them all memory ([#168](https://github.com/koji-1009/kanagata/pull/168))
 - Go through the type of an array's items once, not for each item up to `maxItems`, which took 5 s for 9999 port numbers ([#168](https://github.com/koji-1009/kanagata/pull/168))
+- Take a `Blob` for a file of a form whose schema names it in an `allOf`, `anyOf` or `oneOf` member, a `then`, `else` or dependent schema, or next to a `$ref`, where its encoding's `contentType` had made it a string ([#169](https://github.com/koji-1009/kanagata/pull/169))
+- Read the fields of a form in another file in that file, instead of crashing or reading them in the document ([#169](https://github.com/koji-1009/kanagata/pull/169))
+- Report a form whose schema, or a field's, refers only to itself, instead of looping ([#169](https://github.com/koji-1009/kanagata/pull/169))
+- Name the `contentType` of a form's array field, and of a multipart array's parts, wherever it is not the default of each item or part: with `prefixItems`, an `allOf`, or an array or another value ([#169](https://github.com/koji-1009/kanagata/pull/169))
 
 ## 1.0.1
 

@@ -76,6 +76,27 @@
                 ]
               },
               "prefixEncoding": [{ "contentType": "text/csv" }, { "contentType": "application/x-ndjson" }]
+            },
+            "multipart/x-composed": {
+              "schema": { "allOf": [{ "$ref": "#/components/schemas/Alternatives" }] },
+              "prefixEncoding": [{ "contentType": "text/plain" }, { "contentType": "text/csv" }],
+              "itemEncoding": { "contentType": "application/json" }
+            },
+            "multipart/x-images": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "string" },
+                  { "type": "string", "contentMediaType": "image/png" },
+                  { "type": "string", "contentMediaType": "image/png" }
+                ]
+              },
+              "prefixEncoding": [{ "contentType": "text/html" }],
+              "itemEncoding": { "contentType": "image/png" }
+            },
+            "multipart/x-texts": {
+              "schema": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": "object" }], "items": { "type": "string" } },
+              "itemEncoding": { "contentType": "text/plain" }
             }
           }
         },
