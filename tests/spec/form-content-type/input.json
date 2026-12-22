@@ -27,6 +27,7 @@
                   "ranged": { "type": "string" },
                   "upper": { "type": "object" },
                   "patch": { "type": "object" },
+                  "table": { "type": "object" },
                   "bad": { "type": "object" }
                 },
                 "required": ["sdp"]
@@ -48,6 +49,7 @@
                 "ranged": { "contentType": "Text/*; charset=utf-8, */*" },
                 "upper": { "contentType": "Application/JSON" },
                 "patch": { "contentType": "Application/*+JSON; charset=utf-8, */*+xml" },
+                "table": { "contentType": "text/*" },
                 "bad": { "style": "matrix", "contentType": "application/xml" }
               }
             }

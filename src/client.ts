@@ -66,6 +66,8 @@ type KeepsSchema<K> =
 	Lowercase<K & string> extends
 		| "application/json"
 		| `application/json;${string}`
+		| "text/json"
+		| `text/json;${string}`
 		| `${string}+json`
 		| `${string}+json;${string}`
 		| "*/*"
@@ -180,12 +182,14 @@ type ItemMedia<E> = E extends { itemEncoding: infer M } ? M : null;
 /**
  * A field's value where it is sent as M: its own under a style or a JSON type, the text
  * of any other content type; for a list, or a range that covers JSON types (`*\/*`,
- * `application/*`), either, as the call picks.
+ * `application/*`, `text/*`), either, as the call picks.
  */
 type FieldOf<V, M, One = false> = M extends `${string}/${string}`
 	? IsJsonType<M> extends true
 		? V
-		: [Extract<"application/json" | "application/x+json", M>] extends [never]
+		: [
+					Extract<"application/json" | "application/x+json" | "text/json", M>,
+				] extends [never]
 			? TextOf<V, One>
 			: V | TextOf<V, One>
 	: V;
@@ -194,6 +198,7 @@ type FieldOf<V, M, One = false> = M extends `${string}/${string}`
 type IsJsonType<M> =
 	TypeEssence<Lowercase<M & string>> extends
 		| "application/json"
+		| "text/json"
 		| `${string}+json`
 		? true
 		: false;
@@ -230,16 +235,16 @@ type FormEntry<B, K> = B extends { style: infer S }
 
 /**
  * A media type range (`image/*`) is named as written, or as a media type it covers
- * (`image/png`), which is sent. Under `*\/*` and `application/*` a covered type may be
- * one the client encodes a value by (JSON, a form), so naming it takes a raw body. Those a
- * range of a suffix (`application/*+json`) covers are all encoded alike.
+ * (`image/png`), which is sent. Under `*\/*`, `application/*` and `text/*` a covered type
+ * may be one the client encodes a value by (JSON, a form), so naming it takes a raw body.
+ * Those a range of a suffix (`application/*+json`) covers are all encoded alike.
  */
 type RangeVariant<K, T> = K extends `${infer R}/*` | `${infer R}/*;${string}`
-	? Lowercase<R> extends "*" | "application"
+	? Lowercase<R> extends "*" | "application" | "text"
 		?
 				| { contentType: K; body: BodyOf<T> }
 				| {
-						contentType: R extends "*" ? string : `application/${string}`;
+						contentType: R extends "*" ? string : `${Lowercase<R>}/${string}`;
 						body: string | RawBinary;
 				  }
 		: { contentType: K | `${R}/${string}`; body: BodyOf<T> }
@@ -1806,8 +1811,8 @@ export function isFormMedia(mediaType: string): boolean {
 }
 
 /**
- * Whether a body of this media type is text the client reads and sends as a string:
- * `text/*` and XML. The generator types such content as `string` by this rule.
+ * Whether a body of this media type is text the client reads and sends as a string: XML,
+ * and `text/*` but JSON. The generator types such content as `string` by this rule.
  * @internal
  */
 export function isTextMedia(mediaType: string): boolean {
@@ -1816,14 +1821,15 @@ export function isTextMedia(mediaType: string): boolean {
 
 // The rules above, on a media type's essence (`essence`).
 
+/** A JSON MIME type, as the WHATWG MIME Sniffing standard defines it. */
 const jsonEssence = (mt: string): boolean =>
-	mt === "application/json" || mt.endsWith("+json");
+	mt === "application/json" || mt === "text/json" || mt.endsWith("+json");
 
 const formEssence = (mt: string): boolean =>
 	mt.startsWith("multipart/") || mt === "application/x-www-form-urlencoded";
 
 const textEssence = (mt: string): boolean =>
-	(mt.startsWith("text/") && mt !== "text/event-stream") ||
+	(mt.startsWith("text/") && mt !== "text/event-stream" && !jsonEssence(mt)) ||
 	mt === "application/xml" ||
 	mt.endsWith("+xml");
 

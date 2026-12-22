@@ -5,7 +5,11 @@
       "put": {
         "requestBody": {
           "required": true,
-          "content": { "text/plain": { "schema": { "type": "integer" } } }
+          "content": {
+            "text/plain": { "schema": { "type": "integer" } },
+            "text/json": { "schema": { "type": "integer" } },
+            "text/*": { "schema": { "type": "integer" } }
+          }
         },
         "responses": {
           "200": {
@@ -15,6 +19,13 @@
               "application/atom+xml": { "schema": { "type": "string" } },
               "text/csv": {},
               "*/*": { "schema": { "type": "integer" } }
+            }
+          },
+          "201": {
+            "description": "JSON is typed by its schema, a text type too.",
+            "content": {
+              "Text/JSON; charset=utf-8": { "schema": { "type": "object", "properties": { "n": { "type": "integer" } } } },
+              "text/x-count+json": { "schema": { "type": "boolean" } }
             }
           }
         }

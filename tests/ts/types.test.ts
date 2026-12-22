@@ -845,6 +845,7 @@ export async function declaredContentTypes(): Promise<void> {
 			maybe: "application/json",
 			ranged: "text/markdown",
 			patch: "application/merge-patch+json",
+			table: "text/csv",
 			bad: "form",
 		},
 	} as const;
@@ -859,6 +860,17 @@ export async function declaredContentTypes(): Promise<void> {
 		body: { sdp: "v=0" },
 		// @ts-expect-error a range names a media type, not a style
 		style: { body: { ...style.body, wild: "deepObject" } },
+	});
+	// text/* covers text/json, whose field is the value, and types whose field is its text.
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0", table: { k: 1 } },
+		style: { body: { ...style.body, table: "text/json" } },
+	});
+	await f.post("/calls", {
+		contentType: "multipart/form-data",
+		body: { sdp: "v=0", table: "a,b" },
+		style,
 	});
 	// A range of a suffix is a media type that ends in it: JSON ones take the value.
 	await f.post("/calls", {
@@ -1101,6 +1113,10 @@ export async function wildcard(): Promise<void> {
 	// @ts-expect-error text/plain is not an image
 	await r.post("/image", { body: new Blob([]), contentType: "text/plain" });
 	await r.post("/text", { body: "a,b", contentType: "text/csv" });
+	// text/json is among them: a string is its JSON value there, so JSON text is a Blob.
+	await r.post("/text", { body: new Blob(["{}"]), contentType: "text/json" });
+	// @ts-expect-error a value the client would encode by its media type is none of the range's
+	await r.post("/text", { body: { a: 1 }, contentType: "text/json" });
 	await r.post("/app", { body: { a: 1 }, contentType: "application/*" });
 	await r.post("/app", { body: "<a/>", contentType: "application/xml" });
 	// @ts-expect-error a value the client would encode by its media type needs the range
@@ -1318,19 +1334,24 @@ interface JsonVariantPaths {
 				201: { content: { "application/json; charset=utf-8": { c: number } } };
 				202: { content: { "*/*; q=0.5": { w: number } } };
 				203: { content: { "application/*; x=1": { x: number } } };
+				204: Record<never, never>;
+				206: { content: { "Text/JSON": { t: number } } };
+				207: { content: { "text/json; charset=utf-8": { u: number } } };
 			};
 		};
 	};
 }
 
 export async function parseAsJsonKeepsJsonVariants(): Promise<void> {
-	// +json without parameters, application/json and the wildcards with them.
+	// +json without parameters, the others with them.
 	const j = createClient<JsonVariantPaths>({ baseUrl: "https://api.test" });
 	const res = await j.get("/v", { parseAs: "json" });
 	if (res.status === 200) expectType<Equal<typeof res.data, { p: number }>>();
 	if (res.status === 201) expectType<Equal<typeof res.data, { c: number }>>();
 	if (res.status === 202) expectType<Equal<typeof res.data, { w: number }>>();
 	if (res.status === 203) expectType<Equal<typeof res.data, { x: number }>>();
+	if (res.status === 206) expectType<Equal<typeof res.data, { t: number }>>();
+	if (res.status === 207) expectType<Equal<typeof res.data, { u: number }>>();
 }
 
 interface NoBodyPaths {

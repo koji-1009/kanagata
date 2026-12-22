@@ -6,6 +6,8 @@ export interface paths {
       requestBody: {
         content: {
           "text/plain": string;
+          "text/json": number;
+          "text/*": string;
         };
       };
       responses: {
@@ -15,6 +17,14 @@ export interface paths {
             "application/atom+xml": string;
             "text/csv": string;
             "*/*": number;
+          };
+        };
+        201: {
+          content: {
+            "Text/JSON; charset=utf-8": {
+              n?: number;
+            };
+            "text/x-count+json": boolean;
           };
         };
       };
