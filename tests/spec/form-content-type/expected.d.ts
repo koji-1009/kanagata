@@ -47,6 +47,7 @@ export interface paths {
             ranged?: string;
             upper?: Record<string, unknown>;
             patch?: Record<string, unknown>;
+            table?: Record<string, unknown>;
             bad?: Record<string, unknown>;
           };
         };
@@ -62,6 +63,7 @@ export interface paths {
             maybe: "application/json";
             ranged: `text/${string}` | `${string}/${string}`;
             patch: `application/${string}+json` | `${string}/${string}+xml`;
+            table: `text/${string}`;
             bad: "form";
           };
         };

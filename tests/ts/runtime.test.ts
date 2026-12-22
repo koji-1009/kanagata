@@ -1769,9 +1769,12 @@ test("a string body for a JSON media type is JSON, not raw text", async () => {
 		body: "hi",
 		contentType: "application/merge-patch+json",
 	});
+	await client(rec).patch("/b", { body: "hi", contentType: "text/json" });
 	assert.equal(rec.request(0).headers.get("content-type"), "application/json");
 	assert.equal(await rec.request(0).text(), '"hello"');
 	assert.equal(await rec.request(1).text(), '"hi"');
+	assert.equal(rec.request(2).headers.get("content-type"), "text/json");
+	assert.equal(await rec.request(2).text(), '"hi"');
 });
 
 test("typed arrays are sent as bytes", async () => {
@@ -1875,7 +1878,7 @@ test("ReadableStream bodies are streamed", async () => {
 	assert.equal(await rec.request(0).text(), "streamed");
 });
 
-test("JSON responses are parsed, including +json", async () => {
+test("JSON responses are parsed, including +json and text/json", async () => {
 	const json = (type: string) => () =>
 		new Response('{"ok":1}', {
 			status: 200,
@@ -1886,6 +1889,7 @@ test("JSON responses are parsed, including +json", async () => {
 		"application/json; charset=utf-8",
 		"application/json ; charset=utf-8",
 		"application/problem+json",
+		"Text/JSON; charset=utf-8",
 	]) {
 		const res = await client(recorder(json(type))).get("/r");
 		assert.deepEqual(res.data, { ok: 1 }, type);

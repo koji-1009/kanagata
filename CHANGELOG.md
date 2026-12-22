@@ -34,6 +34,7 @@
 - Client: throw a TypeError for an `undefined` value in a JSON Lines, NDJSON or JSON text sequence body, which was sent as the line `undefined` ([#172](https://github.com/koji-1009/kanagata/pull/172))
 - Client: take a media type that `application/*+json` covers (`application/merge-patch+json`) as the `contentType` of a body declared by that range, and send a `Blob` of such a type with it ([#173](https://github.com/koji-1009/kanagata/pull/173))
 - Take any media type that `application/*+json` covers for a form field whose encoding's `contentType` is that range, which was to be named, and sent, as written ([#173](https://github.com/koji-1009/kanagata/pull/173))
+- Read `text/json` as JSON, as the WHATWG MIME Sniffing standard does: content of that type is its schema, parsed in a response and sent as JSON text in a request, where it was the text, a `string`; code that parses or writes that text itself passes the value now. The type of `text/…+json` content, which the client parsed already, is its schema too ([#175](https://github.com/koji-1009/kanagata/pull/175))
 
 ## 1.0.1
 
