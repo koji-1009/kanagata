@@ -3,7 +3,7 @@
 // `repeated` where a type reaches the one being declared (see `runs` in spell.ts and `row` in
 // emit.ts).
 
-import type { RefTy, Ty, View } from "../ty/ty.ts";
+import { itemTypes, type RefTy, type Ty, type View } from "../ty/ty.ts";
 
 /** The declared name of a view of a component schema. */
 export type Namer = (schema: string, view: View) => string;
@@ -18,9 +18,7 @@ export function eagerRefs(t: Ty, out: RefTy[] = []): RefTy[] {
 	if (t.kind === "ref") out.push(t);
 	else if (t.kind === "union" || t.kind === "inter")
 		for (const i of t.items) eagerRefs(i, out);
-	else if (t.kind === "tuple")
-		for (const i of t.rest === undefined ? t.items : [...t.items, t.rest])
-			eagerRefs(i, out);
+	else if (t.kind === "tuple") for (const i of itemTypes(t)) eagerRefs(i, out);
 	else if (t.kind === "array") eagerRefs(t.elem, out);
 	return out;
 }
