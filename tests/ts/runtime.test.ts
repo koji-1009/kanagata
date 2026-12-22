@@ -2067,7 +2067,19 @@ test("an array body for a sequential media type is sent as its values (OpenAPI 3
 				message: `an event's ${field} cannot have a line break: ${JSON.stringify(value)}`,
 			},
 		);
+	// undefined has no JSON, and is no event; null is a JSON value.
+	for (const type of [
+		"application/jsonl",
+		"application/json-seq",
+		"text/event-stream",
+	])
+		await assert.rejects(send(type, [undefined]), {
+			name: "TypeError",
+			message: `a value of a ${type} body cannot be undefined`,
+		});
 	assert.equal(rec.requests.length, 4);
+	await send("application/jsonl", [null]);
+	assert.equal(await rec.request(4).text(), "null\n");
 });
 
 test("cookie parameters are sent in the cookie header", async () => {

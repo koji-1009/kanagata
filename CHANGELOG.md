@@ -26,6 +26,7 @@
 - Client: throw `PathParameterError` for a missing path parameter named `constructor`, `toString` or another property every object has, instead of sending that property's text ([#171](https://github.com/koji-1009/kanagata/pull/171))
 - Client: read a multipart response whose content-type has a space after the boundary (`boundary=abc ; charset=utf-8`), instead of throwing ([#172](https://github.com/koji-1009/kanagata/pull/172))
 - Client: throw a TypeError for a line break in the `event`, `id` or `retry` of a server-sent event in a request body, which was sent as another field or event ([#172](https://github.com/koji-1009/kanagata/pull/172))
+- Client: throw a TypeError for an `undefined` value in a JSON Lines, NDJSON or JSON text sequence body, which was sent as the line `undefined` ([#172](https://github.com/koji-1009/kanagata/pull/172))
 
 ## 1.0.1
 

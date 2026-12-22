@@ -947,6 +947,8 @@ async function encodeBody(
  * `data` can have more lines: in the others, the next would be a field of its own.
  */
 function sequenceItem(type: string, item: unknown): string {
+	if (item === undefined)
+		throw new TypeError(`a value of a ${type} body cannot be undefined`);
 	if (type !== "text/event-stream")
 		return `${isJsonSeq(type) ? "\x1e" : ""}${JSON.stringify(item)}\n`;
 	const event = item as Partial<Record<keyof ServerSentEvent, unknown>>;
