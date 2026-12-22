@@ -1,0 +1,132 @@
+{
+  "openapi": "3.2.0",
+  "paths": {
+    "/search": {
+      "parameters": [{ "$ref": "params.yaml#/Selector" }],
+      "get": {
+        "parameters": [
+          {
+            "name": "search",
+            "in": "querystring",
+            "required": true,
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "q": { "type": "string" },
+                    "filter": { "type": "object", "properties": { "lang": { "type": "string" } } },
+                    "ids": { "type": "array", "items": { "type": "integer" } },
+                    "sort": { "type": "object", "properties": { "by": { "type": "string" } } },
+                    "where": { "type": "object" },
+                    "next": { "type": "string" }
+                  },
+                  "required": ["q"]
+                },
+                "encoding": {
+                  "q": { "contentType": "text/plain" },
+                  "filter": { "style": "deepObject" },
+                  "ids": { "explode": false },
+                  "sort": { "contentType": "application/json" },
+                  "where": { "contentType": "application/xml" },
+                  "next": { "allowReserved": true }
+                }
+              }
+            }
+          },
+          { "name": "X-Point", "in": "header", "explode": true, "schema": { "type": "object" } },
+          { "name": "prefs", "in": "cookie", "explode": false, "schema": { "type": "object" } }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      },
+      "delete": { "responses": { "204": { "description": "The path item's, in another document" } } }
+    },
+    "/events": {
+      "get": {
+        "parameters": [
+          {
+            "name": "events",
+            "in": "querystring",
+            "content": { "application/x-www-form-urlencoded": { "$ref": "#/components/mediaTypes/Created" } }
+          }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      }
+    },
+    "/text": {
+      "get": {
+        "description": "No form: text, which the call writes.",
+        "parameters": [
+          {
+            "name": "parts",
+            "in": "querystring",
+            "content": {
+              "multipart/form-data": {
+                "schema": { "type": "object", "properties": { "a": { "type": "object" } } },
+                "encoding": { "a": { "contentType": "application/xml" } }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      }
+    },
+    "/plain": {
+      "get": {
+        "description": "Nothing but the defaults, and no content.",
+        "parameters": [
+          {
+            "name": "plain",
+            "in": "querystring",
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": { "type": "object", "properties": { "a": { "type": "object" } } },
+                "encoding": { "a": { "contentType": "application/json" } }
+              }
+            }
+          }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      },
+      "post": {
+        "parameters": [{ "name": "plain", "in": "querystring", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "ok" } }
+      },
+      "put": {
+        "description": "A schema is the parameter's type, so a content beside it is not read.",
+        "parameters": [{ "name": "plain", "in": "querystring", "schema": { "type": "string" }, "content": {} }],
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "webhooks": {
+    "created": {
+      "get": {
+        "description": "The client does not call it.",
+        "parameters": [
+          {
+            "name": "events",
+            "in": "querystring",
+            "content": { "application/x-www-form-urlencoded": { "$ref": "#/components/mediaTypes/Created" } }
+          }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "mediaTypes": {
+      "Created": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "created": { "type": "object", "properties": { "gte": { "type": "integer" } } },
+            "limit": { "type": "integer" }
+          },
+          "additionalProperties": false
+        },
+        "encoding": { "created": { "style": "deepObject" }, "limit": { "style": "form" } }
+      }
+    }
+  }
+}

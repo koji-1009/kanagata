@@ -314,7 +314,7 @@ type Server<O> = O extends { servers: infer S extends readonly unknown[] }
 	? { baseUrl: S[number] | (string & {}) }
 	: { baseUrl?: never };
 
-type ParamLocation = "path" | "query" | "header" | "cookie";
+type ParamLocation = "path" | "query" | "querystring" | "header" | "cookie";
 
 /**
  * What a call holds for parameter location L, of parameters P with declared styles S:
@@ -325,11 +325,19 @@ type LocationNeeds<P, S, L extends ParamLocation> = L extends keyof P
 	? L extends keyof S
 		? Empty extends Pick<P, L>
 			?
-					| ({ [K in L]: NonNullable<P[K]> } & { style: { [K in L]: S[K] } })
+					| (Styled<NonNullable<P[L]>, S[L], L> & { style: { [K in L]: S[K] } })
 					| ({ [K in L]?: never } & { style?: { [K in L]?: S[K] } })
-			: { [K in L]: P[K] } & { style: { [K in L]: S[K] } }
+			: Styled<P[L], S[L], L> & { style: { [K in L]: S[K] } }
 		: Pick<P, L>
 	: Empty;
+
+/**
+ * The parameters T of location L with declared styles E: a querystring's are the fields of
+ * a form, whose content types are declared there too (`FormText`).
+ */
+type Styled<T, E, L extends ParamLocation> = {
+	[K in L]: K extends "querystring" ? FormText<T, E> : T;
+};
 
 /**
  * The parameters of operation O, with the styles it declares for them, which the client
@@ -340,6 +348,7 @@ type LocationNeeds<P, S, L extends ParamLocation> = L extends keyof P
 type ParamNeeds<O, P = Params<O>> = O extends { style: infer S }
 	? LocationNeeds<P, S, "path"> &
 			LocationNeeds<P, S, "query"> &
+			LocationNeeds<P, S, "querystring"> &
 			LocationNeeds<P, S, "header"> &
 			LocationNeeds<P, S, "cookie"> &
 			Omit<P, ParamLocation>
@@ -618,9 +627,7 @@ interface AnyInit extends RequestOptions {
 	body?: unknown;
 	contentType?: string;
 	parseAs?: ParseAs;
-	style?: Partial<
-		Record<"path" | "query" | "header" | "cookie" | "body", StyleEntry>
-	>;
+	style?: Partial<Record<ParamLocation | "body", StyleEntry>>;
 }
 
 interface AnyResult {
@@ -738,7 +745,7 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 				? ""
 				: fillPath(target.slice(mark + 1), init.path, styles.path, true),
 			urlEncode(init.query ?? {}, queryFormats, styles.query),
-			queryString(init.querystring, formats),
+			queryString(init.querystring, formats, styles.querystring),
 		]
 			.filter((q) => q !== "")
 			.join("&");
@@ -819,12 +826,17 @@ export function createClient<P>(config: ClientConfig): Client<P> {
 
 /**
  * A querystring parameter (OpenAPI 3.2), the whole query: an object is URL-encoded as
- * a body is; a string, the text of another media type, is percent-encoded as one value.
+ * a body is, in the styles and content types the call names for its fields; a string, the
+ * text of another media type, is percent-encoded as one value.
  */
-function queryString(value: unknown, formats: Formats): string {
+function queryString(
+	value: unknown,
+	formats: Formats,
+	style: StyleEntry | undefined,
+): string {
 	if (value == null) return "";
 	if (typeof value === "string") return encodeURIComponent(value);
-	return urlEncode(value as Record<string, unknown>, formats);
+	return urlEncode(value as Record<string, unknown>, formats, style);
 }
 
 /**
