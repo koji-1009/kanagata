@@ -2,7 +2,7 @@
 
 import { JsonObject, type Value } from "./json.ts";
 import { notUriReference, resolveId } from "./uri.ts";
-import { DATA, NAME_MAPS } from "./vocab.ts";
+import { DATA, NAME_MAPS, REFS } from "./vocab.ts";
 
 /** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
 const NAMES = new Set([
@@ -20,6 +20,14 @@ const NAMES = new Set([
 	"webhooks",
 ]);
 
+/**
+ * Whether a `$ref`'s fragment leads through a key whose value is data unless the key is a
+ * name: what the `$ref` reaches is no data, so there it is one (`default` in a file that is
+ * a map of responses).
+ */
+export const throughData = (fragment: string): boolean =>
+	fragment.startsWith("/") && fragment.split("/").some((k) => DATA.has(k));
+
 /** The schema resources and anchors found in the documents read. */
 export interface Index {
 	/** The document's schema resources (`$id`); another file's are known inside it alone (`Documents.#idsIn`). */
@@ -31,6 +39,8 @@ export interface Index {
 	resources: Map<Value, string>;
 	/** Whether a `$dynamicRef` is anywhere in the documents read. */
 	dynamicRefs: boolean;
+	/** The references through data (`throughData`) and their base URIs, whose targets are still to index. */
+	through: { ref: string; base: string }[];
 }
 
 /**
@@ -67,6 +77,11 @@ export function indexIds(
 		const dynamic = v.str("$dynamicAnchor");
 		if (dynamic !== undefined) index.dynamic.add(`${here}#${dynamic}`);
 		if (v.get("$dynamicRef") !== undefined) index.dynamicRefs = true;
+		for (const key of REFS) {
+			const ref = v.str(key);
+			if (ref !== undefined && throughData(ref.slice(ref.indexOf("#") + 1)))
+				index.through.push({ ref, base: here });
+		}
 		for (const [k, x] of v.entries) {
 			if (!names && DATA.has(k)) continue;
 			walk(x, here, !names && NAMES.has(k));
