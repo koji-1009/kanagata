@@ -122,13 +122,12 @@ export function querystringStyle(
 	p: JsonObject,
 	at: string,
 ): Ty | undefined {
-	const declared = p.get("content");
-	if (declared === undefined) return undefined;
-	const base = child(at, "content");
-	// A parameter's content has one media type, which `paramType` has read.
-	const [[mt, raw]] = objectAt(declared, base, "content").entries as [
+	// Without a schema, `paramType` has read its content, which has one media type.
+	if (p.get("schema") !== undefined) return undefined;
+	const [[mt, raw]] = (p.get("content") as JsonObject).entries as [
 		[string, Value],
 	];
+	const base = child(at, "content");
 	if (essence(mt) !== URL_ENCODED) return undefined;
 	return formStyle(cx, URL_ENCODED, raw, child(base, mt));
 }

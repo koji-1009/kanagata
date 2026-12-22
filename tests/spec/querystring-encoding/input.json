@@ -91,6 +91,11 @@
       "post": {
         "parameters": [{ "name": "plain", "in": "querystring", "schema": { "type": "string" } }],
         "responses": { "200": { "description": "ok" } }
+      },
+      "put": {
+        "description": "A schema is the parameter's type, so a content beside it is not read.",
+        "parameters": [{ "name": "plain", "in": "querystring", "schema": { "type": "string" }, "content": {} }],
+        "responses": { "200": { "description": "ok" } }
       }
     }
   },

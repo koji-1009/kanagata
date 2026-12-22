@@ -96,6 +96,15 @@ export interface paths {
         200: {};
       };
     };
+    /** A schema is the parameter's type, so a content beside it is not read. */
+    put: {
+      parameters: {
+        querystring?: string;
+      };
+      responses: {
+        200: {};
+      };
+    };
     post: {
       parameters: {
         querystring?: string;
