@@ -10,6 +10,13 @@
       "ByKind": { "description": "TypeScript has no string but one literal.", "oneOf": [{ "type": "string" }, { "const": "a" }] },
       "NowhereUnsaid": { "description": "{} admits every value, so the first member admits none; what it admits no type says, so {} stays every value, with the first member's warning.", "oneOf": [{ "type": "string", "not": { "minLength": 2 } }, {}] },
       "NowhereSaid": { "description": "Here what the first member admits is said, so {} leaves it out, and what converting the first member cannot say does not warn.", "oneOf": [{ "type": "array", "contains": { "type": "number" } }, {}] },
+      "SomewhereReferred": { "description": "A schema is converted for each place that refers to it: asked for a, its first member admits an object, and warns,", "$ref": "#/components/schemas/NowhereReferred/$defs/choice", "required": ["a"] },
+      "NowhereReferred": {
+        "description": "though asked for b it admits none, and does not warn.",
+        "$ref": "#/components/schemas/NowhereReferred/$defs/choice",
+        "required": ["b"],
+        "$defs": { "choice": { "oneOf": [{ "enum": [{ "a": 1 }], "if": { "minProperties": 1 }, "then": { "maxProperties": 3 } }, { "type": "integer" }] } }
+      },
       "FalseMember": { "description": "A false member admits nothing: a, which two others admit, is in neither.", "oneOf": [{ "enum": ["a", "b"] }, false, { "const": "a" }] },
       "Booleans": { "description": "Booleans and numbers are literals too.", "oneOf": [{ "enum": [true, 1] }, { "enum": [true, 2] }] },
       "FalseTwice": { "description": "boolean is true or false, so it leaves out a false another member lists.", "oneOf": [{ "type": "boolean" }, { "const": false }] },

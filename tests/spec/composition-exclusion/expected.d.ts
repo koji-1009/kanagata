@@ -12,6 +12,8 @@ export interface schemas {
   ByKind: ByKind;
   NowhereUnsaid: NowhereUnsaid;
   NowhereSaid: NowhereSaid;
+  SomewhereReferred: SomewhereReferred;
+  NowhereReferred: NowhereReferred;
   FalseMember: FalseMember;
   Booleans: Booleans;
   FalseTwice: FalseTwice;
@@ -49,6 +51,14 @@ export type NowhereUnsaid = unknown;
 
 /** Here what the first member admits is said, so {} leaves it out, and what converting the first member cannot say does not warn. */
 export type NowhereSaid = string | number | boolean | null | Record<string, unknown> | (string | boolean | null | unknown[] | Record<string, unknown>)[];
+
+/** A schema is converted for each place that refers to it: asked for a, its first member admits an object, and warns, */
+export type SomewhereReferred = {
+  a: 1;
+} | number;
+
+/** though asked for b it admits none, and does not warn. */
+export type NowhereReferred = number;
 
 /** A false member admits nothing: a, which two others admit, is in neither. */
 export type FalseMember = "b";

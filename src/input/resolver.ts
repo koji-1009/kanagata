@@ -219,14 +219,23 @@ export class Resolver {
 	}
 
 	/**
-	 * What a schema reached is, read here, for a reader to read it once however many ways
-	 * reach it: its URI, and the resources of the dynamic scope, outermost first, where
-	 * `$dynamicRef`s read them.
+	 * What a schema is, read here, for a reader to read it once however many ways reach it:
+	 * the schema itself, as each file may have another of the same `$id`, the base URI its
+	 * `$ref`s resolve against, and what `$dynamicRef`s reach in the dynamic scope.
 	 */
-	readingOf(target: Located): string {
-		return this.dynamicScope
-			? [target.uri, ...new Set(this.scope)].join(" ")
-			: target.uri;
+	readingOf({ value, base }: Located): string {
+		const reached = this.#docs.dynamicTargets(this.scope);
+		return `${this.numberOf(value)} ${base} ${this.numberOf(reached)}`;
+	}
+
+	/** The number of each value asked for. */
+	readonly #numbers = new Map<Value, number>();
+
+	/** A value's number: what tells it from any other in a key. */
+	numberOf(v: Value): number {
+		const n = this.#numbers.get(v) ?? this.#numbers.size;
+		this.#numbers.set(v, n);
+		return n;
 	}
 
 	/** Reads a schema a reference reaches where it is: in the resource it is in, and its own. */

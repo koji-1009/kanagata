@@ -113,6 +113,37 @@ export class Documents {
 			.find((uri) => dynamic.has(uri));
 	}
 
+	/**
+	 * What `$dynamicRef`s reach in a dynamic scope, all that a schema read there reads of
+	 * it: the `$dynamicAnchor` of each name that a `$dynamicRef` has, several resources have
+	 * and the document does not, as any other is reached from every scope alike. The first
+	 * is how many `$dynamicAnchor`s and `$dynamicRef`s are known: one found while a schema
+	 * is read counts there too. It is looked up once for the resources of a scope, whose
+	 * names may be thousands.
+	 */
+	dynamicTargets(scope: readonly string[]): string {
+		const { dynamic, dynamicNames, dynamicOwners, dynamicRefs } = this.#ids();
+		if (dynamic.size === 0 || dynamicRefs.size === 0) return "";
+		const known = String(dynamic.size + dynamicRefs.size);
+		const resources = new Set(scope);
+		const key = [known, ...resources].join(" ");
+		const before = this.#dynamicTargets.get(key);
+		if (before !== undefined) return before;
+		const reached = new Map<string, string>();
+		for (const resource of resources)
+			for (const name of dynamicNames.get(resource) ?? []) {
+				if (reached.has(name) || !dynamicRefs.has(name)) continue;
+				const owners = dynamicOwners.get(name) as Set<string>;
+				if (owners.size > 1 && !owners.has(this.documentBase))
+					reached.set(name, `${resource}#${name}`);
+			}
+		const targets = [known, ...[...reached.values()].sort()].join(" ");
+		this.#dynamicTargets.set(key, targets);
+		return targets;
+	}
+
+	readonly #dynamicTargets = new Map<string, string>();
+
 	/** Whether the documents have `$dynamicAnchor`s. */
 	get hasDynamicAnchors(): boolean {
 		return this.#ids().dynamic.size > 0;
@@ -150,7 +181,7 @@ export class Documents {
 		if (!(s instanceof JsonObject)) return NONE;
 		const r = s.str("$ref");
 		// Without a $dynamicRef in the documents, only the $ref counts.
-		if (!this.#ids().dynamicRefs) {
+		if (this.#ids().dynamicRefs.size === 0) {
 			const target = r === undefined ? undefined : this.tryLocate(r, base);
 			return target === undefined ? NONE : [target];
 		}
@@ -399,8 +430,10 @@ export class Documents {
 			ids: new Map(),
 			anchors: new Map(),
 			dynamic: new Set(),
+			dynamicNames: new Map(),
+			dynamicOwners: new Map(),
 			resources: new Map(),
-			dynamicRefs: false,
+			dynamicRefs: new Set(),
 			through: [],
 		};
 		// A 3.0 Schema Object has none of them (`NOT_IN_30`).

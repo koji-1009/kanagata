@@ -157,10 +157,6 @@ export class Ctx {
 		}
 	}
 
-	/** A number for each schema a member key names (see `memberKey`). */
-	readonly #numbers = new WeakMap<JsonObject, number>();
-	#nextNumber = 0;
-
 	/**
 	 * Which member of `parent` at `at` is converted, knowing that the group leaves out
 	 * `group`: in this view, where it is, in this base URI and dynamic scope, and with the
@@ -171,19 +167,12 @@ export class Ctx {
 		group: ReadonlySet<string>,
 		parent: JsonObject,
 	): string {
-		const id = (s: JsonObject): number => {
-			const known = this.#numbers.get(s);
-			if (known !== undefined) return known;
-			const n = this.#nextNumber++;
-			this.#numbers.set(s, n);
-			return n;
-		};
 		return [
 			this.mode,
 			this.here ?? "",
 			this.refs.base,
 			this.refs.scope.join(" "),
-			[...this.around, parent].map(id).join(" "),
+			[...this.around, parent].map((s) => this.refs.numberOf(s)).join(" "),
 			at,
 			[...group].sort().join(" "),
 		].join("\n");
