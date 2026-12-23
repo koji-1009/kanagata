@@ -9,7 +9,19 @@
         "type": "object",
         "properties": { "inner": { "$ref": "schemas/inner" } },
         "$defs": { "inner": { "$id": "schemas/inner", "type": "object", "properties": { "leaf": { "$ref": "leaf" } } } }
-      }
+      },
+      "Order": {
+        "$id": "schemas/order",
+        "description": "So is one a pointer leads into, from inside it or from outside (Lines, Parts), and that of a schema in it on the way, against it.",
+        "type": "object",
+        "properties": { "lines": { "$ref": "#/$defs/lines" }, "parts": { "$ref": "#/$defs/parts/$defs/all" } },
+        "$defs": {
+          "lines": { "type": "array", "items": { "$ref": "leaf" } },
+          "parts": { "$id": "parts/part", "$defs": { "all": { "type": "array", "items": { "$ref": "../leaf" } } } }
+        }
+      },
+      "Lines": { "$ref": "schemas/order#/$defs/lines" },
+      "Parts": { "$ref": "#/components/schemas/Order/$defs/parts/$defs/all" }
     }
   }
 }
