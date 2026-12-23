@@ -1,0 +1,205 @@
+# A value two members of a oneOf admit is in none: of a kind one member names, none is left where another admits every value of it.
+openapi: 3.2.0
+info: { title: Kinds some members of a oneOf name, version: "1" }
+paths: {}
+components:
+  schemas:
+    Keyed: { required: [a] }
+    BesideProperties:
+      description: Every string passes the member that asks for a key too, so the oneOf admits none.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string }, { required: [a] }]
+    BesideDependencies:
+      description: So it does beside dependentRequired, which every string passes.
+      dependentRequired: { a: [b] }
+      oneOf: [{ type: string }, { required: [a] }]
+    BesideMember:
+      description: And beside a member that asks for a key.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: string }, { required: [a] }]
+    BesideReference:
+      description: And beside such a component.
+      $ref: "#/components/schemas/Keyed"
+      oneOf: [{ type: string }, { required: [b] }]
+    BesideContains:
+      description: Every string passes the contains and the maxItems too.
+      contains: {}
+      oneOf: [{ type: string }, { maxItems: 1 }]
+    BesideItems:
+      description: And the items, though TypeScript has no type for the arrays these leave out.
+      items: { type: string }
+      oneOf: [{ items: { type: string } }, { type: string }]
+    BesideAnyOf:
+      description: Every string, a kind the anyOf names, passes both members of the oneOf.
+      anyOf: [{ type: string }, { required: [b] }]
+      oneOf: [{ required: [a] }, { required: [c], minProperties: 2 }]
+    BesideAnyOfNamed:
+      description: So it does here, where a member of the oneOf names strings too.
+      anyOf: [{ type: string }, { required: [b] }]
+      oneOf: [{ type: string }, { required: [a] }]
+    BesideAnyOfInteger:
+      description: So does every whole number, where that member names all numbers.
+      anyOf: [{ type: integer }, { required: [b] }]
+      oneOf: [{ type: number }, { required: [a] }]
+    BesideAnyOfListed:
+      description: No string passes either member of the oneOf.
+      anyOf: [{ type: string }, { required: [b] }]
+      oneOf: [{ enum: [1, 2] }, { required: [a], not: { type: [string, integer] } }]
+    BesideAnyOfSize:
+      description: Every string passes both members, but TypeScript cannot say what the second does not admit.
+      anyOf: [{ type: string }, { required: [b] }]
+      oneOf: [{ type: string }, { required: [a], minProperties: 2 }]
+    Arrays:
+      description: Every array passes the member that asks for a key.
+      properties: { a: { type: string } }
+      oneOf: [{ type: array }, { required: [a] }]
+    Listed:
+      description: Both members admit null and x, the only null and the only string the first one names.
+      allOf: [{ required: [b] }]
+      oneOf: [{ enum: [x, null] }, { anyOf: [{ required: [a] }, { type: "null" }] }]
+    Prefixed:
+      description: Every string the first member admits passes the other too.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string, pattern: "^x" }, { required: [a] }]
+    PrefixedDependencies:
+      description: So it does beside dependentRequired.
+      dependentRequired: { a: [b] }
+      oneOf: [{ type: string, pattern: "^x" }, { required: [a] }]
+    PrefixedArrays:
+      description: Every array passes only the member that asks for a key.
+      properties: { a: { type: string } }
+      minItems: 1
+      oneOf: [{ type: string, pattern: "^x" }, { required: [a] }]
+    TwoPatterns:
+      description: A string only one of the patterns matches is one the oneOf admits.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string, pattern: "^x" }, { required: [a], pattern: "^y" }]
+    ListedOrPattern:
+      description: So is x, and a string the pattern matches.
+      properties: { a: { type: string } }
+      oneOf: [{ enum: [x] }, { required: [a], pattern: "^y" }]
+    TwoGroups:
+      description: The anyOf names strings too; those that do not start with x pass the other member of the oneOf alone.
+      anyOf: [{ type: string }, { required: [a] }]
+      oneOf: [{ type: string, pattern: "^x" }, { required: [b] }]
+    Nothing:
+      description: false admits nothing, so every string is the other member's alone.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string }, false]
+    NothingOfType:
+      description: false leaves the member no value of the kinds its type names.
+      required: [a]
+      anyOf: [{ minimum: 1 }, { type: [string, "null"], allOf: [false] }]
+    NoString:
+      description: The member that asks for a key admits no string, so each is the other's alone; every number passes it.
+      dependentRequired: { a: [b] }
+      oneOf: [{ type: [string, number] }, { required: [a], not: { type: string } }]
+    Condition:
+      description: Every string passes the condition, whose if admits none and which has no else.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string }, { if: { type: object, required: [a] }, then: { required: [c] } }]
+    ConditionSays:
+      description: The then admits no string, so each is the other member's alone.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string }, { if: { required: [a] }, then: { required: [c], not: { type: string } } }]
+    AnyInOne:
+      description: Every string passes the anyOf; null, which it names, is its alone.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string }, { anyOf: [{ required: [a] }, { type: "null" }] }]
+    AnyInOneInMember:
+      description: Every object passes the items, so the anyOf, and the minItems.
+      required: [z]
+      allOf: [{ oneOf: [{ anyOf: [{ type: string }, { items: { type: string } }] }, { minItems: 1 }] }]
+    OneInOne:
+      description: Every string passes the inner oneOf, and no null, which both its members admit.
+      properties: { a: { type: string } }
+      oneOf: [{ type: string }, { oneOf: [{ required: [a], minProperties: 2 }, { type: "null" }] }]
+    TwoInOne:
+      description: No string passes the inner oneOf, as both its members admit it.
+      properties: { c: { type: string } }
+      oneOf: [{ type: string }, { oneOf: [{ required: [a] }, { required: [b] }] }]
+    NamedInOne:
+      description: Nor one here, where only the inner oneOf names strings.
+      allOf: [{ required: [c] }]
+      oneOf: [{ type: object, required: [b] }, { oneOf: [{ type: string }, { required: [a] }] }]
+    FalseInOne:
+      description: Every string passes the inner oneOf, as false admits none.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: string }, { oneOf: [{ required: [a] }, false] }]
+    NotInOne:
+      description: So it does where a not leaves the strings out of one member.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: string }, { oneOf: [{ required: [a] }, { required: [c], not: { type: string } }] }]
+    NoneInOne:
+      description: So it does beside an anyOf that names other kinds.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: string }, { oneOf: [{ required: [a] }, { anyOf: [{ type: "null" }, { type: integer }] }] }]
+    ListedInOne:
+      description: Every string but x passes both members of the inner oneOf, and so the first member alone.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: string }, { oneOf: [{ required: [a] }, { required: [c], not: { enum: [x] } }] }]
+    PatternInOne:
+      description: So does here a string that starts with x.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: string }, { oneOf: [{ required: [a] }, { type: string, pattern: "^x" }] }]
+    OtherInOne:
+      description: Any string that does not start with x passes the first member alone.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: string }, { oneOf: [{ required: [a], pattern: "^x" }, { type: "null" }] }]
+    BothInOne:
+      description: Every string the inner oneOf names passes both its members, and null both of the outer one's.
+      allOf: [{ required: [b] }]
+      oneOf: [{ type: "null" }, { oneOf: [{ required: [a] }, { type: string, pattern: "^x" }] }]
+    ObjectsInMember:
+      description: An object without b passes the minItems alone; one with b passes both members, whose types meet nowhere.
+      required: [z]
+      allOf: [{ oneOf: [{ type: object, required: [b] }, { minItems: 1 }] }]
+    ArraysInMember:
+      description: Every array passes both members of the oneOf in the member.
+      minItems: 1
+      allOf: [{ oneOf: [{ $ref: "#/components/schemas/Keyed" }, { type: array }] }]
+    EmptyInMember:
+      description: Only the empty array passes the component and not the other member.
+      items: { type: string }
+      allOf: [{ oneOf: [{ $ref: "#/components/schemas/Keyed" }, { type: array, minItems: 1 }] }]
+    ListsInMember:
+      description: The arrays are those the member that names them says; the other admits none.
+      minItems: 1
+      allOf: [{ oneOf: [{ type: array, items: { type: string } }, { required: [a], not: { type: array } }] }]
+    TypeAround:
+      description: Two members of a oneOf admit any string, and two any boolean, so each oneOf admits none.
+      type: [object, string, boolean]
+      allOf:
+        - oneOf: [{ type: string }, { required: [a] }]
+        - oneOf: [{ type: boolean }, { required: [b] }]
+    TypeAroundPattern:
+      description: The strings one member admits are those the other's pattern does not match, which no type says.
+      type: [object, string]
+      allOf: [{ oneOf: [{ type: string, pattern: "^x" }, { required: [a] }] }]
+    TypeAroundItems:
+      description: Two members admit any string, and null; any object passes the items alone.
+      type: [object, string, "null"]
+      allOf: [{ oneOf: [{ items: { type: string } }, { type: [string, "null"] }] }]
+    TypeAroundValue:
+      description: Two members admit true, and one false.
+      type: [object, boolean]
+      allOf: [{ oneOf: [{ required: [a] }, { const: true }] }]
+    TypeAroundNumbers:
+      description: A whole number passes the first member alone, and any other number both.
+      type: [object, number]
+      allOf: [{ oneOf: [{ required: [a] }, { required: [b], not: { type: integer } }] }]
+    TypeAroundInteger:
+      description: Every whole number passes both members, whatever the second asks of strings.
+      type: [object, integer]
+      allOf: [{ oneOf: [{ required: [a] }, { type: [number, string], minLength: 2 }] }]
+    TypeAroundMaximum:
+      description: A whole number past the maximum passes the first member alone, an object or null the other.
+      type: [object, integer, "null"]
+      allOf: [{ oneOf: [{ type: number }, { items: {}, maximum: 5 }] }]
+    TypeAroundAnyOf:
+      description: Two members admit null in a member of an anyOf.
+      type: [object, "null"]
+      anyOf: [{ oneOf: [{ type: "null" }, { required: [a] }] }, { type: object, required: [b] }]
+    TypeBeside:
+      description: Two members admit any string where a type beside the oneOf names them.
+      allOf: [{ type: [object, string] }, { oneOf: [{ type: string }, { required: [a] }] }]

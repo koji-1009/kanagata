@@ -1,0 +1,10 @@
+{
+  "openapi": "3.1.0",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "KeyedOrNull": { "description": "3.1 has no nullable, so none adds null, however it is read.", "properties": { "a": { "type": "string" } }, "anyOf": [{ "required": ["b"], "nullable": true }, { "required": ["a"] }] },
+      "NullBeside": { "description": "Nor does null, which the type names, pass the member for it.", "type": ["object", "null"], "allOf": [{ "required": ["b"], "not": { "type": "null" }, "nullable": true }] }
+    }
+  }
+}

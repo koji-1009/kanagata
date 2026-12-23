@@ -22,6 +22,7 @@ import type { Ctx } from "./ctx.ts";
 import {
 	contextKinds,
 	kindsOf,
+	kindsSaid,
 	looseNull,
 	ofKind,
 	strings,
@@ -79,31 +80,35 @@ function ownPassed(
 	if (types !== undefined)
 		parts.push(union(types.map((k) => KIND_TY[k as ValueKind])));
 	if (values !== undefined) parts.push(union(values.map(literal)));
-	const each = (key: string): Ty[] | undefined => {
+	const [all, any, one] = ["allOf", "anyOf", "oneOf"].map((key) => {
 		const members = m.get(key);
-		return Array.isArray(members) ? members.map((n) => inner(n)) : undefined;
-	};
-	const any = each("anyOf");
-	const one = each("oneOf");
+		return Array.isArray(members) ? members : undefined;
+	});
 	parts.push(
 		kind === "string" && types !== undefined
 			? strings(cx, m)
 			: ofKind(cx, m, kind),
-		...(each("allOf") ?? []),
-		...(any === undefined ? [] : [union(any)]),
-		...(one === undefined
-			? []
-			: [
-					union(
-						apart(
-							cx,
-							m.get("oneOf") as Value[],
-							shared(cx, m.get("oneOf") as Value[], one),
-							[m, ...parents],
-						),
-					),
-				]),
+		...(all ?? []).map(inner),
+		...(any === undefined ? [] : [union(any.map(inner))]),
 	);
+	if (one !== undefined) {
+		const said = one.map((n) => kindsSaid(cx, n));
+		// The objects and arrays one names are in its own type, but no other admits them too.
+		const own = said.map(
+			({ only }) =>
+				(kind === "object" || kind === "array") && only?.includes(kind),
+		);
+		const tys = one.map((n, i) =>
+			own[i] ? KIND_TY[kind as ValueKind] : inner(n),
+		);
+		const each = apart(cx, one, shared(cx, one, tys), [m, ...parents]);
+		// Nor is any left to one where another admits every value of the kind.
+		const left = each.filter(
+			(_, i) =>
+				!own[i] && !said.some((s, j) => j !== i && s.whole.includes(kind)),
+		);
+		parts.push(union(left));
+	}
 	const n = m.get("not");
 	const left = n === undefined ? undefined : refuted(cx, n, [m, ...parents]);
 	if (left !== undefined) parts.push(left);

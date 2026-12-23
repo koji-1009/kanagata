@@ -13,13 +13,14 @@ import {
 	branches,
 	making,
 	members,
+	onlyOf,
 	SAYING,
 	TYPING,
 	unevaluated,
 } from "../input/vocab.ts";
 import { valueType } from "../pattern/template.ts";
 import { BLOB, lit, NEVER, STRING, type Ty, type ValueKind } from "../ty/ty.ts";
-import { isValueKind, KIND_TY } from "../ty/value-kinds.ts";
+import { isValueKind, KIND_TY, meets } from "../ty/value-kinds.ts";
 import { isBinaryString } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { count, numeric } from "./number.ts";
@@ -113,12 +114,12 @@ function meetKinds(
 ): string[] | undefined {
 	return lists.length === 0
 		? undefined
-		: ALL_KINDS.filter((k) =>
-				lists.every(
-					(n) => n.includes(k) || (k === "integer" && n.includes("number")),
-				),
-			);
+		: ALL_KINDS.filter((k) => lists.every((kinds) => allows(kinds, k)));
 }
+
+/** Whether a list of kinds allows every value of one, `integer` within `number`. */
+const allows = (kinds: readonly string[], kind: string): boolean =>
+	kinds.includes(kind) || (kind === "integer" && kinds.includes("number"));
 
 /** What a schema and the schemas it applies to the same value say of its kinds (`kindsSaid`). */
 interface Said {
@@ -126,30 +127,61 @@ interface Said {
 	readonly only: readonly string[] | undefined;
 	/** Those some members of a `oneOf` / `anyOf` name where others name none. */
 	readonly some: readonly string[];
+	/** Those of `some` but where another member of the `oneOf` admits every value one names, so that each is in none, or a schema they apply admits none. */
+	readonly left: readonly string[];
 	/** Those their object and array keywords make it (`ownKinds`). */
 	readonly made: readonly string[];
 	/** Those the types of their `if` / `then` / `else` are of (`typedKinds`). */
 	readonly asked: readonly string[];
+	/** Those they admit every value of, as they ask nothing of it. */
+	readonly whole: readonly string[];
+	/** Those they admit no value of, as far as these say. */
+	readonly none: readonly string[];
 }
 
-/** What `true` says, and anything else read as a schema that admits every value; and `false`, which admits none (`passed`). */
-const NOTHING: Said = { only: undefined, some: [], made: [], asked: [] };
+/** What `true` says, and anything else read as a schema that admits every value. */
+const NOTHING: Said = {
+	only: undefined,
+	some: [],
+	left: [],
+	made: [],
+	asked: [],
+	whole: ALL_KINDS,
+	none: [],
+};
+
+/** What a `type` of these kinds says; `false` is as one of none. */
+const typeSays = (only: readonly string[]): Said => ({
+	...NOTHING,
+	only,
+	whole: ALL_KINDS.filter((k) => allows(only, k)),
+	none: ALL_KINDS.filter(
+		(k) => !only.some((o) => meets(o as ValueKind, k as ValueKind)),
+	),
+});
 
 /**
  * What is said of the kinds of a schema's value at any depth: by the schema, by its `$ref`
  * and `$dynamicRef` targets and `allOf` members, which apply with it (`together`), and by
  * its `oneOf` and `anyOf` members, of which one does (`either`). `but`, one of the schemas
- * it applies or its whole `oneOf` or `anyOf`, is not read. A schema reached again inside
- * itself says nothing there.
+ * it applies or its whole `oneOf` or `anyOf`, says only which kinds it admits none of, those
+ * it names aside: their values pass its other members, for `apart` to leave them out. A
+ * schema reached again inside itself says nothing there.
  */
 export function kindsSaid(cx: Reader, v: Value, but?: Value): Said {
 	const known = new Map<string, Said>();
-	const read = (s: Value): Said => {
-		if (!(s instanceof JsonObject) || s === but) return NOTHING;
-		const said = cx.refs.inOwnResource(s, () => together(parts(s)));
-		return looseNull(cx, s)
-			? either([said, { ...NOTHING, only: ["null"] }])
+	const saidOf = (s: Value, said: Said): Said =>
+		s === but
+			? { ...NOTHING, none: said.none.filter((k) => !said.some.includes(k)) }
 			: said;
+	const read = (s: Value): Said => {
+		if (s === false) return typeSays([]);
+		if (!(s instanceof JsonObject)) return NOTHING;
+		const said = cx.refs.inOwnResource(s, () => together(parts(s)));
+		return saidOf(
+			s,
+			looseNull(cx, s) ? either([said, typeSays(["null"])]) : said,
+		);
 	};
 	const parts = (s: JsonObject): Said[] => {
 		const out = [
@@ -157,20 +189,37 @@ export function kindsSaid(cx: Reader, v: Value, but?: Value): Said {
 		];
 		// In 3.0 the keywords next to $ref are ignored.
 		if (!cx.version.readsSiblings(s)) return out;
+		const types = typeKinds(cx, s);
+		if (types !== undefined) out.push(typeSays(types));
+		const values = valueKinds(s);
+		if (values !== undefined)
+			out.push({
+				...typeSays(values),
+				// The one kind of a single value.
+				whole: values.filter((k) => k === "null"),
+			});
 		out.push(
-			{ ...NOTHING, only: typeKinds(cx, s) },
-			{ ...NOTHING, only: valueKinds(s) },
-			{ ...NOTHING, made: ownKinds(s) },
+			{ ...NOTHING, made: ownKinds(s), whole: unasked(s) },
 			...members(s, ["allOf"]).map(read),
 		);
 		for (const key of ["oneOf", "anyOf"]) {
 			const group = s.get(key);
-			if (Array.isArray(group) && group !== but)
-				out.push(either(group.map(read)));
+			if (Array.isArray(group))
+				out.push(saidOf(group, either(group.map(read), key === "oneOf")));
 		}
 		for (const b of branches(s)) {
 			const said = read(b);
-			out.push({ ...NOTHING, asked: [...typedKinds(said), ...said.asked] });
+			out.push({
+				...NOTHING,
+				asked: [...typedKinds(said), ...said.asked],
+				// Every value is as then or else says, whatever the if.
+				whole: b === s.get("if") ? ALL_KINDS : said.whole,
+			});
+		}
+		const n = s.get("not");
+		if (n !== undefined) {
+			const { whole, none } = read(n);
+			out.push({ ...NOTHING, whole: none, none: whole });
 		}
 		return out;
 	};
@@ -183,26 +232,59 @@ function together(each: readonly Said[]): Said {
 	const any = (of: (s: Said) => readonly string[]) => [
 		...new Set(each.flatMap(of)),
 	];
+	const none = any((s) => s.none);
 	return {
 		only: meetKinds(limits),
 		some: any((s) => s.some),
+		left: any((s) => s.left).filter((k) => !none.includes(k)),
 		made: any((s) => s.made),
 		asked: any((s) => s.asked),
+		whole: ALL_KINDS.filter((k) => each.every((s) => s.whole.includes(k))),
+		none,
 	};
 }
 
+/** How many of the lists a kind is in. */
+function timesIn(
+	lists: readonly (readonly string[])[],
+): (kind: string) => number {
+	const times = new Map(
+		ALL_KINDS.map((k) => [k, lists.filter((l) => l.includes(k)).length]),
+	);
+	return (k) => times.get(k) as number;
+}
+
 /**
- * What the members of a `oneOf` or `anyOf` say: they allow the kinds they name together
- * where each names some; otherwise any, those some name among them.
+ * What the members of an `anyOf`, or a `oneOf` (`one`), say: they allow the kinds they name
+ * together where each names some; otherwise any, those some name among them. A value two
+ * members of a `oneOf` admit is in neither: one that names a kind has none of it left
+ * where another admits every value of it, and the `oneOf` admits every value of a kind
+ * where one member does and the others admit none, and none where two do.
  */
-function either(each: readonly Said[]): Said {
-	const named = each.flatMap((s) => s.only ?? []);
-	return each.every((s) => s.only !== undefined)
-		? { ...NOTHING, only: named }
-		: together([
-				{ ...NOTHING, some: named },
-				...each.filter((s) => s.only === undefined),
-			]);
+function either(each: readonly Said[], one = false): Said {
+	const named = [...new Set(each.flatMap((s) => s.only ?? s.some))];
+	const wholes = timesIn(each.map((s) => s.whole));
+	const nones = timesIn(each.map((s) => s.none));
+	const whole = ALL_KINDS.filter((k) =>
+		one ? wholes(k) === 1 && nones(k) === each.length - 1 : wholes(k) > 0,
+	);
+	const none = ALL_KINDS.filter(
+		(k) => nones(k) === each.length || (one && wholes(k) > 1),
+	);
+	if (each.every((s) => s.only !== undefined))
+		return { ...NOTHING, only: named, whole, none };
+	const left = each.flatMap((s) =>
+		(s.only ?? s.left).filter(
+			(k) => !one || wholes(k) === (s.whole.includes(k) ? 1 : 0),
+		),
+	);
+	return {
+		...together(each.filter((s) => s.only === undefined)),
+		some: named,
+		left: [...new Set(left)],
+		whole,
+		none,
+	};
 }
 
 /**
@@ -243,6 +325,19 @@ function ownKinds(m: JsonObject): string[] {
 /** Whether a schema has one of these keywords. */
 const has = (s: JsonObject, keys: readonly string[]): boolean =>
 	keys.some((k) => s.get(k) !== undefined);
+
+/** The kinds none of a schema's keywords for the values of one kind are for. */
+const unasked = (s: JsonObject): string[] =>
+	ALL_KINDS.filter((k) => !has(s, ASKING[k] ?? []));
+
+/** The keywords for the values of one kind, which values of the others pass. */
+const ASKING: Readonly<Record<string, readonly string[]>> = {
+	string: onlyOf("string"),
+	number: onlyOf("number"),
+	integer: onlyOf("number"),
+	array: onlyOf("array"),
+	object: onlyOf("object"),
+};
 
 /** The keywords that make a member without `type` an object or an array only (see `ownKinds`). */
 const OBJECT_MEMBER = making("object", "member");
@@ -301,14 +396,14 @@ export function keywordKinds(
  * The kinds a schema is of, whose values the parts of it that constrain some kinds only let
  * pass: those its `type` names; without it, those the schemas it applies allow; or else
  * those its keywords are of, with the schemas its references reach (`keywordKinds`), and
- * those some members name (`kindsSaid`), but for those only its part `but` names: that one
- * says their values.
+ * those some members name (`kindsSaid`), but for those a part of it admits none of and
+ * those only its part `but` names: that one says their values.
  */
 export function kindsOf(cx: Reader, v: JsonObject, but?: Value): string[] {
 	const types = typeKinds(cx, v);
 	if (types !== undefined) return types;
-	const { only, some } = kindsSaid(cx, v, but);
-	return [...(only ?? new Set([...keywordKinds(cx, v, true), ...some]))];
+	const { only, left } = kindsSaid(cx, v, but);
+	return [...(only ?? new Set([...keywordKinds(cx, v, true), ...left]))];
 }
 
 /** The values `const` or `enum` lists; undefined without them. */
@@ -363,7 +458,7 @@ export function keywordsOf(cx: Ctx, v: JsonObject): string[] | undefined {
 		(k) => k === "object" || k === "array" || (!passes && context.includes(k)),
 	);
 	return several.length > 1
-		? [...new Set([...several, ...said.some])]
+		? [...new Set([...several, ...said.left])]
 		: undefined;
 }
 

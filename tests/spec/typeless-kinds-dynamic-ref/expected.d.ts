@@ -11,6 +11,10 @@ export interface schemas {
   Said: Said;
   Strs: Strs;
   Typed: Typed;
+  Scoped: Scoped;
+  ScopedText: ScopedText;
+  ScopedKeyed: ScopedKeyed;
+  TwoScopes: TwoScopes;
 }
 
 export type Keyed = {
@@ -29,3 +33,16 @@ export type Strs = string[];
 
 /** A member with $dynamicRef is not typeless: its target says the value is an array. */
 export type Typed = Strs & [string, ...string[]];
+
+export type Scoped = unknown;
+
+export type ScopedText = string;
+
+export type ScopedKeyed = {
+  a: {} | null;
+};
+
+/** Both members reach one schema, which names no kind where the first does, and strings where the second does. */
+export type TwoScopes = {
+  a?: unknown;
+} & ScopedKeyed | string & ScopedText;

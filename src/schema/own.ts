@@ -66,7 +66,7 @@ export function own(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 				? "array"
 				: undefined;
 	if (one !== undefined)
-		return union([...new Set([one, ...said().some])].map(kind));
+		return union([...new Set([one, ...said().left])].map(kind));
 	// Keywords for strings and numbers without type constrain those kinds alone.
 	const s = text(v);
 	const n = numeric(cx, v, false);

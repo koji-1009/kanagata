@@ -50,8 +50,6 @@ export interface schemas {
   Listed: Listed;
   Referenced: Referenced;
   Nested: Nested;
-  OwnOneOf: OwnOneOf;
-  OwnOneOfPatterns: OwnOneOfPatterns;
   BesideReference: BesideReference;
   BesidePrefixed: BesidePrefixed;
   BesideList: BesideList;
@@ -61,11 +59,9 @@ export interface schemas {
   TypeAroundPattern: TypeAroundPattern;
   TypeAroundListed: TypeAroundListed;
   TypeAroundNot: TypeAroundNot;
-  TypeAroundOneOf: TypeAroundOneOf;
-  TypeAroundOneOfPattern: TypeAroundOneOfPattern;
-  TypeAroundAnyOf: TypeAroundAnyOf;
+  TypeAroundRejected: TypeAroundRejected;
+  TypeAroundArray: TypeAroundArray;
   TypeBeside: TypeBeside;
-  TypeBesideOneOf: TypeBesideOneOf;
   WholeNumbers: WholeNumbers;
   Numbers: Numbers;
   Conditions: Conditions;
@@ -73,6 +69,7 @@ export interface schemas {
   ConditionNamesObjects: ConditionNamesObjects;
   ConditionNamesOneOf: ConditionNamesOneOf;
   ConditionNamesStrings: ConditionNamesStrings;
+  ConditionDeclared: ConditionDeclared;
   Closed: Closed;
   ClosedSome: ClosedSome;
   ClosedNamed: ClosedNamed;
@@ -144,16 +141,6 @@ export type Nested = {
   a: string;
 } | string | null;
 
-/** Every string passes the member that asks for a key too, so the oneOf admits none. */
-export type OwnOneOf = {
-  a: string;
-};
-
-/** A string only one of the patterns matches is one the oneOf admits. */
-export type OwnOneOfPatterns = {
-  a: string;
-} | `x${string}` | `y${string}`;
-
 /** The string and the object pass the minItems, and an array the component. */
 export type BesideReference = {
   a: {} | null;
@@ -195,31 +182,16 @@ export type TypeAroundNot = [unknown, ...unknown[]] | {
   a: {} | null;
 };
 
-/** Two members of the oneOf admit any string, and any boolean, so it admits none. */
-export type TypeAroundOneOf = {
-  a: {} | null;
-  b: {} | null;
-};
+/** The object an enum lists lacks the key asked for next to it, and the other member admits none. */
+export type TypeAroundRejected = [unknown, ...unknown[]];
 
-/** The strings one member of the oneOf admits are those the other's pattern does not match, which no type says. */
-export type TypeAroundOneOfPattern = {
+/** Any array passes the member that asks for a key; the other is of strings, whatever it asks of an array. */
+export type TypeAroundArray = {
   a: {} | null;
-} | string;
+} | unknown[];
 
-/** The same is so of null in a member of an anyOf. */
-export type TypeAroundAnyOf = {
-  a: {} | null;
-} | {
-  b: {} | null;
-};
-
-/** So does one a type beside it names. */
+/** Any string a type beside the group names passes the properties. */
 export type TypeBeside = string;
-
-/** Two members of the oneOf admit any string, so it admits none. */
-export type TypeBesideOneOf = {
-  a: {} | null;
-};
 
 /** Any whole number passes the member that asks for a key, not only those the other lists. */
 export type WholeNumbers = {
@@ -266,6 +238,11 @@ export type ConditionNamesOneOf = {
 export type ConditionNamesStrings = string[] | `x${string}` | {
   a: {} | null;
 };
+
+/** A string passes the if, which fails for the kind b alone that the schema around declares, so the else says none. */
+export type ConditionDeclared = {
+  kind?: "a";
+} | `x${string}`;
 
 /** The closed object has no b, which the string passes. */
 export type Closed = string;

@@ -20,6 +20,14 @@
         "description": "A member with $dynamicRef is not typeless: its target says the value is an array.",
         "required": ["a"],
         "allOf": [{ "$dynamicRef": "#/components/schemas/Strs", "minItems": 1 }]
+      },
+      "Scoped": { "$id": "https://example.com/scoped", "$dynamicRef": "#value", "$defs": { "value": { "$dynamicAnchor": "value" } } },
+      "ScopedText": { "$id": "https://example.com/text", "$ref": "scoped", "$defs": { "value": { "$dynamicAnchor": "value", "type": "string" } } },
+      "ScopedKeyed": { "$id": "https://example.com/keyed", "$ref": "scoped", "$defs": { "value": { "$dynamicAnchor": "value", "required": ["a"] } } },
+      "TwoScopes": {
+        "description": "Both members reach one schema, which names no kind where the first does, and strings where the second does.",
+        "properties": { "a": {} },
+        "anyOf": [{ "$ref": "https://example.com/keyed" }, { "$ref": "https://example.com/text" }]
       }
     }
   }

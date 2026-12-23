@@ -9,6 +9,9 @@ export interface schemas {
   NamedOrKeyed: NamedOrKeyed;
   ReferencedOrKeyed: ReferencedOrKeyed;
   KeyedOrNull: KeyedOrNull;
+  SizedOrNull: SizedOrNull;
+  OneOfPatterns: OneOfPatterns;
+  NumbersInOne: NumbersInOne;
   NamedInAllOf: NamedInAllOf;
   NamedInOne: NamedInOne;
   ClosedOrNull: ClosedOrNull;
@@ -37,6 +40,20 @@ export type KeyedOrNull = {
 } | {
   a: string;
 } | null;
+
+/** Every object passes the member with it, and every array and number the other. */
+export type SizedOrNull = unknown[] | number | Record<string, unknown> | null;
+
+/** Both members of the oneOf admit null, and one a string one of the patterns matches. */
+export type OneOfPatterns = {
+  a: string;
+} | `x${string}` | `y${string}`;
+
+/** Every number passes the inner oneOf, as the member with it admits none. */
+export type NumbersInOne = {
+  b: {} | null;
+  a: {} | null;
+};
 
 /** And in an allOf, where only the member with it admits null. */
 export type NamedInAllOf = "x" | null;

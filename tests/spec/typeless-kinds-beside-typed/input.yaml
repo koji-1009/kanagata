@@ -80,14 +80,6 @@ components:
       description: So do members of members.
       properties: { a: { type: string } }
       anyOf: [{ allOf: [{ type: string }] }, { anyOf: [{ type: "null" }, { required: [a] }] }]
-    OwnOneOf:
-      description: Every string passes the member that asks for a key too, so the oneOf admits none.
-      properties: { a: { type: string } }
-      oneOf: [{ type: string }, { required: [a] }]
-    OwnOneOfPatterns:
-      description: A string only one of the patterns matches is one the oneOf admits.
-      properties: { a: { type: string } }
-      oneOf: [{ type: string, pattern: "^x" }, { required: [a], pattern: "^y" }]
     BesideReference:
       description: The string and the object pass the minItems, and an array the component.
       $ref: "#/components/schemas/TextOrKeyed"
@@ -125,26 +117,17 @@ components:
       description: The objects are those the member that names them says; the other admits none.
       type: [object, array]
       allOf: [{ minItems: 1, anyOf: [{ type: object, required: [a] }, { not: { type: object } }] }]
-    TypeAroundOneOf:
-      description: Two members of the oneOf admit any string, and any boolean, so it admits none.
-      type: [object, string, boolean]
-      allOf:
-        - oneOf: [{ type: string }, { required: [a] }]
-        - oneOf: [{ type: boolean }, { required: [b] }]
-    TypeAroundOneOfPattern:
-      description: The strings one member of the oneOf admits are those the other's pattern does not match, which no type says.
-      type: [object, string]
-      allOf: [{ oneOf: [{ type: string, pattern: "^x" }, { required: [a] }] }]
-    TypeAroundAnyOf:
-      description: The same is so of null in a member of an anyOf.
-      type: [object, "null"]
-      anyOf: [{ oneOf: [{ type: "null" }, { required: [a] }] }, { type: object, required: [b] }]
+    TypeAroundRejected:
+      description: The object an enum lists lacks the key asked for next to it, and the other member admits none.
+      type: [object, array]
+      allOf: [{ anyOf: [{ enum: [{ a: 1 }], required: [b] }, { minItems: 1, not: { type: object } }] }]
+    TypeAroundArray:
+      description: Any array passes the member that asks for a key; the other is of strings, whatever it asks of an array.
+      type: [object, array]
+      allOf: [{ anyOf: [{ type: string, minItems: 1 }, { required: [a] }] }]
     TypeBeside:
-      description: So does one a type beside it names.
+      description: Any string a type beside the group names passes the properties.
       allOf: [{ type: string }, { anyOf: [{ properties: { a: { type: string } } }, { type: "null" }] }]
-    TypeBesideOneOf:
-      description: Two members of the oneOf admit any string, so it admits none.
-      allOf: [{ type: [object, string] }, { oneOf: [{ type: string }, { required: [a] }] }]
     WholeNumbers:
       description: Any whole number passes the member that asks for a key, not only those the other lists.
       type: [integer, object, "null"]
@@ -178,6 +161,10 @@ components:
       allOf:
         - { items: { type: string }, if: { type: string }, then: { pattern: "^x" } }
         - anyOf: [{ type: string }, { required: [a] }]
+    ConditionDeclared:
+      description: A string passes the if, which fails for the kind b alone that the schema around declares, so the else says none.
+      properties: { kind: { enum: [a, b] } }
+      allOf: [{ if: { properties: { kind: { const: a } } }, then: { pattern: "^x" }, else: { enum: [y] } }]
     Closed:
       description: The closed object has no b, which the string passes.
       type: [object, string]
