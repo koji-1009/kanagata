@@ -1,0 +1,184 @@
+# Where some members of an anyOf or oneOf name their kinds and others have only keywords, the value is of the kinds of either.
+openapi: 3.2.0
+info: { title: Kinds some members name, version: "1" }
+paths:
+  /form:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [part, closed, either, untyped]
+              properties:
+                part:
+                  description: The file passes the properties, and the null the items.
+                  allOf:
+                    - anyOf: [{ $ref: "#/components/schemas/Png" }, { items: { type: string } }]
+                    - anyOf: [{ properties: { a: { type: string } } }, { type: "null" }]
+                closed:
+                  description: The file passes the closed object, which has no b.
+                  properties: { a: { type: string } }
+                  additionalProperties: false
+                  allOf: [{ required: [b] }, { $ref: "#/components/schemas/Png" }]
+                either:
+                  description: The file is one a member of a member names, and any string passes the keys the others ask for.
+                  properties: { a: { type: string } }
+                  additionalProperties: false
+                  anyOf: [{ required: [b], anyOf: [{ $ref: "#/components/schemas/Png" }, { minProperties: 1 }] }, { required: [a] }]
+                untyped:
+                  description: contentMediaType says a file only next to a type that names strings.
+                  type: [object, string]
+                  allOf: [{ required: [b], contentMediaType: image/png }]
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    Text: { type: string }
+    List: { type: string, enum: [a1, a2] }
+    Keyed: { required: [a] }
+    TextOrKeyed: { anyOf: [{ type: string }, { required: [a] }] }
+    PrefixedOrKeyed: { anyOf: [{ type: string, pattern: "^a" }, { required: [a] }] }
+    TwoGroups:
+      description: Each group names a kind that passes the keywords of the other.
+      allOf:
+        - anyOf: [{ type: string }, { items: { type: string } }]
+        - anyOf: [{ properties: { a: { type: string } } }, { type: "null" }]
+    TwoOfOne:
+      description: So do a oneOf and an anyOf of one schema. Both members of the oneOf admit null, so it does not.
+      anyOf: [{ type: string }, { required: [a] }]
+      oneOf: [{ type: "null" }, { items: { type: string } }]
+    OwnProperties:
+      description: The string passes the properties beside the group.
+      properties: { a: { type: string } }
+      anyOf: [{ type: string }, { required: [a] }]
+    OwnItems:
+      description: The null passes the items beside the group.
+      items: { type: string }
+      anyOf: [{ type: "null" }, { minItems: 1 }]
+    OwnKeys:
+      description: The null passes the propertyNames beside the group.
+      propertyNames: { enum: [a, b] }
+      anyOf: [{ type: "null" }, { required: [a] }]
+    OwnDependencies:
+      description: The string passes the dependentRequired beside the group.
+      dependentRequired: { a: [b] }
+      anyOf: [{ type: string }, { required: [a] }]
+    OneGroup:
+      description: Every object passes the items, and every array the properties; null is named.
+      anyOf: [{ type: "null" }, { properties: { a: { type: string } } }, { items: { type: string } }]
+    Listed:
+      description: enum names the kinds of the values it lists.
+      properties: { a: { type: string } }
+      anyOf: [{ enum: [x, null] }, { required: [a] }]
+    Referenced:
+      description: Members that are references name the kinds their targets do.
+      properties: { a: { type: string } }
+      anyOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Keyed" }]
+    Nested:
+      description: So do members of members.
+      properties: { a: { type: string } }
+      anyOf: [{ allOf: [{ type: string }] }, { anyOf: [{ type: "null" }, { required: [a] }] }]
+    BesideReference:
+      description: The string and the object pass the minItems, and an array the component.
+      $ref: "#/components/schemas/TextOrKeyed"
+      minItems: 1
+    BesidePrefixed:
+      description: The strings are those the component names.
+      $ref: "#/components/schemas/PrefixedOrKeyed"
+      minItems: 1
+    BesideList:
+      description: The strings are those the component lists, which are not written again.
+      additionalProperties: false
+      allOf: [{ $ref: "#/components/schemas/List" }]
+      pattern: "^a"
+    PatternKept:
+      description: The strings are those the member that names them says, not any that pass the items.
+      minItems: 1
+      anyOf: [{ type: string, pattern: "^a" }, { items: { type: string } }]
+    TypeAround:
+      description: Any string the type names passes the member that asks for a key, not only those the other says.
+      type: [object, string, "null"]
+      allOf: [{ anyOf: [{ type: string, pattern: "^a" }, { required: [a] }] }]
+    TypeAroundReference:
+      description: So it does where the group is a component's.
+      type: [object, string, "null"]
+      $ref: "#/components/schemas/TextOrKeyed"
+    TypeAroundPattern:
+      description: The strings that pass the member that asks for a key are those of its pattern; the other names only null.
+      type: [object, string, "null"]
+      allOf: [{ anyOf: [{ type: "null" }, { required: [a], pattern: "^b" }] }]
+    TypeAroundListed:
+      description: Beside those, a string is one an enum lists; null passes the key and the pattern.
+      type: [object, string, "null"]
+      allOf: [{ anyOf: [{ enum: [x] }, { required: [a], pattern: "^b" }] }]
+    TypeAroundNot:
+      description: The objects are those the member that names them says; the other admits none.
+      type: [object, array]
+      allOf: [{ minItems: 1, anyOf: [{ type: object, required: [a] }, { not: { type: object } }] }]
+    TypeAroundRejected:
+      description: The object an enum lists lacks the key asked for next to it, and the other member admits none.
+      type: [object, array]
+      allOf: [{ anyOf: [{ enum: [{ a: 1 }], required: [b] }, { minItems: 1, not: { type: object } }] }]
+    TypeAroundArray:
+      description: Any array passes the member that asks for a key; the other is of strings, whatever it asks of an array.
+      type: [object, array]
+      allOf: [{ anyOf: [{ type: string, minItems: 1 }, { required: [a] }] }]
+    TypeBeside:
+      description: Any string a type beside the group names passes the properties.
+      allOf: [{ type: string }, { anyOf: [{ properties: { a: { type: string } } }, { type: "null" }] }]
+    WholeNumbers:
+      description: Any whole number passes the member that asks for a key, not only those the other lists.
+      type: [integer, object, "null"]
+      allOf: [{ anyOf: [{ enum: [1, 2, 2.5] }, { required: [a] }] }]
+    Numbers:
+      description: Any number passes the member that asks for a key, not only the whole ones the other names.
+      type: [number, object]
+      allOf: [{ anyOf: [{ type: integer, minimum: 1, maximum: 2 }, { required: [a] }] }]
+    Conditions:
+      description: Arrays pass the if, and the then.
+      type: [object, string, array]
+      if: { anyOf: [{ type: string }, { required: [a] }] }
+      then: { anyOf: [{ type: string }, { required: [b] }] }
+      else: { required: [c] }
+    ConditionNamesArrays:
+      description: Arrays pass each if, and the inner then names them.
+      type: [object, array]
+      allOf: [{ required: [a], if: { required: [b] }, then: { if: { required: [c] }, then: { type: array } } }]
+    ConditionNamesObjects:
+      description: Objects pass the if, and the then names them.
+      type: [object, array]
+      allOf: [{ minItems: 1, if: { minItems: 2 }, then: { type: object } }]
+    ConditionNamesOneOf:
+      description: A string fails the if, and passes both members of the oneOf in the else.
+      required: [a]
+      minLength: 1
+      if: { type: object, required: [b] }
+      else: { oneOf: [{ properties: { a: { type: string } } }, { type: [string, "null"] }] }
+    ConditionNamesStrings:
+      description: The strings pass the items as the then says, and the objects as any that is no string.
+      allOf:
+        - { items: { type: string }, if: { type: string }, then: { pattern: "^x" } }
+        - anyOf: [{ type: string }, { required: [a] }]
+    ConditionDeclared:
+      description: A string passes the if, which fails for the kind b alone that the schema around declares, so the else says none.
+      properties: { kind: { enum: [a, b] } }
+      allOf: [{ if: { properties: { kind: { const: a } } }, then: { pattern: "^x" }, else: { enum: [y] } }]
+    Closed:
+      description: The closed object has no b, which the string passes.
+      type: [object, string]
+      properties: { a: { type: string } }
+      additionalProperties: false
+      allOf: [{ required: [b], anyOf: [{ type: string }, { minProperties: 1 }] }]
+    ClosedSome:
+      description: Without a type, a string is what a member of the member names, and an array what its keywords say.
+      properties: { a: { type: string } }
+      additionalProperties: false
+      allOf: [{ required: [b], anyOf: [{ type: string }, { minItems: 1 }] }]
+    ClosedNamed:
+      description: So does a string only a member of the member names.
+      type: [object, string]
+      properties: { a: { type: string } }
+      additionalProperties: false
+      allOf: [{ required: [b], allOf: [{ type: string }] }]

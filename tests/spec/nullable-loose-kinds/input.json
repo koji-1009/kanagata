@@ -1,0 +1,18 @@
+{
+  "openapi": "3.0.3",
+  "paths": {},
+  "components": {
+    "schemas": {
+      "User": { "type": "object", "required": ["id"], "properties": { "id": { "type": "integer" } } },
+      "NamedOrKeyed": { "description": "null is a kind the first member names, as type would, and passes the properties.", "properties": { "a": { "type": "string" } }, "anyOf": [{ "enum": ["x"], "nullable": true }, { "required": ["a"] }] },
+      "ReferencedOrKeyed": { "description": "So it is next to a $ref.", "properties": { "a": { "type": "string" } }, "anyOf": [{ "$ref": "#/components/schemas/User", "nullable": true }, { "required": ["a"] }] },
+      "KeyedOrNull": { "description": "And next to keywords that name no kind.", "properties": { "a": { "type": "string" } }, "anyOf": [{ "required": ["b"], "nullable": true }, { "required": ["a"] }] },
+      "SizedOrNull": { "description": "Every object passes the member with it, and every array and number the other.", "anyOf": [{ "minItems": 1, "minimum": 2, "nullable": true }, { "required": ["a"] }] },
+      "OneOfPatterns": { "description": "Both members of the oneOf admit null, and one a string one of the patterns matches.", "properties": { "a": { "type": "string" } }, "oneOf": [{ "type": "string", "pattern": "^x", "nullable": true }, { "required": ["a"], "pattern": "^y" }] },
+      "NumbersInOne": { "description": "Every number passes the inner oneOf, as the member with it admits none.", "allOf": [{ "required": ["b"] }], "oneOf": [{ "type": "number" }, { "oneOf": [{ "required": ["a"] }, { "type": "string", "nullable": true }] }] },
+      "NamedInAllOf": { "description": "And in an allOf, where only the member with it admits null.", "properties": { "a": { "type": "string" } }, "allOf": [{ "enum": ["x"], "nullable": true }] },
+      "NamedInOne": { "description": "So it is where the other member leaves null out.", "properties": { "a": { "type": "string" } }, "anyOf": [{ "enum": ["x"], "nullable": true }, { "required": ["a"], "not": { "enum": [null] } }] },
+      "ClosedOrNull": { "description": "The null passes the closed object, which has no b.", "properties": { "a": { "type": "string" } }, "additionalProperties": false, "anyOf": [{ "required": ["b"], "nullable": true }, { "required": ["a"] }] }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+#/components/schemas/BesideAnyOfListed/oneOf/1/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/TypeAroundNumbers/allOf/0/oneOf/1/not: not cannot be expressed in TypeScript; ignored

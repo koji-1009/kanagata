@@ -35,7 +35,7 @@ import {
 	outsideKeys,
 	requiredKeys,
 } from "./keys.ts";
-import { kindsOfMember } from "./kinds.ts";
+import { kindsOfMember, looseNull } from "./kinds.ts";
 import { excluded, refuted, refutedPast } from "./not.ts";
 import { boundsPast, count } from "./number.ts";
 import { oneOfMembers } from "./oneof.ts";
@@ -62,7 +62,7 @@ export function parts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 
 function ownParts(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 	const nullable = !cx.version.refSiblings && v.get("nullable") === true;
-	const loose = nullable && cx.options.looseNullable;
+	const loose = looseNull(cx, v);
 	const r = v.str("$ref");
 	// In 3.1 (JSON Schema 2020-12) the keywords next to $ref apply too; in 3.0 they are
 	// ignored, nullable among them unless loose.
@@ -154,6 +154,7 @@ const KEYLESS = new Set([
 	"null",
 	"array",
 	"tuple",
+	"blob",
 ]);
 
 /** The values that are not objects. */
@@ -264,6 +265,7 @@ function choiceParts(
 				members,
 				admitted(members, cx.membersIn(v, members, group, child(at, key))),
 			),
+			members,
 		);
 		if (key === "anyOf") {
 			out.push(union(tys));

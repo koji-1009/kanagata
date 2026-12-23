@@ -25,7 +25,7 @@
         "anyOf": [{ "$ref": "#/components/schemas/Anything" }, { "type": "array" }]
       },
       "ItemsOfSomeTyped": {
-        "description": "A member without type says nothing, so neither does its group: the keywords say the kind.",
+        "description": "A member without type does not say the kinds of the group: the value is of those the keywords say, and of those the other members do.",
         "minItems": 1,
         "anyOf": [{ "type": "object" }, { "maxItems": 3 }]
       },
