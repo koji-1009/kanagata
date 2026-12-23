@@ -318,20 +318,28 @@ export function unevaluated(v: JsonObject, key: string): Value | undefined {
 	return evaluating.every((k) => v.get(k) === undefined) ? x : undefined;
 }
 
+/** What the rest of an object's keys, or of an array's items, are, and the keyword that says it. */
+interface Rest {
+	key: string;
+	value: Value;
+}
+
 /**
- * What the keys without a property schema are, and the keyword that says it:
- * `additionalProperties`, or else `unevaluatedProperties` where it is that (`unevaluated`);
- * undefined without either.
+ * What the keys without a property schema are: `additionalProperties`, or else
+ * `unevaluatedProperties` where it is that (`unevaluated`); undefined without either.
  */
-export function additional(
-	v: JsonObject,
-): { key: string; value: Value } | undefined {
-	const ap = v.get("additionalProperties");
-	if (ap !== undefined) return { key: "additionalProperties", value: ap };
-	const up = unevaluated(v, "unevaluatedProperties");
-	return up === undefined
-		? undefined
-		: { key: "unevaluatedProperties", value: up };
+export const additional = (v: JsonObject): Rest | undefined =>
+	rest(v, "additionalProperties", "unevaluatedProperties");
+
+/** What the items past `prefixItems` are: `items`, or else `unevaluatedItems` where it is that; undefined without either. */
+export const restItems = (v: JsonObject): Rest | undefined =>
+	rest(v, "items", "unevaluatedItems");
+
+function rest(v: JsonObject, key: string, otherwise: string): Rest | undefined {
+	const value = v.get(key);
+	if (value !== undefined) return { key, value };
+	const other = unevaluated(v, otherwise);
+	return other === undefined ? undefined : { key: otherwise, value: other };
 }
 
 /** The keywords kanagata reads that hold schemas but `if` / `then` / `else`, by what they hold. */

@@ -10,6 +10,9 @@ export interface paths {
             file?: Blob;
             tags?: string[];
           };
+          "multipart/mixed": {
+            [key: string]: string;
+          };
           "application/x-www-form-urlencoded": {
             meta?: Record<string, unknown>;
           };
@@ -17,6 +20,9 @@ export interface paths {
         style: {
           "multipart/form-data": {
             meta: "application/xml";
+          };
+          "multipart/mixed": {
+            scan: "image/png";
           };
           "application/x-www-form-urlencoded": {
             meta: "deepObject";

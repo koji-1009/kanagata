@@ -1,0 +1,148 @@
+# A field that a form's schema does not name is what the patterns its key matches say, or else additionalProperties, whatever the properties beside it are.
+openapi: 3.2.0
+info: { title: Other keys of a form, version: "1" }
+paths:
+  /beside:
+    post:
+      description: Files beside a title; labels beside a file, of which the row is no plain text; anything beside a title; files whose keys have a pattern; files, as unevaluatedProperties alone says; labels, as a member says of every key, which leaves unevaluatedProperties none.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { title: { type: string } }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+            encoding: { title: { contentType: text/plain }, scan: { contentType: image/png } }
+          multipart/mixed:
+            schema: { type: object, properties: { scan: { $ref: "#/components/schemas/Png" } }, additionalProperties: { type: string } }
+            encoding: { scan: { contentType: image/png }, note: { contentType: text/plain }, row: { contentType: text/csv } }
+          multipart/related:
+            schema: { type: object, properties: { title: { type: string } }, additionalProperties: true }
+            encoding: { note: { contentType: text/plain } }
+          multipart/x-keys:
+            schema: { type: object, properties: { file_name: { type: string } }, propertyNames: { pattern: ^file_ }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+            encoding: { file_1: { contentType: image/png } }
+          multipart/x-unevaluated:
+            schema: { $ref: "#/components/schemas/Photos" }
+            encoding: { scan: { contentType: image/png } }
+          multipart/x-evaluated:
+            schema: { $ref: "#/components/schemas/Labelled" }
+            encoding: { row: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /patterns:
+    post:
+      description: Files, rows, each of which is JSON, and numbers, whose keys no template says, by their patterns, and labels under any other key; files alone, one of whose keys another pattern matches too; files or labels, as JavaScript cannot read the pattern of the files' keys.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              patternProperties:
+                ^file_: { $ref: "#/components/schemas/Png" }
+                _rows$: { type: array, items: { type: object } }
+                ^[0-9]+$: { type: number }
+              additionalProperties: { type: string }
+            encoding:
+              file_1: { contentType: image/png }
+              day_rows: { contentType: application/json }
+              "7": { contentType: text/plain }
+              "8": { contentType: application/json }
+              note: { contentType: text/csv }
+          multipart/mixed:
+            schema: { type: object, patternProperties: { ^file_: { $ref: "#/components/schemas/Png" }, _1$: { maxLength: 100 } }, additionalProperties: false }
+            encoding: { file_1: { contentType: image/png } }
+          multipart/related:
+            schema: { type: object, patternProperties: { (?i)^file_: { $ref: "#/components/schemas/Png" } }, additionalProperties: { type: string } }
+            encoding: { file_1: { contentType: image/png }, note: { contentType: text/plain } }
+      responses: { "204": { description: ok } }
+  /members:
+    post:
+      description: A file by its name or among others, and a scan, of which one member says nothing; a file or a label, whose type is the default for it; files, or files and text; files, as one of two members that both apply says; a file, or rows, beside which there is none; a file, or anything, as the other member names nothing; a note that one member says may be anything; a title alone, as one of two members that both apply says, though the type admits any other field.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Upload" }, { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }] }
+            encoding: { file: { contentType: image/png }, scan: { contentType: image/png } }
+          multipart/mixed:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Upload" }, { $ref: "#/components/schemas/Labels" }] }
+            encoding: { file: { contentType: text/plain } }
+          multipart/related:
+            schema:
+              anyOf:
+                - { type: object, properties: { note: { type: string } }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+                - { type: object, properties: { note: { type: string } }, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: string }] } }
+            encoding: { scan: { contentType: image/png } }
+          multipart/x-both:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: string }] } }
+                - { type: object, properties: { note: { type: string } }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+            encoding: { scan: { contentType: image/png }, note: { contentType: text/csv } }
+          multipart/x-rows:
+            schema:
+              anyOf:
+                - $ref: "#/components/schemas/Upload"
+                - { type: object, patternProperties: { ^row_: { type: array, items: { type: object } } }, additionalProperties: false }
+            encoding: { file: { contentType: image/png } }
+          multipart/x-open:
+            schema: { anyOf: [{ $ref: "#/components/schemas/Upload" }, { type: object }] }
+            encoding: { file: { contentType: image/png } }
+          multipart/x-note:
+            schema:
+              anyOf:
+                - { type: object, properties: { note: {} }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+            encoding: { note: { contentType: image/png } }
+          multipart/x-title:
+            schema: { allOf: [{ $ref: "#/components/schemas/Title" }, { type: object }] }
+            encoding: { note: { contentType: text/csv } }
+      responses: { "204": { description: ok } }
+  /not-sent:
+    post:
+      description: The scan is a file, as its schema says, which is not sent; the labels the type has under any other key are not its.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { scan: { type: string, contentMediaType: image/png, readOnly: true }, title: { type: string } }, additionalProperties: { type: string } }
+            encoding: { scan: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+  /url-encoded:
+    post:
+      description: Files, as text, beside tags and objects by their pattern; the note is a file sent as JSON, and the tags are no files.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { tags: { type: array, items: { type: string } } }, patternProperties: { _where$: { type: object } }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+            encoding: { tags: { contentType: text/csv }, scan: { contentType: image/png }, note: { contentType: application/json }, my_where: { contentType: application/json } }
+      responses: { "204": { description: ok } }
+    put:
+      description: The page is a number, which has no style, and any other field a filter, which has one.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { where: { type: object } }, patternProperties: { ^page: { type: integer } }, additionalProperties: { type: object } }
+            encoding: { page_size: { style: form, explode: false }, filter: { style: deepObject } }
+      responses: { "204": { description: ok } }
+    patch:
+      description: The scan is text, which the form requires under any other key, or a file.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              anyOf:
+                - { type: object, required: [scan], additionalProperties: { type: string } }
+                - { type: object, properties: { scan: { $ref: "#/components/schemas/Png" } }, additionalProperties: false }
+            encoding: { scan: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    Upload: { type: object, required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
+    Labels: { type: object, additionalProperties: { type: string } }
+    Labelled: { type: object, allOf: [{ $ref: "#/components/schemas/Labels" }], unevaluatedProperties: { $ref: "#/components/schemas/Png" } }
+    Photos: { type: object, properties: { title: { type: string } }, unevaluatedProperties: { $ref: "#/components/schemas/Png" } }
+    Title: { type: object, properties: { title: { type: string } }, additionalProperties: false }

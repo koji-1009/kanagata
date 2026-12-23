@@ -13,6 +13,7 @@ export interface schemas {
   Repeated: Repeated;
   TooMany: TooMany;
   Prefixed: Prefixed;
+  Unevaluated: Unevaluated;
   Strings: Strings;
   Typeless: Typeless;
 }
@@ -40,6 +41,9 @@ export type TooMany = never;
 
 /** After prefixItems, which may be any. */
 export type Prefixed = [] | [string, ...("a" | "b")[]] & { length: 1 | 2 | 3 };
+
+/** Items unevaluatedItems alone lists the values of, too. */
+export type Unevaluated = ("a" | "b")[] & { length: 0 | 1 | 2 };
 
 /** Items of any string are as many as any. */
 export type Strings = string[];

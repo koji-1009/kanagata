@@ -11,6 +11,7 @@
       "Repeated": { "description": "A value listed twice is one.", "type": "array", "uniqueItems": true, "items": { "enum": ["a", "b", "a"] } },
       "TooMany": { "description": "A minItems past them admits no array.", "type": "array", "minItems": 3, "uniqueItems": true, "items": { "enum": ["a", "b"] } },
       "Prefixed": { "description": "After prefixItems, which may be any.", "type": "array", "prefixItems": [{ "type": "string" }], "uniqueItems": true, "items": { "enum": ["a", "b"] } },
+      "Unevaluated": { "description": "Items unevaluatedItems alone lists the values of, too.", "type": "array", "uniqueItems": true, "unevaluatedItems": { "enum": ["a", "b"] } },
       "Strings": { "description": "Items of any string are as many as any.", "type": "array", "uniqueItems": true, "items": { "type": "string" } },
       "Typeless": { "description": "uniqueItems asks nothing of other kinds: without type, any value.", "uniqueItems": true }
     }

@@ -2,7 +2,7 @@
 
 import { SCHEMA_PREFIX } from "../input/components.ts";
 import { child, escapeToken, JsonObject, type Value } from "../input/json.ts";
-import { members, unevaluated } from "../input/vocab.ts";
+import { members, restItems } from "../input/vocab.ts";
 import { inter, union } from "../ty/algebra.ts";
 import { literal, valueIdentity } from "../ty/literal.ts";
 import {
@@ -36,10 +36,7 @@ import { resolveRefs } from "./unconverted.ts";
  * their types; each with a note.
  */
 export function array(cx: Ctx, v: JsonObject, at: string): Ty {
-	// unevaluatedItems is items where nothing else evaluates the rest.
-	const key = v.get("items") === undefined ? "unevaluatedItems" : "items";
-	const items =
-		key === "items" ? v.get("items") : unevaluated(v, "unevaluatedItems");
+	const items = restItems(v);
 	const prefix = v.get("prefixItems");
 	// The items of a part by name are parts: an array repeats the field. Those of a
 	// multipart body that is an array are parts by position, each one part.
@@ -51,13 +48,15 @@ export function array(cx: Ctx, v: JsonObject, at: string): Ty {
 	const rest =
 		items === undefined
 			? UNKNOWN
-			: items === false && Array.isArray(prefix)
+			: items.value === false && Array.isArray(prefix)
 				? undefined
-				: cx.withRaw(part, () => cx.schema(items, child(at, key)));
+				: cx.withRaw(part, () => cx.schema(items.value, child(at, items.key)));
 	const minItems = count(v, "minItems") ?? 0;
 	const maxItems = atMost(
 		count(v, "maxItems"),
-		rest === undefined ? undefined : distinctItems(cx, v, items, head.length),
+		rest === undefined
+			? undefined
+			: distinctItems(cx, v, items?.value, head.length),
 	);
 	if (maxItems !== undefined && maxItems < minItems) return NEVER;
 	if (rest === undefined && minItems > head.length) return NEVER;

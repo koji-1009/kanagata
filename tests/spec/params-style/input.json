@@ -191,6 +191,33 @@
         ],
         "responses": { "200": { "description": "ok" } }
       }
+    },
+    "/kinds": {
+      "get": {
+        "description": "A string that only the members of an allOf say together is a scalar, which needs no style; a type JSON Schema does not have, and const, which 3.0 does not, say no kind.",
+        "parameters": [
+          {
+            "name": "tags",
+            "in": "query",
+            "explode": false,
+            "schema": { "type": "array", "items": { "type": "string" } }
+          },
+          {
+            "name": "together",
+            "in": "query",
+            "style": "deepObject",
+            "schema": {
+              "allOf": [
+                { "anyOf": [{ "type": "string" }, { "type": "object" }] },
+                { "anyOf": [{ "type": "string" }, { "type": "array", "items": {} }] }
+              ]
+            }
+          },
+          { "name": "unknown", "in": "query", "style": "deepObject", "schema": { "type": "file" } },
+          { "name": "undefined_in_30", "in": "query", "style": "deepObject", "schema": { "const": "a" } }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      }
     }
   },
   "components": {

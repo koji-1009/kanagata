@@ -1,0 +1,103 @@
+# A field that a form's type does not say is of the kinds its schema says: with the schemas that apply beside it, by the object or array keywords of one without `type`, or by its condition.
+openapi: 3.2.0
+info: { title: Kinds of a form's other keys, version: "1" }
+paths:
+  /together:
+    post:
+      description: Files, or null, as a text and a file or an object say together.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties:
+                allOf:
+                  - type: [string, "null"]
+                  - anyOf: [{ $ref: "#/components/schemas/Png" }, { type: [object, "null"] }]
+            encoding: { scan: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+  /typed:
+    post:
+      description: Texts, each a part, which is no JSON; files, as unevaluatedItems alone says; numbers, as two types that both apply say; a file or a number, which is no image; anything, as unevaluatedItems says nothing of the items that contains matches.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, additionalProperties: { type: array, items: { type: string } } }
+            encoding: { names: { contentType: application/json } }
+          multipart/mixed:
+            schema: { type: object, additionalProperties: { $ref: "#/components/schemas/Photos" } }
+            encoding: { scans: { contentType: image/png } }
+          multipart/related:
+            schema: { type: object, additionalProperties: { allOf: [{ type: [number, object] }, { type: [number, array] }] } }
+            encoding: { size: { contentType: text/plain } }
+          multipart/x-number:
+            schema: { type: object, additionalProperties: { type: [string, integer], contentMediaType: image/png } }
+            encoding: { scan: { contentType: image/png } }
+          multipart/x-contained:
+            schema: { type: object, additionalProperties: { $ref: "#/components/schemas/Contained" } }
+            encoding: { scans: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+  /without-type:
+    post:
+      description: Arrays of files; an object, or null, which is not sent; an object, which is no image; an object or a text, which is no JSON; an object or anything, as minProperties alone says no type; anything, as JSON Schema has no such type.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, additionalProperties: { items: { $ref: "#/components/schemas/Png" } } }
+            encoding: { scans: { contentType: image/png } }
+          multipart/mixed:
+            schema: { type: object, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Meta" }, { enum: [null] }] } }
+            encoding: { meta: { contentType: application/json } }
+          multipart/related:
+            schema: { type: object, additionalProperties: { $ref: "#/components/schemas/Meta" } }
+            encoding: { meta: { contentType: image/png } }
+          multipart/x-either:
+            schema: { type: object, additionalProperties: { oneOf: [{ properties: { title: { type: string } } }, { type: string }] } }
+            encoding: { meta: { contentType: application/json } }
+          multipart/x-open:
+            schema: { type: object, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Meta" }, { minProperties: 1 }] } }
+            encoding: { meta: { contentType: application/json } }
+          multipart/x-unknown:
+            schema: { type: object, additionalProperties: { type: file } }
+            encoding: { note: { contentType: text/plain } }
+      responses: { "204": { description: ok } }
+  /conditions:
+    post:
+      description: A file or an object, which is no image; the same as JSON, which has no type to name; a file, an object or null, as the then and the else say; a file, or anything, as no else says; anything, as a then and an else without an if say nothing; a file, as the then or the else of the form says.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, additionalProperties: { $ref: "#/components/schemas/Scan" } }
+            encoding: { scan: { contentType: image/png } }
+          multipart/mixed:
+            schema: { type: object, additionalProperties: { $ref: "#/components/schemas/Scan" } }
+            encoding: { scan: { contentType: application/json } }
+          multipart/related:
+            schema: { type: object, additionalProperties: { if: { type: string }, then: { $ref: "#/components/schemas/Png" }, else: { type: [object, "null"] } } }
+            encoding: { scan: { contentType: application/json } }
+          multipart/x-then:
+            schema: { type: object, additionalProperties: { if: { type: string }, then: { $ref: "#/components/schemas/Png" } } }
+            encoding: { scan: { contentType: image/png } }
+          multipart/x-no-if:
+            schema: { type: object, additionalProperties: { then: { $ref: "#/components/schemas/Png" }, else: { $ref: "#/components/schemas/Png" } } }
+            encoding: { scan: { contentType: image/png } }
+          multipart/x-form:
+            schema:
+              type: object
+              additionalProperties: true
+              if: { required: [kind] }
+              then: { properties: { scan: { $ref: "#/components/schemas/Png" } } }
+              else: { additionalProperties: { $ref: "#/components/schemas/Png" } }
+            encoding: { scan: { contentType: image/png } }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Contained: { type: array, contains: {}, unevaluatedItems: { $ref: "#/components/schemas/Png" } }
+    Meta: { properties: { title: { type: string } } }
+    Photos: { type: array, unevaluatedItems: { $ref: "#/components/schemas/Png" } }
+    Png: { type: string, contentMediaType: image/png }
+    Scan: { if: { type: string, contentMediaType: image/png }, then: true, else: { type: object } }

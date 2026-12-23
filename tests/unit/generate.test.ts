@@ -692,6 +692,45 @@ test("a schema of a form or a parameter that references reach in many ways is re
 	assert.ok(!code.includes("deepObject"));
 });
 
+test("the conditions of a form's field are read once, also where the last leads back to the first", () => {
+	// Read once for each way, the last, which says nothing of the field, is read 2^22 times.
+	const n = 22;
+	const ref = (i: number) => ({ $ref: `#/components/schemas/L${i}` });
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			paths: {
+				"/a": {
+					post: {
+						requestBody: {
+							content: {
+								"multipart/form-data": {
+									schema: { type: "object", additionalProperties: ref(0) },
+									encoding: { file: { contentType: "image/png" } },
+								},
+							},
+						},
+					},
+				},
+			},
+			components: {
+				schemas: {
+					...Object.fromEntries(
+						Array.from({ length: n }, (_, i) => [
+							`L${i}`,
+							Object.fromEntries(
+								["if", "then", "else"].map((key) => [key, ref(i + 1)]),
+							),
+						]),
+					),
+					[`L${n}`]: { if: ref(0) },
+				},
+			},
+		}),
+	);
+	assert.ok(code.includes('file: "image/png";'));
+});
+
 test("the kinds of a schema, and whether it names arrays, are read once, however many ways references reach it", () => {
 	// Read once for each way, the last of n levels is read 2^n times.
 	const levels = (n: number, own: object, last: object) =>
