@@ -552,13 +552,13 @@ function saidOfEach(
 			const reading = cx.refs.readingOf(t);
 			const before = asked.known.get(reading);
 			if (before !== undefined) return before;
-			if (asked.within.has(t.uri)) {
+			if (asked.within.has(reading)) {
 				asked.cut = true;
 				return false;
 			}
-			asked.within.add(t.uri);
+			asked.within.add(reading);
 			const is = said(t.value);
-			asked.within.delete(t.uri);
+			asked.within.delete(reading);
 			if (is || !asked.cut) asked.known.set(reading, is);
 			return is;
 		});

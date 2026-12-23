@@ -1,2 +1,3 @@
 #/components/schemas/Unsaid/oneOf/1/if: if / then / else cannot be expressed in TypeScript; ignored
 #/components/schemas/NowhereUnsaid/oneOf/0/not: not cannot be expressed in TypeScript; ignored
+#/components/schemas/NowhereReferred/$defs/choice/oneOf/0/if: if / then / else cannot be expressed in TypeScript; ignored

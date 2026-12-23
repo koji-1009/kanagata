@@ -756,6 +756,137 @@ test("schemas that all reach one another are read once, however many ways lead t
 		assert.ok(code.includes(`export type ${name} = never;`));
 });
 
+test("a schema is read once for what $dynamicRefs reach there, not for each way through resources", () => {
+	// Two resources a level, each referring to both of the next: 2^15 ways to the last. Which way
+	// was taken changes no $dynamicRef: of each $dynamicAnchor there is no other of its name, the
+	// document has one, the first resource does, or no $dynamicRef has its name: a $ref has it, or
+	// it is that of a whole resource (A0), which a $dynamicRef without a fragment reaches.
+	const n = 15;
+	const both = (i: number) => ({
+		allOf: ["A", "B"].map((s) => ({ $ref: `https://example.com/${s}${i}` })),
+	});
+	const anchors = (...names: string[]) =>
+		names.map((name) => ({ $dynamicAnchor: name, type: "string" }));
+	const refs: object[] = [];
+	const levels = Array.from({ length: n }, (_, i) =>
+		["A", "B"].map((s) => {
+			const $id = `https://example.com/${s}${i}`;
+			const names = [`only-${s}${i}`, `document-${s}${i}`, "first"];
+			refs.push(...names.map((name) => ({ $dynamicRef: `${$id}#${name}` })));
+			refs.push({ $ref: `${$id}#A${i}` });
+			const whole = { $dynamicRef: `A${i}` };
+			const $defs = { ...anchors(...names, `A${i}`), whole };
+			return [`${s}${i}`, { $id, ...both(i + 1), $defs }];
+		}),
+	);
+	const inDocument = levels.flat().map(([name]) => `document-${name}`);
+	const last = ["A", "B"].map((s) => [
+		`${s}${n}`,
+		{
+			$id: `https://example.com/${s}${n}`,
+			type: "object",
+			properties: { file: { type: "string" } },
+		},
+	]);
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			paths: {
+				"/a": {
+					post: {
+						requestBody: {
+							content: {
+								"multipart/form-data": {
+									schema: { $ref: "#/components/schemas/Form" },
+									encoding: { file: { contentType: "text/csv" } },
+								},
+							},
+						},
+					},
+				},
+			},
+			components: {
+				schemas: {
+					Form: both(0),
+					...Object.fromEntries([...levels.flat(), ...last]),
+					Anchors: { $defs: { ...anchors(...inDocument) }, anyOf: refs },
+				},
+			},
+		}),
+	);
+	assert.ok(code.includes('file: "text/csv";'));
+});
+
+test("a schema is read once for what $dynamicRefs reach there, not for each order of resources", () => {
+	// Eight resources that all refer to one another, each with a $dynamicAnchor that another has too.
+	const all = Array.from({ length: 8 }, (_, i) => i);
+	const id = (name: string) => `https://example.com/${name}`;
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: {
+				schemas: Object.fromEntries(
+					all.flatMap((i) => [
+						[
+							`M${i}`,
+							{
+								$id: id(`M${i}`),
+								properties: { a: { type: "string" } },
+								not: {
+									anyOf: all
+										.filter((j) => j !== i)
+										.map((j) => ({ $ref: id(`M${j}`) })),
+								},
+								$defs: {
+									own: { $dynamicAnchor: `own-${i}` },
+									ref: { $dynamicRef: `#own-${i}` },
+								},
+							},
+						],
+						[`N${i}`, { $id: id(`N${i}`), $dynamicAnchor: `own-${i}` }],
+					]),
+				),
+			},
+		}),
+	);
+	for (const i of all) assert.ok(code.includes(`export type N${i} = unknown;`));
+});
+
+test("what $dynamicRefs reach is looked up once for the resources on the way, however many names they have", () => {
+	// Two versions of a schema of 2,000 names, a tree of $dynamicRefs. Looked up for each of
+	// those, the names take over ten seconds.
+	const n = 2000;
+	const versions = ["v1", "v2"].map((version) => [
+		version,
+		{
+			$id: `https://example.com/${version}`,
+			$ref: "#/$defs/N0",
+			$defs: Object.fromEntries(
+				Array.from({ length: n }, (_, i) => {
+					const next = [2 * i + 1, 2 * i + 2].filter((j) => j < n);
+					return [
+						`N${i}`,
+						{
+							$dynamicAnchor: `N${i}`,
+							...(next.length === 0
+								? { type: "string" }
+								: { anyOf: next.map((j) => ({ $dynamicRef: `#N${j}` })) }),
+						},
+					];
+				}),
+			),
+		},
+	]);
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: { schemas: Object.fromEntries(versions) },
+		}),
+	);
+	assert.ok(code.includes("export type V1 = string;"));
+	assert.ok(code.includes("export type V2 = string;"));
+});
+
 test("thousands of references through a schema named default are read one after the other", () => {
 	const n = 5000;
 	const at = "#/components/schemas/default/properties";

@@ -1,0 +1,82 @@
+# What a schema says is remembered for that schema, its base URI and what its $dynamicRefs reach.
+openapi: 3.1.0
+info: { title: Kinds by where a schema is read, version: "1" }
+components:
+  schemas:
+    Pair:
+      $id: https://example.com/pair
+      anyOf: [{ $dynamicRef: "#one" }, { $dynamicRef: "#two" }]
+      $defs:
+        one: { $dynamicAnchor: one, type: boolean }
+        two: { $dynamicAnchor: two, type: string }
+    NullPair:
+      $id: https://example.com/null-pair
+      $ref: pair
+      $defs: { one: { $dynamicAnchor: one, type: "null" } }
+    SizedPair:
+      $id: https://example.com/sized-pair
+      $ref: pair
+      $defs: { two: { $dynamicAnchor: two, type: number } }
+    AnyPair:
+      description: All members reach Pair; one of its two $dynamicRefs reaches another schema through each of the other two.
+      $id: https://example.com/any-pair
+      properties: { a: {} }
+      anyOf: [{ $ref: pair }, { $ref: null-pair }, { $ref: sized-pair }]
+    Counts:
+      $id: https://example.com/counts/
+      $defs: { unit: &unit { $ref: value }, value: { $id: value, type: number } }
+    Texts:
+      $id: https://example.com/texts/
+      $defs: { unit: *unit, value: { $id: value, type: string } }
+    TwoBases:
+      description: Both members reach one YAML node, whose $ref reaches another schema from each $id around it.
+      properties: { a: {} }
+      anyOf: [{ $ref: "https://example.com/counts/#/$defs/unit" }, { $ref: "https://example.com/texts/#/$defs/unit" }]
+    AnchorNotFound:
+      description: Both members reach a schema in Late, one through Numbers, as those of AnchorFoundLate reach Late.
+      properties: { a: {} }
+      anyOf: [{ $ref: "https://example.com/numbers#/$defs/flag" }, { $ref: "https://example.com/late#/$defs/flag" }]
+    AnchorFoundLate:
+      description: Both members reach Late, whose $dynamicRef reaches a number through Numbers. That $dynamicAnchor, in data but for the $ref to it, is found while the first member is read.
+      properties: { a: {} }
+      anyOf: [{ $ref: https://example.com/numbers }, { $ref: https://example.com/late }]
+    Numbers:
+      $id: https://example.com/numbers
+      $ref: late
+      $defs: { flag: { $ref: "late#/$defs/flag" } }
+      default: { value: { $dynamicAnchor: value, type: number } }
+    Late:
+      $id: https://example.com/late
+      anyOf: [{ $ref: "numbers#/default/value" }, { $dynamicRef: "text#value" }]
+      $defs: { flag: { type: boolean } }
+    Text: { $id: https://example.com/text, $dynamicAnchor: value, type: string }
+    RefFoundLate:
+      description: Both members reach LateRef, whose $dynamicRef reaches a number through Sizes. That $dynamicRef, in data but for the $ref to it, is found while the first member is read.
+      properties: { a: {} }
+      anyOf: [{ $ref: https://example.com/sizes }, { $ref: https://example.com/late-ref }]
+    Sizes:
+      $id: https://example.com/sizes
+      $ref: late-ref
+      $defs: { size: { $dynamicAnchor: size, type: number } }
+    LateRef:
+      $id: https://example.com/late-ref
+      $ref: "#/default/size"
+      default: { size: { $dynamicRef: "word#size" } }
+    Word: { $id: https://example.com/word, $dynamicAnchor: size, type: string }
+    RefFolded:
+      description: Both members reach Cell, whose $dynamicRef, written with a line end after it, reaches another schema through each.
+      properties: { a: {} }
+      anyOf: [{ $ref: https://example.com/number-cell }, { $ref: https://example.com/text-cell }]
+    NumberCell:
+      $id: https://example.com/number-cell
+      $ref: cell
+      $defs: { cell: { $dynamicAnchor: cell, type: number } }
+    TextCell:
+      $id: https://example.com/text-cell
+      $ref: cell
+      $defs: { cell: { $dynamicAnchor: cell, type: string } }
+    Cell:
+      $id: https://example.com/cell
+      $dynamicRef: >
+        #cell
+      $defs: { cell: { $dynamicAnchor: cell, type: boolean } }

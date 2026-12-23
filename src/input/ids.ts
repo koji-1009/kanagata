@@ -35,13 +35,24 @@ export interface Index {
 	anchors: Map<string, Value>;
 	/** The `$dynamicAnchor`s, by resource and name (`https://example.com/tree#node`). */
 	dynamic: Set<string>;
+	/** The names of the `$dynamicAnchor`s of each resource that has one. */
+	dynamicNames: Map<string, Set<string>>;
+	/** The resources that have a `$dynamicAnchor` of each name. */
+	dynamicOwners: Map<string, Set<string>>;
 	/** The absolute URI of each schema with an `$id`, resolved against the schemas around it. */
 	resources: Map<Value, string>;
-	/** Whether a `$dynamicRef` is anywhere in the documents read. */
-	dynamicRefs: boolean;
+	/** The fragment of each `$dynamicRef` in the documents read, as it is looked up: an anchor's name, a pointer, or none. */
+	dynamicRefs: Set<string>;
 	/** The references through data (`throughData`) and their base URIs, whose targets are still to index. */
 	through: { ref: string; base: string }[];
 }
+
+/** Adds a value to those of a key. */
+const addTo = (
+	all: Map<string, Set<string>>,
+	key: string,
+	value: string,
+): unknown => all.set(key, (all.get(key) ?? new Set()).add(value));
 
 /**
  * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
@@ -75,11 +86,19 @@ export function indexIds(
 				index.anchors.set(`${here}#${anchor}`, v);
 		}
 		const dynamic = v.str("$dynamicAnchor");
-		if (dynamic !== undefined) index.dynamic.add(`${here}#${dynamic}`);
-		if (v.get("$dynamicRef") !== undefined) index.dynamicRefs = true;
+		if (dynamic !== undefined) {
+			index.dynamic.add(`${here}#${dynamic}`);
+			addTo(index.dynamicNames, here, dynamic);
+			addTo(index.dynamicOwners, dynamic, here);
+		}
 		for (const key of REFS) {
 			const ref = v.str(key);
-			if (ref !== undefined && throughData(ref.slice(ref.indexOf("#") + 1)))
+			if (ref === undefined) continue;
+			// As it is looked up (`Documents.#find`): without a line end after it, say, as a folded
+			// YAML scalar has. One that is no URI reference reaches nothing.
+			if (key === "$dynamicRef" && notUriReference(ref, here) === undefined)
+				index.dynamicRefs.add(new URL(ref, here).hash.slice(1));
+			if (throughData(ref.slice(ref.indexOf("#") + 1)))
 				index.through.push({ ref, base: here });
 		}
 		for (const [k, x] of v.entries) {

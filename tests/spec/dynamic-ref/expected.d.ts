@@ -9,6 +9,8 @@ export interface schemas {
   StrictTree: StrictTree;
   Labeled: Labeled;
   Forest: Forest;
+  Unit: Unit;
+  Amount: Amount;
 }
 
 /** A tree whose nodes are what the outermost resource with a node anchor says. */
@@ -32,3 +34,8 @@ export type Labeled = {
 
 /** Trees reached from the document have trees for nodes. */
 export type Forest = Tree[];
+
+export type Unit = number;
+
+/** The document is the outermost resource, so its unit anchor is reached, not this one's. */
+export type Amount = Unit;

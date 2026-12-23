@@ -322,7 +322,7 @@ function arraysIn(cx: Ctx, t: Ty, at: string): Arrays | undefined {
  * Whether a schema names arrays, so that its type may have array types: by a `type` that
  * names `array`, `const` / `enum` with an array, array keywords without `type`, a `$ref`
  * or `$dynamicRef` to such a schema, or an `allOf`, `oneOf` or `anyOf` member that is one.
- * Each schema references reach is read once in each dynamic scope (`seen`).
+ * Each schema references reach is read once (`seen`, by `Resolver.readingOf`).
  */
 function namesArrays(cx: Reader, v: Value, seen = new Set<string>()): boolean {
 	if (!(v instanceof JsonObject)) return false;

@@ -1,0 +1,22 @@
+# A file's $ids name its schemas inside it alone: those of texts.yaml are the document's too.
+openapi: 3.1.0
+info: { title: The same $id in two files, version: "1" }
+paths:
+  /values:
+    get:
+      parameters:
+        - name: label
+          in: query
+          description: A text, which needs no style.
+          style: pipeDelimited
+          explode: false
+          schema: { $ref: label }
+      responses: { "204": { description: Found } }
+components:
+  schemas:
+    Label: { $id: label, allOf: [{ $ref: "texts.yaml#/Label" }] }
+    Value: { $id: value, type: number }
+    Either:
+      description: The document's value is a number, the file's a text.
+      properties: { a: {} }
+      anyOf: [{ $ref: value }, { $ref: "texts.yaml#/Value" }]

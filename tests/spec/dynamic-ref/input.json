@@ -29,6 +29,13 @@
         "description": "Trees reached from the document have trees for nodes.",
         "type": "array",
         "items": { "$ref": "#/components/schemas/Tree" }
+      },
+      "Unit": { "$dynamicAnchor": "unit", "type": "integer" },
+      "Amount": {
+        "description": "The document is the outermost resource, so its unit anchor is reached, not this one's.",
+        "$id": "https://example.com/amount",
+        "$dynamicRef": "#unit",
+        "$defs": { "unit": { "$dynamicAnchor": "unit", "type": "string" } }
       }
     }
   }
