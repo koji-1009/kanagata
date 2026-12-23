@@ -5,7 +5,7 @@
 // `KEYWORDS`, so a keyword is known the same way everywhere. A keyword not in it is one
 // kanagata does not read; it says nothing to the types.
 
-import { get, type JsonObject, type Value } from "./json.ts";
+import { get, JsonObject, type Value } from "./json.ts";
 
 /** The kinds of value a keyword constrains; values of the other kinds pass it. */
 type Kind = "string" | "number" | "object" | "array";
@@ -378,6 +378,16 @@ export function branches(s: Value | undefined): Value[] {
 		if (b !== undefined) out.push(b);
 	}
 	return out;
+}
+
+/** The schemas that apply to the same value as a schema where they match: its members, `if` / `then` / `else` and dependent schemas. */
+export function applied(s: Value): Value[] {
+	const ds = get(s, "dependentSchemas");
+	return [
+		...members(s),
+		...branches(s),
+		...(ds instanceof JsonObject ? ds.entries.map(([, d]) => d) : []),
+	];
 }
 
 /**

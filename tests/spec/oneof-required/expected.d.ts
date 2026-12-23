@@ -26,6 +26,15 @@ export interface schemas {
   Narrower: Narrower;
   Fewer: Fewer;
   Either: Either;
+  OrNull: OrNull;
+  OnlyNull: OnlyNull;
+  OnlyText: OnlyText;
+  TextInTwo: TextInTwo;
+  TextInThree: TextInThree;
+  TextInOther: TextInOther;
+  ShortText: ShortText;
+  TextInCounted: TextInCounted;
+  TextInCountedOnly: TextInCountedOnly;
 }
 
 export type Anything = unknown;
@@ -280,4 +289,71 @@ export type Either = {
   a: {} | null;
 } | {
   b: {} | null;
+};
+
+/** required asks nothing of null, which only the member without type admits. */
+export type OrNull = {
+  a: {} | null;
+  b?: never;
+} | null | {
+  b: {} | null;
+  a?: never;
+};
+
+/** It is all that member admits where another admits every object: one without a is that other's alone. */
+export type OnlyNull = null | {
+  a?: never;
+};
+
+/** An object with a matches both, one without it neither. */
+export type OnlyText = string;
+
+/** Every string matches both members, so none is valid. */
+export type TextInTwo = {
+  a: {} | null;
+  b?: never;
+} | {
+  b: {} | null;
+  a?: never;
+};
+
+/** Nor is one here, which matches all three. */
+export type TextInThree = {
+  a: {} | null;
+  b?: never;
+} | {
+  b: {} | null;
+  a?: never;
+};
+
+/** Nor here, where it matches the first member and the third. */
+export type TextInOther = {
+  a: {} | null;
+  b?: never;
+} | {
+  b: {} | null;
+  a?: never;
+};
+
+/** A string of one character matches the first member alone, and TypeScript has no type for those. */
+export type ShortText = {
+  a: {} | null;
+} | string;
+
+/** The minProperties TypeScript cannot say is asked of objects: every string matches the first member and the third. */
+export type TextInCounted = {
+  a: {} | null;
+  b?: never;
+} | {
+  b: {} | null;
+  a?: never;
+} | {
+  a?: never;
+  b?: never;
+};
+
+export type TextInCountedOnly = {
+  a: {} | null;
+} | {
+  a?: never;
 };

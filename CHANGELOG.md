@@ -58,6 +58,7 @@
 - Leave out the `contentType` or `style` of a form's field or part also where only its type shows that there is none to name: a file, a scalar, or a value the `contentType` is the default for, in an `allOf` or `oneOf` with a named type, in a form beside a named one, or in an object or array schema without `type` ([#184](https://github.com/koji-1009/kanagata/pull/184))
 - Keep the kinds of value that only some members of a `oneOf` or `anyOf` name where object or array keywords are beside them: `{ properties: { a: { type: string } }, anyOf: [{ type: string }, { required: [a] }] }` left the string out, and two such `anyOf` in an `allOf` were `never`; with `--loose-nullable`, `null` is one of them where a member has `nullable: true` ([#185](https://github.com/koji-1009/kanagata/pull/185))
 - Read a schema once, however many ways references reach it, to tell the kinds of value that a schema with object or array keywords is of, which took twice as long for each level of shared `allOf` ancestors ([#185](https://github.com/koji-1009/kanagata/pull/185))
+- Keep the values of other kinds than objects (`null`, a string) of a `oneOf` or `anyOf` member with `additionalProperties: false`, and of a `oneOf` member that only requires keys, which were left out where another member names a key: `{ type: [object, "null"], oneOf: [{ required: [a] }, { type: object, required: [b] }] }` had no `null` ([#186](https://github.com/koji-1009/kanagata/pull/186))
 
 ## 1.0.1
 

@@ -77,6 +77,61 @@
         "properties": { "a": {} },
         "additionalProperties": false,
         "anyOf": [{ "required": ["b"] }, { "required": ["a"] }]
+      },
+      "ClosedOrNull": {
+        "description": "A closed member forbids the keys another member names, b, which null does not have.",
+        "anyOf": [
+          { "type": ["object", "null"], "properties": { "a": {} }, "additionalProperties": false },
+          { "type": "object", "required": ["b"] }
+        ]
+      },
+      "ClosedOrListed": {
+        "description": "Nor do the arrays its keywords say it can be.",
+        "oneOf": [
+          { "properties": { "a": {} }, "additionalProperties": false, "minItems": 1 },
+          { "type": "object", "required": ["b"] }
+        ]
+      },
+      "ReferenceOrNull": {
+        "description": "Nor the null of a component.",
+        "anyOf": [{ "$ref": "#/components/schemas/NoneOrA" }, { "type": "object", "required": ["b"] }]
+      },
+      "NoneOrA": { "type": ["object", "null"], "properties": { "a": {} }, "additionalProperties": false },
+      "ReferenceOrText": {
+        "description": "Nor its strings: it is written out, as TypeScript reads string & { b?: never } as every string.",
+        "anyOf": [{ "$ref": "#/components/schemas/TextOrA" }, { "type": "object", "required": ["b"] }]
+      },
+      "TextOrA": { "type": ["object", "string"], "properties": { "a": {} }, "additionalProperties": false },
+      "NullInBoth": {
+        "description": "null matches both members of the oneOf, so it is in neither.",
+        "oneOf": [{ "$ref": "#/components/schemas/NoneOrA" }, { "$ref": "#/components/schemas/NoneOrB" }]
+      },
+      "NoneOrB": { "type": ["object", "null"], "properties": { "b": {} }, "additionalProperties": false },
+      "NullInEither": {
+        "description": "An anyOf admits a value both its members do.",
+        "anyOf": [{ "$ref": "#/components/schemas/NoneOrA" }, { "$ref": "#/components/schemas/NoneOrB" }]
+      },
+      "TextInBoth": {
+        "description": "Nor is a string here, which passes the member that asks for a key.",
+        "oneOf": [
+          { "type": ["object", "string"], "properties": { "a": {} }, "additionalProperties": false },
+          { "required": ["b"] }
+        ]
+      },
+      "TextBeside": {
+        "description": "Nor where a type beside the oneOf names strings.",
+        "type": ["object", "string"],
+        "oneOf": [
+          { "type": ["object", "string"], "properties": { "a": {} }, "additionalProperties": false },
+          { "required": ["b"] }
+        ]
+      },
+      "ShortText": {
+        "description": "A string of one character matches the first member alone, and TypeScript has no type for those.",
+        "oneOf": [
+          { "type": ["object", "string"], "properties": { "a": {} }, "additionalProperties": false },
+          { "type": ["object", "string"], "properties": { "b": {} }, "additionalProperties": false, "minLength": 2 }
+        ]
       }
     }
   }

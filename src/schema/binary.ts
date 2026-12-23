@@ -2,8 +2,8 @@
 
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
+import { applied } from "../input/vocab.ts";
 import type { RawPosition, Reader } from "./ctx.ts";
-import { applied } from "./keys.ts";
 
 /**
  * Whether a schema has bytes where it is: a binary string as a body or a part, or a

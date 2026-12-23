@@ -6,10 +6,12 @@
 // view stays out where another requires it (`leftOutKeys`, `leftOutGroup`).
 
 import { get, JsonObject, stringsIn, type Value } from "../input/json.ts";
-import { additional, branches, members } from "../input/vocab.ts";
-import { inter } from "../ty/algebra.ts";
-import { neverProp, type Ty } from "../ty/ty.ts";
+import { additional, applied } from "../input/vocab.ts";
+import { inter, union } from "../ty/algebra.ts";
+import { NEVER, neverProp, type Ty } from "../ty/ty.ts";
 import type { Ctx, Reader } from "./ctx.ts";
+import { alone, kindsSaid, notObjects } from "./kinds.ts";
+import { once } from "./lazy.ts";
 
 /**
  * The keys a closed object admits (`additionalProperties: false`, no
@@ -92,16 +94,6 @@ function ownKeysOf(
 	return keys;
 }
 
-/** The schemas that apply to the same value as a schema where they match: its members, `if` / `then` / `else` and dependent schemas. */
-export function applied(s: Value): Value[] {
-	const ds = get(s, "dependentSchemas");
-	return [
-		...members(s),
-		...branches(s),
-		...(ds instanceof JsonObject ? ds.entries.map(([, d]) => d) : []),
-	];
-}
-
 /**
  * The keys the schemas that apply to the same value as a closed object name (its `$ref`
  * and `$dynamicRef` targets in 3.1 and 3.2, members, `if` / `then` / `else`, dependent
@@ -142,25 +134,41 @@ export function dependencies(v: JsonObject): [string, string[]][] {
 	]);
 }
 
-/** A closed oneOf / anyOf member admits no key another member names. */
-export function closedAmong(cx: Reader, members: Value[], tys: Ty[]): Ty[] {
+/**
+ * A closed member of a `oneOf` (`one`) or an `anyOf` admits no key another member names.
+ * Its values of other kinds have no keys, and stay: of a `oneOf`, those that may be its
+ * alone (`alone`).
+ */
+export function closedAmong(
+	cx: Reader,
+	members: Value[],
+	tys: Ty[],
+	one: boolean,
+): Ty[] {
 	const named = members.map((m) => namedKeys(cx, m));
+	const said = once(() => members.map((m) => kindsSaid(cx, m)));
 	return tys.map((t, i) => {
-		const keys = closedMember(cx, members[i] as Value);
+		const m = members[i] as Value;
+		const keys = closedMember(cx, m);
 		if (keys === undefined || keys.size === 0) return t;
 		const others = named.flatMap((n, j) => (j === i ? [] : n));
 		return forbid(
 			t,
 			[...new Set(others)].filter((k) => !keys.has(k)),
+			notObjects(cx, m, (kind) => !one || alone(said(), i, kind)),
 		);
 	});
 }
 
-/** `t` without these keys: `k?: never`, in its own object type where it is one. */
-export function forbid(t: Ty, keys: string[]): Ty {
+/**
+ * `t` without these keys: `k?: never`, in its own object type where it is one. `others`
+ * are the values it may have that are not objects, which have no keys.
+ */
+export function forbid(t: Ty, keys: string[], others: Ty = NEVER): Ty {
 	if (keys.length === 0) return t;
 	const props = keys.map(neverProp);
-	if (t.kind !== "object") return inter([t, { kind: "object", props }]);
+	if (t.kind !== "object")
+		return inter([t, union([{ kind: "object", props }, others])]);
 	const have = new Set(t.props.map((p) => p.key));
 	return {
 		kind: "object",

@@ -19,6 +19,7 @@ import {
 	unevaluated,
 } from "../input/vocab.ts";
 import { valueType } from "../pattern/template.ts";
+import { union } from "../ty/algebra.ts";
 import { BLOB, lit, NEVER, STRING, type Ty, type ValueKind } from "../ty/ty.ts";
 import { isValueKind, KIND_TY, meets } from "../ty/value-kinds.ts";
 import { isBinaryString } from "./binary.ts";
@@ -343,9 +344,31 @@ const ASKING: Readonly<Record<string, readonly string[]>> = {
 const OBJECT_MEMBER = making("object", "member");
 const ARRAY_MEMBER = making("array", "member");
 
-/** The kinds a member's own type is of (`typedKinds`). */
-export const kindsOfMember = (cx: Reader, m: Value): readonly string[] =>
-	typedKinds(kindsSaid(cx, m));
+/**
+ * The values of the kinds a member's own type is of (`typedKinds`) but objects, which alone
+ * have keys, and of the kinds `own` leaves it.
+ */
+export const notObjects = (
+	cx: Reader,
+	m: Value,
+	own: (kind: string) => boolean = () => true,
+): Ty =>
+	union(
+		typedKinds(kindsSaid(cx, m))
+			.filter((k) => k !== "object" && own(k))
+			.map((k) => KIND_TY[k as ValueKind]),
+	);
+
+/**
+ * Whether the `i`th member of a `oneOf` may admit a value of a kind alone, by what `each`
+ * says of its kinds: not where another admits every one, as a value two members admit is in
+ * neither.
+ */
+export const alone = (
+	each: readonly Said[],
+	i: number,
+	kind: string,
+): boolean => !each.some((s, j) => j !== i && s.whole.includes(kind));
 
 /** The keywords on strings and on numbers. */
 const STRING_KEYWORDS = assertions("string");

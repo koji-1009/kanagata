@@ -23,10 +23,11 @@ import {
 	unionMembers,
 	type ValueKind,
 } from "../ty/ty.ts";
-import { meets } from "../ty/value-kinds.ts";
+import { keyless, meets, memberKinds } from "../ty/value-kinds.ts";
 import { accepts, sameValue } from "./accepts.ts";
 import type { Ctx, Reader } from "./ctx.ts";
-import { typeKinds } from "./kinds.ts";
+import { alone, kindsSaid, typeKinds } from "./kinds.ts";
+import { once } from "./lazy.ts";
 import { refuted } from "./not.ts";
 
 /**
@@ -118,7 +119,16 @@ export function apart(
 		return known.get(j);
 	};
 	const kinds = members.map((m) => saidKinds(cx, m));
-	return tys.map((t, i) => {
+	const said = once(() => members.map((m) => kindsSaid(cx, m)));
+	// Values of other kinds than objects pass a member that asks only for keys: those of a
+	// kind another member admits every value of match both.
+	const inBoth = (m: Ty, i: number) =>
+		memberKinds(m)?.every((k) => k !== "object" && !alone(said(), i, k));
+	return tys.map((ty, i) => {
+		const t =
+			keys[i] === undefined
+				? ty
+				: union(unionMembers(ty).filter((m) => !inBoth(m, i)));
 		const asked: number[] = [];
 		const others = tys.flatMap((u, j) => {
 			if (j === i || (keys[i] !== undefined && keys[j] !== undefined))
@@ -180,14 +190,16 @@ export function booleansListed(members: Ty[], values: readonly Ty[]): Ty[] {
  * So among such members, each lacks one of the keys each other requires: `b?: never`,
  * or `({ b?: never } | { c?: never })` for `required: [b, c]`, with `b?: unknown;
  * c?: unknown` so that an object literal with one of them is not excess. One that has
- * all of another's keys admits nothing. Other members stay as they are here (see
- * `apart`). `keys` are those each member asks for, undefined where it asks more.
+ * all of another's keys admits no object. Values of other kinds, which have no keys, and
+ * other members stay as they are here (see `apart`). `keys` are those each member asks
+ * for, undefined where it asks more.
  */
 function exclusive(keys: (string[] | undefined)[], tys: Ty[]): Ty[] {
 	const without = (key: string, ty: Ty): Prop => ({ key, ty, optional: true });
 	return tys.map((t, i) => {
 		const own = keys[i];
 		if (own === undefined) return t;
+		const rest = unionMembers(t).filter(keyless);
 		// Each key another member requires: never here, or unknown where only one of several must lack.
 		const others = new Map<string, Ty>();
 		const either: Ty[] = [];
@@ -196,7 +208,7 @@ function exclusive(keys: (string[] | undefined)[], tys: Ty[]): Ty[] {
 				? []
 				: [other.filter((k) => !own.includes(k))],
 		);
-		if (missing.some((m) => m.length === 0)) return NEVER;
+		if (missing.some((m) => m.length === 0)) return union(rest);
 		for (const m of missing)
 			if (m.length === 1) others.set(m[0] as string, NEVER);
 		for (const m of missing) {
@@ -207,7 +219,7 @@ function exclusive(keys: (string[] | undefined)[], tys: Ty[]): Ty[] {
 		}
 		if (others.size === 0) return t;
 		const props = [...others].map(([k, ty]) => without(k, ty));
-		return inter([t, { kind: "object", props }, ...either]);
+		return union([inter([t, { kind: "object", props }, ...either]), ...rest]);
 	});
 }
 
