@@ -756,6 +756,31 @@ test("schemas that all reach one another are read once, however many ways lead t
 		assert.ok(code.includes(`export type ${name} = never;`));
 });
 
+test("the properties a schema leaves out of a view are read once, however many schemas reach it", () => {
+	// Read again for each schema of the chain that reaches it, 80 of them take over ten seconds.
+	const n = 80;
+	const ref = (i: number) => ({ $ref: `#/components/schemas/L${i}` });
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: {
+				schemas: Object.fromEntries(
+					Array.from({ length: n }, (_, i) => [
+						`L${i}`,
+						{
+							properties: Object.fromEntries(
+								["a", "b", "c", "d", "e"].map((key) => [`${key}${i}`, ref(0)]),
+							),
+							allOf: i + 1 < n ? [ref(i + 1)] : [{}],
+						},
+					]),
+				),
+			},
+		}),
+	);
+	assert.ok(code.includes(`export type L${n - 2} = L${n - 1} & {`));
+});
+
 test("a schema is read once for what $dynamicRefs reach there, not for each way through resources", () => {
 	// Two resources a level, each referring to both of the next: 2^15 ways to the last. Which way
 	// was taken changes no $dynamicRef: of each $dynamicAnchor there is no other of its name, the

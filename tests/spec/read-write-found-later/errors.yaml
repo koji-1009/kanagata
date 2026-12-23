@@ -1,0 +1,5 @@
+Error:
+  type: object
+  properties:
+    message: { type: string }
+    rejected: { $ref: "responses.yaml#/default/schema" }
