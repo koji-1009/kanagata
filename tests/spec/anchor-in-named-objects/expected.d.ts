@@ -39,13 +39,17 @@ export interface schemas {
   Found: Found;
   code: Code;
   detail: Detail;
+  lines: Lines;
+  default: Default;
+  line: Line;
+  amount: Amount;
 }
 
 export type Item = {
   name?: string;
 };
 
-/** $refs to an $anchor in objects named default or example, in every map of names that hold schemas. */
+/** $refs to an $anchor in objects named default or example, in every map of names that hold schemas, and past the $id of a schema in one, whose own $refs resolve against it. */
 export type Found = {
   result?: Item | string;
   sort?: "name" | "date";
@@ -67,6 +71,12 @@ export type Found = {
     side?: number;
     other?: number;
   };
+  metric?: {
+    side?: number;
+    other?: number;
+  };
+  lines?: Lines;
+  price?: Default;
 };
 
 export type Code = number;
@@ -74,3 +84,16 @@ export type Code = number;
 export type Detail = {
   text?: string;
 };
+
+export type Lines = Line[];
+
+export type Default = {
+  amount?: number;
+  tax?: Amount;
+};
+
+export type Line = {
+  sku?: string;
+};
+
+export type Amount = number;

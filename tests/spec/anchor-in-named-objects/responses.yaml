@@ -13,3 +13,20 @@ default:
             properties:
               text: { type: string }
           more: { $ref: detail }
+example:
+  description: An order, whose schema only pointers into it lead through
+  content:
+    application/json:
+      schema:
+        $id: order
+        type: object
+        properties:
+          lines: { type: array, items: { $ref: "#/$defs/line" } }
+        $defs:
+          line: { type: object, properties: { sku: { type: string } } }
+        x-shapes:
+          default:
+            type: object
+            properties:
+              amount: { $anchor: amount, type: number }
+              tax: { $ref: "#amount" }

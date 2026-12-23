@@ -94,7 +94,7 @@ components:
       properties:
         name: { type: string }
     Found:
-      description: $refs to an $anchor in objects named default or example, in every map of names that hold schemas.
+      description: $refs to an $anchor in objects named default or example, in every map of names that hold schemas, and past the $id of a schema in one, whose own $refs resolve against it.
       type: object
       properties:
         result: { $ref: "#result" }
@@ -108,9 +108,13 @@ components:
         page: { $ref: "#page" }
         side: { $ref: "#side" }
         shape: { $ref: "#/x-shapes/default" }
-x-shapes:
+        metric: { $ref: "metric#/x-shapes/default" }
+        lines: { $ref: "responses.yaml#/example/content/application~1json/schema/properties/lines" }
+        price: { $ref: "responses.yaml#/example/content/application~1json/schema/x-shapes/default" }
+x-shapes: &shapes
   default:
     type: object
     properties:
       side: { $anchor: side, type: number }
       other: { $ref: "#side" }
+x-metric: { $id: metric, x-shapes: *shapes }

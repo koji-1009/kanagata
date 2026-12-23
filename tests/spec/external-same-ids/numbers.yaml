@@ -1,0 +1,6 @@
+Size: { $ref: "forms#/x-sizes/default" }
+Length: { $ref: length }
+Schemas:
+  forms:
+    $id: forms
+    x-sizes: { default: { $id: length, type: number } }
