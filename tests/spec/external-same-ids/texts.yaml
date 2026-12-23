@@ -1,5 +1,14 @@
 Label: { $ref: label }
 Value: { $ref: value }
+Size: { $ref: "forms#/x-sizes/default" }
 Schemas:
   label: { $id: label, type: string }
   value: { $id: value, type: string }
+  forms:
+    $id: forms
+    x-sizes:
+      default:
+        type: object
+        properties:
+          width: { $anchor: width, type: string }
+          height: { $ref: "#width" }

@@ -25,7 +25,7 @@ const NAMES = new Set([
  * name: what the `$ref` reaches is no data, so there it is one (`default` in a file that is
  * a map of responses).
  */
-export const throughData = (fragment: string): boolean =>
+const throughData = (fragment: string): boolean =>
 	fragment.startsWith("/") && fragment.split("/").some((k) => DATA.has(k));
 
 /** The schema resources and anchors found in the documents read. */

@@ -59,6 +59,7 @@
 - Keep the kinds of value that only some members of a `oneOf` or `anyOf` name where object or array keywords are beside them: `{ properties: { a: { type: string } }, anyOf: [{ type: string }, { required: [a] }] }` left the string out, and two such `anyOf` in an `allOf` were `never`; with `--loose-nullable`, `null` is one of them where a member has `nullable: true` ([#185](https://github.com/koji-1009/kanagata/pull/185))
 - Read a schema once, however many ways references reach it, to tell the kinds of value that a schema with object or array keywords is of, which took twice as long for each level of shared `allOf` ancestors ([#185](https://github.com/koji-1009/kanagata/pull/185))
 - Keep the values of other kinds than objects (`null`, a string) of a `oneOf` or `anyOf` member with `additionalProperties: false`, and of a `oneOf` member that only requires keys, which were left out where another member names a key: `{ type: [object, "null"], oneOf: [{ required: [a] }, { type: object, required: [b] }] }` had no `null` ([#186](https://github.com/koji-1009/kanagata/pull/186))
+- Find the `$id` of a schema that a `$ref` leads into through a key such as `default` (`responses.yaml#/default/content/application~1json/schema/properties/lines`): a `$ref` there was read as one to another file, and a schema there without one was written out, not named as others in another file are ([#188](https://github.com/koji-1009/kanagata/pull/188))
 
 ## 1.0.1
 

@@ -22,10 +22,17 @@ export interface schemas {
   Label: Label;
   Value: Value;
   Either: Either;
+  Sizes: Sizes;
   Label2: Label2;
   Value2: Value2;
+  Size: Size;
+  Size2: Size2;
+  default: Default;
+  Length: Length;
   label: Label3;
   value: Value3;
+  default2: Default2;
+  width: Width;
 }
 
 export type Label = Label2;
@@ -35,10 +42,33 @@ export type Value = number;
 /** The document's value is a number, the file's a text. */
 export type Either = string & Value2 | number & Value;
 
+/** Each file has a default size in its forms, one a number with an $id, the other two texts. */
+export type Sizes = {
+  number?: Size;
+  texts?: Size2;
+  "by-pointer"?: Default;
+  "by-id"?: Length;
+};
+
 export type Label2 = Label3;
 
 export type Value2 = Value3;
 
+export type Size = Default;
+
+export type Size2 = Default2;
+
+export type Default = number;
+
+export type Length = Default;
+
 export type Label3 = string;
 
 export type Value3 = string;
+
+export type Default2 = {
+  width?: string;
+  height?: Width;
+};
+
+export type Width = string;

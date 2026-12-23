@@ -2,7 +2,7 @@
 
 import { DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
-import { type Index, indexIds, throughData } from "./ids.ts";
+import { type Index, indexIds } from "./ids.ts";
 import {
 	get,
 	JsonObject,
@@ -20,6 +20,7 @@ import {
 	withoutFragment,
 } from "./uri.ts";
 import { isV32, type Version } from "./version.ts";
+import { DATA } from "./vocab.ts";
 
 /** The base URI of the document itself: a placeholder no `$id` can collide with by accident. */
 const DOCUMENT = "https://kanagata.invalid/document";
@@ -286,35 +287,39 @@ export class Documents {
 		} catch (e) {
 			return e as DiagError;
 		}
-		const inside = anchored ? scope : this.#within(doc, fragment, fileBase);
-		// Its file was indexed without it.
-		if (this.#version.refSiblings && throughData(fragment))
-			this.#indexIn(resource, value, inside);
 		return {
 			value: read,
-			base: inside,
+			base: anchored ? scope : this.#within(doc, fragment, resource, fileBase),
 			uri: `${anchored ? scope : resource}#${fragment}`,
 			where,
 		};
 	}
 
 	/**
-	 * The base URI at a JSON Pointer into a document: the nearest `$id` on the way
-	 * (3.1, 3.2), whose relative `$ref`s resolve against it, or the document's.
+	 * The base URI at a JSON Pointer into the document or resource `resource`: the nearest
+	 * `$id` on the way (3.1, 3.2), whose relative `$ref`s resolve against it, or `base`, its
+	 * own. A key on the way whose value is data elsewhere (`DATA`) is a name here, and its
+	 * value, which may not be indexed yet, may have the `$id`.
 	 */
-	#within(doc: Value, fragment: string, resource: string): string {
-		if (!this.#version.refSiblings) return resource;
-		let base = resource;
+	#within(
+		doc: Value,
+		fragment: string,
+		resource: string,
+		base: string,
+	): string {
+		if (!this.#version.refSiblings) return base;
+		let here = base;
 		let cur: Value | undefined = doc;
 		// The pointer resolved, so every token names a member or an index.
 		for (const raw of fragment.slice(1).split("/")) {
 			const id = str(cur, "$id");
-			if (id !== undefined && notUriReference(id, base) === undefined)
-				base = resolveId(id, base);
+			if (id !== undefined && notUriReference(id, here) === undefined)
+				here = resolveId(id, here);
 			const token = unescapeToken(raw);
 			cur = Array.isArray(cur) ? cur[Number(token)] : get(cur, token);
+			if (DATA.has(token)) this.#indexIn(resource, cur as Value, here);
 		}
-		return base;
+		return here;
 	}
 
 	/**
@@ -355,16 +360,26 @@ export class Documents {
 		return doc;
 	}
 
-	/** Indexes a value read from `base` in the document or the file `resource` is in: its `$id`s and `$anchor`s. */
+	/**
+	 * Indexes a value read from `base` in the document or the file `resource` is in: its
+	 * `$id`s and `$anchor`s. A value that many references lead through is indexed once for
+	 * each file (two can declare `resource`) and base (a YAML alias can have several).
+	 */
 	#indexIn(resource: string, value: Value, base: string): void {
+		const file = this.#fileOf.get(resource);
+		const from = `${file} ${base}`;
+		const known = this.#indexedFrom.get(value) ?? new Set();
+		if (known.has(from)) return;
+		this.#indexedFrom.set(value, known.add(from));
 		const index = this.#ids();
 		const ids = this.#idsIn.get(resource);
 		indexIds(index, ids ?? index.ids, value, base);
-		if (ids !== undefined) {
-			const file = this.#fileOf.get(resource) as string;
-			for (const uri of ids.keys()) this.#inFile(uri, ids, file);
-		}
+		if (ids !== undefined)
+			for (const uri of ids.keys()) this.#inFile(uri, ids, file as string);
 	}
+
+	/** The files and base URIs each value was indexed for by `#indexIn`. */
+	readonly #indexedFrom = new Map<Value, Set<string>>();
 
 	/**
 	 * Indexes what the references through data reach (`Index.through`), as locating them
