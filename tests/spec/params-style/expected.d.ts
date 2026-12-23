@@ -133,6 +133,29 @@ export interface paths {
       };
     };
   };
+  "/kinds": {
+    /** A string that only the members of an allOf say together is a scalar, which needs no style; a type JSON Schema does not have, and const, which 3.0 does not, say no kind. */
+    get: {
+      parameters: {
+        query?: {
+          tags?: string[];
+          together?: string;
+          unknown?: unknown;
+          undefined_in_30?: unknown;
+        };
+      };
+      style: {
+        query: {
+          tags: "form-unexploded";
+          unknown: "deepObject";
+          undefined_in_30: "deepObject";
+        };
+      };
+      responses: {
+        200: {};
+      };
+    };
+  };
 }
 
 export interface operations {}

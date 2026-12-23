@@ -127,7 +127,7 @@ paths:
             encoding: { page: { style: form, explode: false } }
       responses: { "204": { description: ok } }
     put:
-      description: Two objects, of which one has a style, and a style for a field the form does not have, so the style is not that of the whole form.
+      description: Two objects, of which one has a style, and a style for a field the form does not admit, which has none to name, so the style is not that of the whole form.
       requestBody:
         required: true
         content:
@@ -137,6 +137,18 @@ paths:
           multipart/form-data:
             schema: { type: object, properties: { where: { type: object } }, additionalProperties: false }
             encoding: { where: { style: deepObject }, sort: { style: deepObject } }
+      responses: { "204": { description: ok } }
+    patch:
+      description: One object, beside which one member of the form admits other fields, so the style is not that of the whole form.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              anyOf:
+                - { type: object, properties: { where: { type: object } }, additionalProperties: false }
+                - { type: object, properties: { where: { type: object } } }
+            encoding: { where: { style: deepObject } }
       responses: { "204": { description: ok } }
   /not-in-the-type:
     post:

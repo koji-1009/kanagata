@@ -5,12 +5,21 @@ import { DiagError } from "../input/diag.ts";
 import type { Located } from "../input/documents.ts";
 import { child, get, JsonObject, type Value } from "../input/json.ts";
 import type { Place } from "../input/resolver.ts";
-import { applied, members } from "../input/vocab.ts";
+import { additional, applied, members, restItems } from "../input/vocab.ts";
+import { regex } from "../pattern/regex.ts";
 import { render } from "../pattern/template.ts";
 import { isBinaryString } from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
 import { closedKeys } from "../schema/keys.ts";
-import { typeKinds, valueKinds } from "../schema/kinds.ts";
+import {
+	hasArrayKeywords,
+	hasObjectKeywords,
+	keywordKinds,
+	kindsSaid,
+	typeKinds,
+	valueKinds,
+	valuesListed,
+} from "../schema/kinds.ts";
 import { union } from "../ty/algebra.ts";
 import type { Settled } from "../ty/converted.ts";
 import {
@@ -86,7 +95,11 @@ export function paramStyle(
 	const declared = styleFields(p, at);
 	const s = p.get("schema");
 	if (s === undefined) return { scalar: false };
-	const scalar = onlyKinds(cx, s, SCALAR);
+	const scalar = onlyKinds(
+		cx,
+		cx.schemaObjects.read(s, child(at, "schema")),
+		SCALAR,
+	);
 	const rule = PARAM_STYLES[loc] as { fallback: string; styles: string[] };
 	const style = declared.style ?? rule.fallback;
 	if (!rule.styles.includes(style) || (style === "cookie" && !cx.version.v32))
@@ -195,24 +208,34 @@ function formStyle(
 		if (encoding === undefined) return undefined;
 		const eAt = child(at, "encoding");
 		const encodings = new Map(objectAt(encoding, eAt, "encoding").entries);
-		const [props, closed] = formProperties(cx, m.get("schema"));
+		const written = m.get("schema");
+		const whole =
+			written && cx.schemaObjects.read(written, child(at, "schema"));
+		const { applying, props, closed } = formSchemas(cx, whole);
 		const field = (name: string): StyledField => {
-			const schemas = props.get(name) ?? [];
 			const { said, open } = fieldKinds(ty, name);
-			// Whether the schemas that name the field say it is of these kinds only: one does for
-			// each object the form admits, or, where its type admits no field it does not say,
-			// each of them does.
+			// Whether the schemas that say the field say it is of these kinds only: one does for
+			// each object the form admits, or, where a property names it and the form's type
+			// admits no field it does not say, each of them does.
 			const say = (kinds: readonly Kind[], of: Asking): boolean => {
-				const ask = (s: Value) => onlyKinds(cx, s, kinds, of);
-				const own = (s: JsonObject) => {
-					const named = get(s.get("properties"), name);
-					return (named !== undefined && ask(named)) || noObject(cx, s);
+				// undefined where the schema does not say the field.
+				const says = (s: JsonObject): boolean | undefined => {
+					const own = fieldSchemas(s, name);
+					return own.length === 0
+						? undefined
+						: own.some((f) => onlyKinds(cx, f, kinds, of));
 				};
 				return (
-					saidOfEach(cx, m.get("schema"), own) ||
+					saidOfEach(
+						cx,
+						whole,
+						(s, each) => says(s) || noObject(cx, s) || saidByCondition(s, each),
+					) ||
 					(!open &&
-						schemas.length > 0 &&
-						schemas.every((s) => cx.refs.inPlace(s.place, () => ask(s.value))))
+						props.has(name) &&
+						applying.every(({ schema, place }) =>
+							cx.refs.inPlace(place, () => says(schema) ?? true),
+						))
 				);
 			};
 			// Whether the strings of a URL-encoded body's field are bytes, which its type does
@@ -222,17 +245,14 @@ function formStyle(
 				return say(["bytes", "json"], own ? "each" : "items");
 			};
 			// Whether the field is of these kinds only, or, `perItem`, each item of an array: as
-			// its type says, and, where that does not say it (a `then` names it, or it is not
-			// sent), as its schemas do.
+			// its type says, or, where that does not say all it may be (it is under other keys, a
+			// `then` names it, or it is not sent), as its schemas do.
 			const only = (kinds: readonly Kind[], perItem = false): boolean => {
 				const each = said(perItem);
-				if (
-					(open || each === undefined) &&
-					!say(kinds, perItem ? "each" : "value")
-				)
-					return false;
+				if (open || each === undefined)
+					return say(kinds, perItem ? "each" : "value");
 				const text = form && kinds.includes("bytes");
-				return (each ?? []).every(
+				return each.every(
 					(k) => kinds.includes(k) || (k === "scalar" && text && bytes()),
 				);
 			};
@@ -264,7 +284,7 @@ function formStyle(
 		const shorthand =
 			closed && [...encodings.keys()].every((n) => props.has(n));
 		// A field without an Encoding Object only tells whether one style may stand for all.
-		const names = [...new Set([...props.keys(), ...encodings.keys()])].filter(
+		const names = [...new Set([...props, ...encodings.keys()])].filter(
 			(n) => shorthand || encodings.has(n),
 		);
 		return styleGroup(names.map(field), shorthand);
@@ -279,9 +299,9 @@ function contentTypeOf(e: JsonObject, at: string): string | undefined {
 	throw new DiagError(child(at, "contentType"), "contentType must be a string");
 }
 
-/** A schema of a form field, with where it is read. */
-interface FieldSchema {
-	value: Value;
+/** A schema that applies to a form, with where it is read. */
+interface FormSchema {
+	schema: JsonObject;
 	place: Place;
 }
 
@@ -423,28 +443,44 @@ function fieldStyle(declared: {
 }
 
 /**
- * The properties a form's schema names, each with the schemas that say it: its own, and
- * those of each schema that applies to the form (`eachApplied`). And whether one that
- * always applies admits no others (`closedKeys`).
+ * The schemas that apply to a form (`eachApplied`), the properties they name, and whether one
+ * that always applies admits no others (`closedKeys`).
  */
-function formProperties(
+function formSchemas(
 	cx: Reader,
 	s: Value | undefined,
-): [Map<string, FieldSchema[]>, boolean] {
-	const props = new Map<string, FieldSchema[]>();
+): { applying: FormSchema[]; props: Set<string>; closed: boolean } {
+	const applying: FormSchema[] = [];
+	const props = new Set<string>();
 	let closed = false;
-	eachApplied(cx, s, (form, sometimes) => {
-		const named = form.get("properties");
-		for (const [name, value] of named instanceof JsonObject
-			? named.entries
-			: [])
-			props.set(name, [
-				...(props.get(name) ?? []),
-				{ value, place: cx.refs.place },
-			]);
-		if (!sometimes && closedKeys(form) !== undefined) closed = true;
+	eachApplied(cx, s, (schema, sometimes) => {
+		applying.push({ schema, place: cx.refs.place });
+		const named = schema.get("properties");
+		if (named instanceof JsonObject)
+			for (const [name] of named.entries) props.add(name);
+		if (!sometimes && closedKeys(schema) !== undefined) closed = true;
 	});
-	return [props, closed];
+	return { applying, props, closed };
+}
+
+/**
+ * The schemas an object's schema says a field is of: its property's and those of the
+ * patterns its key matches, or, where it is of none, that of the other keys. Whether a
+ * pattern JavaScript cannot read matches is not known.
+ */
+function fieldSchemas(s: JsonObject, name: string): Value[] {
+	const named = get(s.get("properties"), name);
+	const own = named === undefined ? [] : [named];
+	const patterns = s.get("patternProperties");
+	let other = additional(s)?.value;
+	for (const [pattern, value] of patterns instanceof JsonObject
+		? patterns.entries
+		: []) {
+		const matched = regex(pattern)?.test(name);
+		if (matched) own.push(value);
+		if (matched !== false) other = undefined;
+	}
+	return own.length > 0 || other === undefined ? own : [other];
 }
 
 /** A Parameter's or Encoding Object's style, explode and allowReserved, each where given. */
@@ -525,7 +561,7 @@ const SCALAR: readonly Kind[] = ["scalar", "bytes"];
 /**
  * What `saidOfEach` has asked of the schemas references reach: the answers `known`, and those
  * it is `within`, so that a cycle is not followed again. Once one was (`cut`), a no may be
- * for that alone, and is not kept.
+ * for that alone, and is kept only until the next yes.
  */
 interface Asked {
 	known: Map<string, boolean>;
@@ -533,20 +569,23 @@ interface Asked {
 	cut: boolean;
 }
 
+/** Whether something is said of each value a schema admits (see `saidOfEach`). */
+type SaidOf = (s: Value | undefined) => boolean;
+
 /**
- * Whether a schema says something of each value it admits, as `own` tells of its keywords:
- * its own do, those of a schema a reference reaches or of an `allOf` member, or those of
- * every member of an `anyOf` or `oneOf`.
+ * Whether a schema says something of each value it admits, as `own` tells of its keywords,
+ * given what tells of the schemas they hold: its own do, those of a schema a reference
+ * reaches or of an `allOf` member, or those of every member of an `anyOf` or `oneOf`.
  */
 function saidOfEach(
 	cx: Reader,
 	s: Value | undefined,
-	own: (s: JsonObject) => boolean,
+	own: (s: JsonObject, said: SaidOf) => boolean,
 	asked: Asked = { known: new Map(), within: new Set(), cut: false },
 ): boolean {
 	// `false` admits no value (`items: false` past a tuple's own).
 	if (!(s instanceof JsonObject)) return s === false;
-	const said = (m: Value) => saidOfEach(cx, m, own, asked);
+	const said: SaidOf = (m) => saidOfEach(cx, m, own, asked);
 	const target = (t: Located): boolean =>
 		cx.refs.inTarget(t, () => {
 			const reading = cx.refs.readingOf(t);
@@ -559,7 +598,10 @@ function saidOfEach(
 			asked.within.add(reading);
 			const is = said(t.value);
 			asked.within.delete(reading);
-			if (is || !asked.cut) asked.known.set(reading, is);
+			asked.known.set(reading, is);
+			if (is && asked.cut)
+				for (const [other, told] of asked.known)
+					if (!told) asked.known.delete(other);
 			return is;
 		});
 	return cx.refs.inOwnResource(
@@ -567,7 +609,7 @@ function saidOfEach(
 		() =>
 			cx.refs.reached(s).some(target) ||
 			(cx.version.readsSiblings(s) &&
-				(own(s) ||
+				(own(s, said) ||
 					members(s, ["allOf"]).some(said) ||
 					["anyOf", "oneOf"].some((k) => {
 						const each = members(s, [k]);
@@ -575,6 +617,15 @@ function saidOfEach(
 					}))),
 	);
 }
+
+/**
+ * Whether the condition of a schema says something of each value: one its `if` admits is as
+ * that or its `then` says, any other as its `else` does.
+ */
+const saidByCondition = (s: JsonObject, said: SaidOf): boolean =>
+	s.get("if") !== undefined &&
+	(said(s.get("if")) || said(s.get("then"))) &&
+	said(s.get("else"));
 
 /** Whether a schema's `type`, `const` or `enum` says that it admits no object. */
 function noObject(cx: Reader, s: JsonObject): boolean {
@@ -585,14 +636,23 @@ function noObject(cx: Reader, s: JsonObject): boolean {
 
 /**
  * What `onlyKinds` asks of: the `value`; the value, but `each` item of an array, as a form's
- * field sends them; or the `items` of a value that is an array, whose `type` need not say so.
+ * field sends them; the `items` of a value that is an array, whose `type` need not say so;
+ * or a value that is one of the `strings`.
  */
-type Asking = "value" | "each" | "items";
+type Asking = "value" | "each" | "items" | "strings";
+
+/** The kind of the only values some of these ask of. */
+const ASKED: Partial<Record<Asking, string>> = {
+	items: "array",
+	strings: "string",
+};
 
 /**
  * Whether a schema admits values of these kinds only, null aside, which a style or a form
- * leaves out: as its `type`, `enum`, `const`, references and composition say; any other
- * schema may admit all.
+ * leaves out: as its `type`, `enum`, `const`, references, composition and condition say.
+ * Where no one of its schemas says it, but each value is of one that names kinds, they say
+ * it together, and the object and array keywords of one without `type` say its kind
+ * (`kindsSaid`). Any other schema may admit all.
  */
 function onlyKinds(
 	cx: Reader,
@@ -600,7 +660,31 @@ function onlyKinds(
 	kinds: readonly Kind[],
 	of: Asking = "value",
 ): boolean {
-	return saidOfEach(cx, s, (own) => ownKinds(cx, own, kinds, of));
+	const said = (what: Asking) =>
+		saidOfEach(
+			cx,
+			s,
+			(own, each) =>
+				ownKinds(cx, own, kinds, what) || saidByCondition(own, each),
+		);
+	const typed = (k: string): boolean => {
+		if (k === "array" && of === "each") return said("items");
+		if (k === "object" || k === "array") return kinds.includes("json");
+		return (
+			k === "null" ||
+			kinds.includes("scalar") ||
+			(k === "string" && said("strings"))
+		);
+	};
+	if (said(of)) return true;
+	if (
+		ASKED[of] !== undefined ||
+		!(s instanceof JsonObject) ||
+		!saidOfEach(cx, s, (own) => namesKinds(cx, own))
+	)
+		return false;
+	const { only, some } = kindsSaid(cx, s);
+	return (only ?? [...keywordKinds(cx, s, true), ...some]).every(typed);
 }
 
 /** `onlyKinds` as the schema's own `type`, `enum` or `const` says. */
@@ -618,26 +702,26 @@ function ownKinds(
 		const said = s.get("prefixItems");
 		const prefix = Array.isArray(said) ? said : [];
 		const end = prefix.indexOf(false);
-		return end === -1 ? [...prefix, s.get("items")] : prefix.slice(0, end);
+		return end === -1 ? [...prefix, restItems(s)?.value] : prefix.slice(0, end);
 	};
-	const kindOfType = (t: Value): Kind => {
-		if (t === "object" || t === "array") return "json";
-		return t === "string" && isBinaryString(cx, s) ? "bytes" : "scalar";
+	const typed = (t: string): boolean => {
+		if (t === "null" || t !== (ASKED[of] ?? t)) return true;
+		if (t === "array" && of !== "value")
+			return items().every((item) => onlyKinds(cx, item, kinds));
+		if (t === "object" || t === "array") return kinds.includes("json");
+		const bytes = t === "string" && isBinaryString(cx, s);
+		return kinds.includes(bytes ? "bytes" : "scalar");
 	};
-	const typed = (t: Value): boolean =>
-		t === "null" ||
-		(of !== "value" && t === "array"
-			? items().every((item) => onlyKinds(cx, item, kinds))
-			: kinds.includes(kindOfType(t)));
-	const type = s.get("type") ?? (of === "items" ? "array" : undefined);
-	const types =
-		typeof type === "string" ? [type] : Array.isArray(type) ? type : undefined;
-	if (types?.every(typed)) return true;
-	const values = s.get("enum");
-	if (Array.isArray(values) && values.every(value)) return true;
-	const constant = s.get("const");
-	return constant !== undefined && value(constant);
+	const types = typeKinds(cx, s) ?? (of === "items" ? ["array"] : undefined);
+	return (types?.every(typed) || valuesListed(s)?.every(value)) ?? false;
 }
+
+/** Whether a schema's own keywords name kinds of value: `type`, `const` and `enum`, and those of objects and arrays. */
+const namesKinds = (cx: Reader, s: JsonObject): boolean =>
+	typeKinds(cx, s) !== undefined ||
+	valuesListed(s) !== undefined ||
+	hasObjectKeywords(s) ||
+	hasArrayKeywords(s);
 
 /** The kind of a JSON value that is not null. */
 function kindOf(v: Value): Kind {

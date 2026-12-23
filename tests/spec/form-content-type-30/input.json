@@ -21,6 +21,17 @@
                 "tags": { "contentType": "text/plain" }
               }
             },
+            "multipart/mixed": {
+              "schema": {
+                "type": "object",
+                "patternProperties": { "^scan": { "type": "string", "format": "binary" } },
+                "additionalProperties": { "type": "string" }
+              },
+              "encoding": {
+                "scan": { "contentType": "image/png" },
+                "note": { "contentType": "text/plain" }
+              }
+            },
             "application/x-www-form-urlencoded": {
               "schema": { "type": "object", "properties": { "meta": { "type": "object" } } },
               "encoding": {

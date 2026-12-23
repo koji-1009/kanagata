@@ -2,7 +2,7 @@
 
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
-import { applied } from "../input/vocab.ts";
+import { additional, applied, restItems } from "../input/vocab.ts";
 import type { RawPosition, Reader } from "./ctx.ts";
 
 /**
@@ -41,7 +41,7 @@ function bytesIn(
 	if (applied(v).some((m) => at(m, pos))) return true;
 	const prefix = v.get("prefixItems");
 	// The items of a part by name, or of a multipart body that is an array, are parts.
-	const items = [v.get("items"), ...(Array.isArray(prefix) ? prefix : [])];
+	const items = [restItems(v)?.value, ...(Array.isArray(prefix) ? prefix : [])];
 	if (pos === "parts") {
 		const props = v.get("properties");
 		const pp = v.get("patternProperties");
@@ -49,7 +49,7 @@ function bytesIn(
 			[
 				...(props instanceof JsonObject ? props.entries.map(([, s]) => s) : []),
 				...(pp instanceof JsonObject ? pp.entries.map(([, s]) => s) : []),
-				v.get("additionalProperties"),
+				additional(v)?.value,
 			].some((s) => s !== undefined && at(s, "part")) ||
 			items.some((s) => s !== undefined && at(s, "item"))
 		);

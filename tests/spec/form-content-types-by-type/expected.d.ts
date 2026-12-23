@@ -140,7 +140,7 @@ export interface paths {
     };
   };
   "/styles": {
-    /** Two objects, of which one has a style, and a style for a field the form does not have, so the style is not that of the whole form. */
+    /** Two objects, of which one has a style, and a style for a field the form does not admit, which has none to name, so the style is not that of the whole form. */
     put: {
       requestBody: {
         content: {
@@ -158,7 +158,6 @@ export interface paths {
           };
           "multipart/form-data": {
             where: "deepObject";
-            sort: "deepObject";
           };
         };
       };
@@ -184,6 +183,24 @@ export interface paths {
         style: {
           "application/x-www-form-urlencoded": {
             url: "deepObject";
+          };
+        };
+      };
+      responses: {
+        204: {};
+      };
+    };
+    /** One object, beside which one member of the form admits other fields, so the style is not that of the whole form. */
+    patch: {
+      requestBody: {
+        content: {
+          "application/x-www-form-urlencoded": {
+            where?: Record<string, unknown>;
+          };
+        };
+        style: {
+          "application/x-www-form-urlencoded": {
+            where: "deepObject";
           };
         };
       };
