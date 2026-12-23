@@ -1,0 +1,33 @@
+# A file of schemas may have one named as a field or keyword whose own keys are names: its keys are keywords.
+openapi: 3.1.0
+info: { title: Schemas named as fields that map names, version: "1" }
+components:
+  schemas:
+    Headers:
+      description: The $anchor in the property default is found.
+      $ref: "shapes.yaml#/headers"
+    Unit:
+      description: The $anchor in the example of headers is data, so this is the one after it.
+      $ref: "shapes.yaml#unit"
+    Style:
+      description: Where only an $anchor in it is referred to, a keyword with a value that is no schema says that it is one, a string,
+      $ref: "shapes.yaml#style"
+    Scale:
+      description: a list,
+      $ref: "shapes.yaml#scale"
+    Depth:
+      description: or a number.
+      $ref: "shapes.yaml#depth"
+    Kind:
+      description: Where none has, a reference to it does, also one further on in this document.
+      $ref: "shapes.yaml#kind"
+    Responses:
+      $ref: "shapes.yaml#/responses"
+    Blank:
+      description: A property without a schema, or with a boolean one, is a name among names.
+      type: object
+      properties:
+        blank:
+        any: true
+        default: { $anchor: blank, type: string }
+        again: { $ref: "#blank" }

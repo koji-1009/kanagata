@@ -3,7 +3,11 @@
   "paths": {},
   "components": {
     "schemas": {
-      "Item": { "type": "object", "properties": { "next": { "$ref": "#undefined" } } }
+      "parameters": { "properties": { "page": { "type": "integer" } }, "example": { "$anchor": "data" } },
+      "Item": {
+        "type": "object",
+        "properties": { "search": { "$ref": "#/components/schemas/parameters" }, "next": { "$ref": "#data" } }
+      }
     }
   }
 }

@@ -61,6 +61,7 @@
 - Keep the values of other kinds than objects (`null`, a string) of a `oneOf` or `anyOf` member with `additionalProperties: false`, and of a `oneOf` member that only requires keys, which were left out where another member names a key: `{ type: [object, "null"], oneOf: [{ required: [a] }, { type: object, required: [b] }] }` had no `null` ([#186](https://github.com/koji-1009/kanagata/pull/186))
 - Find the `$id` of a schema that a `$ref` leads into through a key such as `default` (`responses.yaml#/default/content/application~1json/schema/properties/lines`): a `$ref` there was read as one to another file, and a schema there without one was written out, not named as others in another file are ([#188](https://github.com/koji-1009/kanagata/pull/188))
 - Resolve the `$ref`s where a pointer leads into a schema whose relative `$id` has a directory (`$id: schemas/order`), from inside it (`#/$defs/lines`) or by the `$id` (`schemas/order#/$defs/lines`): the directory was added twice, and another file read (`schemas/schemas/leaf`) ([#189](https://github.com/koji-1009/kanagata/pull/189))
+- Read a schema that a file of schemas names as a keyword or field whose own keys are names (`schemas`, `properties`, `webhooks`) as a schema where it has a `type`, or another keyword whose value is a string, a number or a list: an `$anchor` or `$id` under its property `default` was not found, and one in its `example`, which is data, was ([#190](https://github.com/koji-1009/kanagata/pull/190))
 
 ## 1.0.1
 

@@ -9,6 +9,7 @@ paths:
           in: query
           schema: { $ref: "responses.yaml#code" }
       responses:
+        x-owner: An extension is no response, so the others are named still.
         default:
           description: The $anchor and the $dynamicRef in a default response are read.
           content:

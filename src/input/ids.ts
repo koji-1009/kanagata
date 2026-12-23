@@ -1,6 +1,6 @@
 // The schema resources (`$id`) and anchors of the documents read, by absolute URI.
 
-import { JsonObject, type Value } from "./json.ts";
+import { JsonObject, jsonKind, type Value } from "./json.ts";
 import { notUriReference, resolveId } from "./uri.ts";
 import { DATA, NAME_MAPS, REFS } from "./vocab.ts";
 
@@ -21,12 +21,30 @@ const NAMES = new Set([
 ]);
 
 /**
- * Whether a `$ref`'s fragment leads through a key whose value is data unless the key is a
- * name: what the `$ref` reaches is no data, so there it is one (`default` in a file that is
- * a map of responses).
+ * Whether the keys of a key's value are names: those under one of `NAMES` are, but where
+ * one has a string, a number or a list, as no schema or other object is (an extension,
+ * `x-`, may be). That is a keyword, of a schema named so in a file of schemas (`headers`).
  */
-const throughData = (fragment: string): boolean =>
-	fragment.startsWith("/") && fragment.split("/").some((k) => DATA.has(k));
+const mapsNames = (key: string, v: Value): boolean =>
+	NAMES.has(key) &&
+	v instanceof JsonObject &&
+	v.entries.every(
+		([k, x]) =>
+			k.startsWith("x-") || ["object", "boolean", "null"].includes(jsonKind(x)),
+	);
+
+/**
+ * Whether a key on the way of a `$ref`'s pointer, or the `last`, is a name where `indexIds`
+ * read it as a keyword or a field: what the `$ref` reaches is no data (`default` in a file
+ * that is a map of responses), nor a map of names (`headers` in one of schemas).
+ */
+export const isName = (key: string, last: boolean): boolean =>
+	DATA.has(key) || (last && NAMES.has(key));
+
+/** Whether a `$ref`'s fragment leads through such a name. */
+const throughName = (fragment: string): boolean =>
+	fragment.startsWith("/") &&
+	fragment.split("/").some((k, i, keys) => isName(k, i === keys.length - 1));
 
 /** The schema resources and anchors found in the documents read. */
 export interface Index {
@@ -43,7 +61,7 @@ export interface Index {
 	resources: Map<Value, string>;
 	/** The fragment of each `$dynamicRef` in the documents read, as it is looked up: an anchor's name, a pointer, or none. */
 	dynamicRefs: Set<string>;
-	/** The references through data (`throughData`) and their base URIs, whose targets are still to index. */
+	/** The references through names read otherwise (`isName`) and their base URIs, whose targets are still to index. */
 	through: { ref: string; base: string }[];
 }
 
@@ -98,12 +116,12 @@ export function indexIds(
 			// YAML scalar has. One that is no URI reference reaches nothing.
 			if (key === "$dynamicRef" && notUriReference(ref, here) === undefined)
 				index.dynamicRefs.add(new URL(ref, here).hash.slice(1));
-			if (throughData(ref.slice(ref.indexOf("#") + 1)))
+			if (throughName(ref.slice(ref.indexOf("#") + 1)))
 				index.through.push({ ref, base: here });
 		}
 		for (const [k, x] of v.entries) {
 			if (!names && DATA.has(k)) continue;
-			walk(x, here, !names && NAMES.has(k));
+			walk(x, here, !names && mapsNames(k, x));
 		}
 	};
 	walk(doc, base, false);
