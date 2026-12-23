@@ -2,7 +2,7 @@
 
 import { DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
-import { type Index, indexIds } from "./ids.ts";
+import { type Index, indexIds, isName } from "./ids.ts";
 import {
 	get,
 	JsonObject,
@@ -20,7 +20,6 @@ import {
 	withoutFragment,
 } from "./uri.ts";
 import { isV32, type Version } from "./version.ts";
-import { DATA } from "./vocab.ts";
 
 /** The base URI of the document itself: a placeholder no `$id` can collide with by accident. */
 const DOCUMENT = "https://kanagata.invalid/document";
@@ -301,9 +300,8 @@ export class Documents {
 	/**
 	 * The base URI at a JSON Pointer into the document or resource `resource`: the nearest
 	 * `$id` on the way (3.1, 3.2), whose relative `$ref`s resolve against it, or `base`, that
-	 * of its root, the root's own `$id` included. A key on the way whose value is data
-	 * elsewhere (`DATA`) is a name here, and its value, which may not be indexed yet, may
-	 * have the `$id`.
+	 * of its root, the root's own `$id` included. The value of a key on the way that is a
+	 * name (`isName`) may not be indexed yet as what it is, and may have the `$id`.
 	 */
 	#within(
 		doc: Value,
@@ -314,14 +312,16 @@ export class Documents {
 		if (!this.#version.refSiblings) return base;
 		let here = base;
 		let cur: Value | undefined = doc;
+		const tokens = fragment.slice(1).split("/");
 		// The pointer resolved, so every token names a member or an index.
-		for (const raw of fragment.slice(1).split("/")) {
+		for (const [i, raw] of tokens.entries()) {
 			const id = cur === doc ? undefined : str(cur, "$id");
 			if (id !== undefined && notUriReference(id, here) === undefined)
 				here = resolveId(id, here);
 			const token = unescapeToken(raw);
 			cur = Array.isArray(cur) ? cur[Number(token)] : get(cur, token);
-			if (DATA.has(token)) this.#indexIn(resource, cur as Value, here);
+			if (isName(token, i === tokens.length - 1))
+				this.#indexIn(resource, cur as Value, here);
 		}
 		return here;
 	}

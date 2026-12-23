@@ -1,0 +1,22 @@
+headers:
+  type: object
+  properties:
+    default: { $anchor: width, type: integer }
+    other: { $ref: "#width" }
+  example: { $anchor: unit, type: boolean }
+unit: { $anchor: unit, enum: [px, em] }
+schemas:
+  type: object
+  properties:
+    example: { $anchor: style, type: string }
+parameters:
+  required: [examples]
+  properties:
+    examples: { $anchor: scale, type: number }
+encoding:
+  minProperties: 1
+  properties:
+    const: { $anchor: depth, type: [number, "null"] }
+responses:
+  properties:
+    default: { $anchor: kind, type: boolean }
