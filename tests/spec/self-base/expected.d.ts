@@ -27,6 +27,11 @@ export interface paths {
             "application/json": User;
           };
         };
+        410: {
+          content: {
+            "application/json": Copy;
+          };
+        };
       };
     };
   };
@@ -38,7 +43,9 @@ export interface schemas {
   User: User;
   Code: Code;
   Error: Error;
+  copy: Copy;
   detail: Detail;
+  code: Code2;
 }
 
 export type User = {
@@ -52,4 +59,8 @@ export type Error = {
   detail?: Detail;
 };
 
+export type Copy = Code2;
+
 export type Detail = string;
+
+export type Code2 = number;

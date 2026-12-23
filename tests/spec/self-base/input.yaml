@@ -24,6 +24,11 @@ paths:
             application/json:
               # This document by the URL it is read from.
               schema: { $ref: "../input.yaml#/components/schemas/User" }
+        "410":
+          content:
+            application/json:
+              # A file with a schema of its own by the URL of common.yaml.
+              schema: { $ref: "../copy.yaml" }
 components:
   schemas:
     User:

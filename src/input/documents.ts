@@ -260,22 +260,25 @@ export class Documents {
 					: named;
 		const index = this.#ids();
 		// The file the $ref is in declares the resource, or the document does, or it is a file.
+		const declared =
+			this.#idsIn.get(base)?.get(resource) ?? index.ids.get(resource);
 		const doc =
 			resource === this.documentBase
 				? this.root
-				: (this.#idsIn.get(base)?.get(resource) ??
-					index.ids.get(resource) ??
+				: (declared ??
 					this.#files.get(resource) ??
 					this.#read(resource, r, at));
 		if (doc instanceof GenerateError) return doc;
-		// Inside another file, $refs resolve against its base: its $self (3.2), or its URL.
-		const fileBase = this.#fileBases.get(resource) ?? resource;
-		// A plain name is an $anchor in the resource the document is: a file whose root has an
-		// $id is that resource (3.1, 3.2), so its $refs resolve against the $id.
+		// What $refs at its root resolve against: the $id it is declared by, or that a file has
+		// there (3.1, 3.2), or else the file's base: its $self (3.2), or its URL.
+		const root =
+			doc === declared
+				? resource
+				: (this.ownResource(doc) ?? this.#fileBases.get(resource) ?? resource);
+		// A plain name is an $anchor in the resource the root is.
 		const anchored = fragment !== "" && !fragment.startsWith("/");
-		const scope = anchored ? (this.ownResource(doc) ?? fileBase) : fileBase;
 		const value = anchored
-			? index.anchors.get(`${scope}#${fragment}`)
+			? index.anchors.get(`${root}#${fragment}`)
 			: pointer(doc, `#${fragment}`);
 		if (value === undefined)
 			return new DiagError(at, `$ref target not found: ${r}`);
@@ -289,17 +292,18 @@ export class Documents {
 		}
 		return {
 			value: read,
-			base: anchored ? scope : this.#within(doc, fragment, resource, fileBase),
-			uri: `${anchored ? scope : resource}#${fragment}`,
+			base: anchored ? root : this.#within(doc, fragment, resource, root),
+			uri: `${anchored ? root : resource}#${fragment}`,
 			where,
 		};
 	}
 
 	/**
 	 * The base URI at a JSON Pointer into the document or resource `resource`: the nearest
-	 * `$id` on the way (3.1, 3.2), whose relative `$ref`s resolve against it, or `base`, its
-	 * own. A key on the way whose value is data elsewhere (`DATA`) is a name here, and its
-	 * value, which may not be indexed yet, may have the `$id`.
+	 * `$id` on the way (3.1, 3.2), whose relative `$ref`s resolve against it, or `base`, that
+	 * of its root, the root's own `$id` included. A key on the way whose value is data
+	 * elsewhere (`DATA`) is a name here, and its value, which may not be indexed yet, may
+	 * have the `$id`.
 	 */
 	#within(
 		doc: Value,
@@ -312,7 +316,7 @@ export class Documents {
 		let cur: Value | undefined = doc;
 		// The pointer resolved, so every token names a member or an index.
 		for (const raw of fragment.slice(1).split("/")) {
-			const id = str(cur, "$id");
+			const id = cur === doc ? undefined : str(cur, "$id");
 			if (id !== undefined && notUriReference(id, here) === undefined)
 				here = resolveId(id, here);
 			const token = unescapeToken(raw);

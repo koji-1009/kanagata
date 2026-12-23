@@ -7,6 +7,9 @@ export interface operations {}
 export interface schemas {
   Leaf: Leaf;
   Holder: Holder;
+  Order: Order;
+  Lines: Lines;
+  Parts: Parts;
 }
 
 export type Leaf = {
@@ -19,3 +22,13 @@ export type Holder = {
     leaf?: Leaf;
   };
 };
+
+/** So is one a pointer leads into, from inside it or from outside (Lines, Parts), and that of a schema in it on the way, against it. */
+export type Order = {
+  lines?: Lines;
+  parts?: Parts;
+};
+
+export type Lines = Leaf[];
+
+export type Parts = Leaf[];

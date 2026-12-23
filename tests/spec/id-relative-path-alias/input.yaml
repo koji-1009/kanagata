@@ -1,0 +1,30 @@
+openapi: 3.1.0
+info: { title: One schema with a relative $id in two resources, version: "1" }
+paths: {}
+components:
+  schemas:
+    Inches:
+      description: A $ref into a schema that a YAML alias has in another resource too reads it in the resource it leads through, here inches.
+      $id: https://shop.example/inches/size
+      type: object
+      properties:
+        width: { $ref: "#/$defs/shape/$defs/side" }
+        height: { $ref: "parts/shape#/$defs/side" }
+        depth: { $ref: "parts/shape#side" }
+      $defs:
+        shape: &shape
+          $id: parts/shape
+          $defs:
+            side: { $anchor: side, type: array, items: { $ref: unit } }
+        unit: { $id: parts/unit, type: string }
+    Meters:
+      description: And here meters.
+      $id: https://shop.example/meters/size
+      type: object
+      properties:
+        width: { $ref: "#/$defs/shape/$defs/side" }
+        height: { $ref: "parts/shape#/$defs/side" }
+        depth: { $ref: "parts/shape#side" }
+      $defs:
+        shape: *shape
+        unit: { $id: parts/unit, type: number }
