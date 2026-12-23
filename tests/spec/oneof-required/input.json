@@ -109,6 +109,54 @@
       },
       "Either": {
         "anyOf": [{ "required": ["a"] }, { "required": ["b"] }]
+      },
+      "OrNull": {
+        "description": "required asks nothing of null, which only the member without type admits.",
+        "type": ["object", "null"],
+        "oneOf": [{ "required": ["a"] }, { "type": "object", "required": ["b"] }]
+      },
+      "OnlyNull": {
+        "description": "It is all that member admits where another admits every object: one without a is that other's alone.",
+        "type": ["object", "null"],
+        "oneOf": [{ "required": ["a"] }, { "type": "object" }]
+      },
+      "OnlyText": {
+        "description": "An object with a matches both, one without it neither.",
+        "type": ["object", "string"],
+        "oneOf": [{ "required": ["a"] }, { "type": "object", "required": ["a"] }]
+      },
+      "TextInTwo": {
+        "description": "Every string matches both members, so none is valid.",
+        "type": ["object", "string"],
+        "oneOf": [{ "required": ["a"] }, { "required": ["b"] }]
+      },
+      "TextInThree": {
+        "description": "Nor is one here, which matches all three.",
+        "type": ["object", "string"],
+        "oneOf": [{ "required": ["a"] }, { "required": ["b"] }, { "type": "string" }]
+      },
+      "TextInOther": {
+        "description": "Nor here, where it matches the first member and the third.",
+        "type": ["object", "string"],
+        "oneOf": [{ "required": ["a"] }, { "type": "object", "required": ["b"] }, { "type": "string" }]
+      },
+      "ShortText": {
+        "description": "A string of one character matches the first member alone, and TypeScript has no type for those.",
+        "type": ["object", "string"],
+        "oneOf": [{ "required": ["a"] }, { "type": "string", "minLength": 2 }]
+      },
+      "TextInCounted": {
+        "description": "The minProperties TypeScript cannot say is asked of objects: every string matches the first member and the third.",
+        "type": ["object", "string"],
+        "oneOf": [
+          { "required": ["a"] },
+          { "type": "object", "required": ["b"] },
+          { "type": ["object", "string"], "minProperties": 2 }
+        ]
+      },
+      "TextInCountedOnly": {
+        "type": ["object", "string"],
+        "oneOf": [{ "required": ["a"] }, { "type": ["object", "string"], "minProperties": 2 }]
       }
     }
   }

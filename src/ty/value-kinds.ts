@@ -159,6 +159,10 @@ export function memberKinds(m: Ty): ValueKind[] | undefined {
 	return k === undefined ? undefined : ONE_KIND[k];
 }
 
+/** Whether a type that is no union is of values other than objects, which have no keys. */
+export const keyless = (m: Ty): boolean =>
+	memberKinds(m)?.includes("object") === false;
+
 /** Whether values of two kinds can be one value: the same kind, or `integer` and `number`. */
 export const meets = (a: ValueKind, b: ValueKind): boolean =>
 	a === b ||

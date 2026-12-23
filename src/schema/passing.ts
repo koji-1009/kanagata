@@ -20,6 +20,7 @@ import {
 import { KIND_TY } from "../ty/value-kinds.ts";
 import type { Ctx } from "./ctx.ts";
 import {
+	alone,
 	contextKinds,
 	kindsOf,
 	kindsSaid,
@@ -103,10 +104,7 @@ function ownPassed(
 		);
 		const each = apart(cx, one, shared(cx, one, tys), [m, ...parents]);
 		// Nor is any left to one where another admits every value of the kind.
-		const left = each.filter(
-			(_, i) =>
-				!own[i] && !said.some((s, j) => j !== i && s.whole.includes(kind)),
-		);
+		const left = each.filter((_, i) => !own[i] && alone(said, i, kind));
 		parts.push(union(left));
 	}
 	const n = m.get("not");

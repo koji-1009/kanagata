@@ -16,6 +16,18 @@ export interface schemas {
   Whole: Whole;
   Listed: Listed;
   Typeless: Typeless;
+  ClosedOrNull: ClosedOrNull;
+  ClosedOrListed: ClosedOrListed;
+  ReferenceOrNull: ReferenceOrNull;
+  NoneOrA: NoneOrA;
+  ReferenceOrText: ReferenceOrText;
+  TextOrA: TextOrA;
+  NullInBoth: NullInBoth;
+  NoneOrB: NoneOrB;
+  NullInEither: NullInEither;
+  TextInBoth: TextInBoth;
+  TextBeside: TextBeside;
+  ShortText: ShortText;
 }
 
 /** required applies to objects: the member requiring b, a key the closed object forbids, admits no object but every string. */
@@ -79,3 +91,85 @@ export type Typeless = {
   b?: never;
   a: {} | null;
 } | string | number | boolean | null | unknown[];
+
+/** A closed member forbids the keys another member names, b, which null does not have. */
+export type ClosedOrNull = {
+  a?: unknown;
+  b?: never;
+} | null | {
+  b: {} | null;
+};
+
+/** Nor do the arrays its keywords say it can be. */
+export type ClosedOrListed = {
+  a?: unknown;
+  b?: never;
+} | {
+  b: {} | null;
+} | [unknown, ...unknown[]];
+
+/** Nor the null of a component. */
+export type ReferenceOrNull = NoneOrA & ({
+  b?: never;
+} | null) | {
+  b: {} | null;
+};
+
+export type NoneOrA = {
+  a?: unknown;
+} | null;
+
+/** Nor its strings: it is written out, as TypeScript reads string & { b?: never } as every string. */
+export type ReferenceOrText = {
+  a?: unknown;
+  b?: never;
+} | string | {
+  b: {} | null;
+};
+
+export type TextOrA = {
+  a?: unknown;
+} | string;
+
+/** null matches both members of the oneOf, so it is in neither. */
+export type NullInBoth = NoneOrA & {
+  b?: never;
+} | NoneOrB & {
+  a?: never;
+};
+
+export type NoneOrB = {
+  b?: unknown;
+} | null;
+
+/** An anyOf admits a value both its members do. */
+export type NullInEither = NoneOrA & ({
+  b?: never;
+} | null) | NoneOrB & ({
+  a?: never;
+} | null);
+
+/** Nor is a string here, which passes the member that asks for a key. */
+export type TextInBoth = {
+  a?: unknown;
+  b?: never;
+} | {
+  b: {} | null;
+};
+
+/** Nor where a type beside the oneOf names strings. */
+export type TextBeside = {
+  a?: unknown;
+  b?: never;
+} | {
+  b: {} | null;
+};
+
+/** A string of one character matches the first member alone, and TypeScript has no type for those. */
+export type ShortText = {
+  a?: unknown;
+  b?: never;
+} | string | {
+  b?: unknown;
+  a?: never;
+};

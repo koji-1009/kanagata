@@ -21,9 +21,8 @@ import {
 	type Ty,
 	UNKNOWN,
 	unionMembers,
-	type ValueKind,
 } from "../ty/ty.ts";
-import { KIND_TY } from "../ty/value-kinds.ts";
+import { KIND_TY, keyless } from "../ty/value-kinds.ts";
 import { arrayTargets, containsParts } from "./array.ts";
 import type { Ctx } from "./ctx.ts";
 import type { Reading } from "./evaluated.ts";
@@ -35,7 +34,7 @@ import {
 	outsideKeys,
 	requiredKeys,
 } from "./keys.ts";
-import { kindsOfMember, looseNull } from "./kinds.ts";
+import { looseNull, notObjects } from "./kinds.ts";
 import { excluded, refuted, refutedPast } from "./not.ts";
 import { boundsPast, count } from "./number.ts";
 import { oneOfMembers } from "./oneof.ts";
@@ -141,22 +140,6 @@ function noteSizes(cx: Ctx, v: JsonObject, at: string): void {
 	if (Array.isArray(e) && e.some(long)) cx.diags.info(child(at, "enum"), array);
 }
 
-/** Whether a type is of values other than objects, which have no keys. */
-const keyless = (t: Ty): boolean => KEYLESS.has(t.kind);
-
-const KEYLESS = new Set([
-	"string",
-	"template",
-	"number",
-	"integer",
-	"boolean",
-	"lit",
-	"null",
-	"array",
-	"tuple",
-	"blob",
-]);
-
 /** The values that are not objects. */
 const NOT_OBJECT = union(
 	(["string", "number", "boolean", "null", "array"] as const).map(
@@ -178,9 +161,9 @@ function admittedBy(cx: Ctx, closed: Set<string> | undefined): Admitted {
 			? tys
 			: tys.map((t, i) => {
 					const m = members[i] as JsonObject;
-					if (requiredKeys(cx, m).every((k) => closed.has(k))) return t;
-					const others = kindsOfMember(cx, m).filter((k) => k !== "object");
-					return inter([t, union(others.map((k) => KIND_TY[k as ValueKind]))]);
+					return requiredKeys(cx, m).every((k) => closed.has(k))
+						? t
+						: inter([t, notObjects(cx, m)]);
 				});
 }
 
@@ -264,6 +247,7 @@ function choiceParts(
 				cx,
 				members,
 				admitted(members, cx.membersIn(v, members, group, child(at, key))),
+				key === "oneOf",
 			),
 			members,
 		);
