@@ -1,0 +1,212 @@
+openapi: 3.2.0
+info: { title: A contentEncoding beside the contentMediaType, version: "1" }
+paths:
+  /files:
+    post:
+      description: The strings of a schema are text where one that applies with it says their encoding, as where it says it itself.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Upload" }
+            encoding: &png
+              reference: { contentType: image/png }
+              elsewhere: { contentType: image/png }
+              members: { contentType: image/png }
+              choices: { contentType: image/png }
+              nullable: { contentType: image/png }
+              condition: { contentType: image/png }
+              then: { contentType: image/png }
+              passed: { contentType: image/png }
+              pages: { contentType: image/png }
+              either: { contentType: image/png }
+              branch: { contentType: image/png }
+              file: { contentType: image/png }
+              files: { contentType: image/png }
+              album: { contentType: image/png }
+              one: { contentType: image/png }
+              asked: { contentType: image/png }
+              beside: { contentType: image/png }
+              apart: { contentType: image/png }
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/Upload" }
+            encoding: *png
+          application/json:
+            schema: { $ref: "#/components/schemas/Upload" }
+      responses: { 204: { description: stored } }
+  /parts:
+    post:
+      description: So are a part by its position, and a field the form does not name.
+      requestBody:
+        required: true
+        content:
+          multipart/mixed:
+            schema: { $ref: "#/components/schemas/Pages" }
+            itemEncoding: { contentType: image/png }
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: { $ref: "#/components/schemas/Png", contentEncoding: base64 }
+            encoding: { scan: { contentType: image/png } }
+      responses: { 204: { description: stored } }
+  /asked:
+    post:
+      description: Other keys whose if says the encoding are text.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties:
+                type: string
+                contentMediaType: image/png
+                if: { type: string, contentEncoding: base64 }
+                else: false
+            encoding: { scan: { contentType: image/png } }
+      responses: { 204: { description: stored } }
+  /some:
+    post:
+      description: Those of which only some are said to be encoded are files, whose own type is sent.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties:
+                type: string
+                contentMediaType: image/png
+                anyOf: [{ contentEncoding: base64 }, { maxLength: 9 }]
+            encoding: { scan: { contentType: image/png } }
+      responses: { 204: { description: stored } }
+  /raw:
+    post:
+      description: And a body.
+      requestBody:
+        required: true
+        content:
+          "*/*":
+            schema: { $ref: "#/components/schemas/Png", contentEncoding: base64 }
+      responses: { 204: { description: stored } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    Encoded: { type: string, contentEncoding: base64 }
+    Pages: { type: array, items: { $ref: "#/components/schemas/Png", contentEncoding: base64 } }
+    TextOrFile:
+      description: The text of a file, or the file.
+      anyOf:
+        - { $ref: "#/components/schemas/Png", contentEncoding: base64 }
+        - { $ref: "#/components/schemas/Png" }
+    Album: { type: array, items: { $ref: "#/components/schemas/Png" } }
+    OneOrMore:
+      description: An array has no encoding, and its items none of their own.
+      anyOf:
+        - { $ref: "#/components/schemas/Png" }
+        - { type: array, contentEncoding: base64, items: { $ref: "#/components/schemas/Png" } }
+    Library:
+      $id: https://example.com/library
+      $defs:
+        text: { $ref: "#/$defs/encoded" }
+        encoded: { contentEncoding: base64 }
+    Upload:
+      type: object
+      properties:
+        reference: { $ref: "#/components/schemas/Png", contentEncoding: base64 }
+        elsewhere:
+          description: The encoding is read where it is said, in this file, for a schema of another.
+          $ref: "shapes.yaml#/Photo"
+          allOf: [{ $ref: "#/components/schemas/Encoded" }]
+        members:
+          allOf:
+            - { type: string, contentMediaType: image/png }
+            - { type: string, contentEncoding: base64 }
+        choices:
+          type: string
+          contentEncoding: base64
+          anyOf:
+            - { type: string, contentMediaType: image/png }
+            - { type: string, contentMediaType: image/jpeg }
+        nullable:
+          description: Each member says the encoding of the strings it admits.
+          type: [string, "null"]
+          contentMediaType: image/png
+          anyOf:
+            - { type: string, contentEncoding: base64 }
+            - { type: "null" }
+        condition:
+          contentEncoding: base64
+          if: { type: string, contentMediaType: image/png }
+          then: true
+          else: { type: object }
+        then:
+          if: { type: string, contentMediaType: image/png }
+          then: { contentEncoding: base64 }
+          else: { type: object }
+        passed:
+          description: The text passes the properties, and the null the items.
+          allOf:
+            - anyOf: [{ type: string, contentMediaType: image/png, contentEncoding: base64 }, { items: { type: string } }]
+            - anyOf: [{ properties: { a: { type: string } } }, { type: "null" }]
+        pages: { $ref: "#/components/schemas/Pages" }
+        either:
+          description: A file, or its text.
+          anyOf:
+            - { $ref: "#/components/schemas/Png" }
+            - { type: string, contentEncoding: base64 }
+        branch: { $ref: "#/components/schemas/TextOrFile" }
+        file:
+          description: binary is no encoding, and leaves it a file.
+          $ref: "#/components/schemas/Png"
+          contentEncoding: binary
+        files: { $ref: "#/components/schemas/OneOrMore" }
+        album: { $ref: "#/components/schemas/Album" }
+        one:
+          description: So does each member of a oneOf.
+          type: [string, "null"]
+          contentMediaType: image/png
+          oneOf:
+            - { type: string, contentEncoding: base64 }
+            - { type: "null" }
+        asked:
+          description: The if says the encoding, and no value holds the else.
+          $ref: "#/components/schemas/Png"
+          if: { type: string, contentEncoding: base64 }
+          else: false
+        beside:
+          description: The text passes the minItems, encoded as the member that admits it says.
+          type: [string, array]
+          allOf:
+            - minItems: 1
+              anyOf:
+                - { $ref: "#/components/schemas/Png", contentEncoding: base64 }
+                - { not: { type: string } }
+        apart:
+          description: The text of a file, or the file, which the encoding of the text does not reach.
+          type: [string, array]
+          allOf:
+            - minItems: 1
+              anyOf:
+                - { $ref: "#/components/schemas/Png", contentEncoding: base64 }
+                - { $ref: "#/components/schemas/Png" }
+                - { not: { type: string } }
+        within:
+          description: The encoding one member of an allOf says holds for the next.
+          type: [string, array]
+          allOf:
+            - minItems: 1
+              anyOf:
+                - allOf: [{ contentEncoding: base64 }, { type: string, contentMediaType: image/png }]
+                - { not: { type: string } }
+        resource:
+          description: A $ref that says the encoding is read in the resource it is in.
+          allOf:
+            - $id: https://example.com/encoding
+              $ref: "#/$defs/encoded"
+              $defs: { encoded: { contentEncoding: base64 } }
+            - { $ref: "#/components/schemas/Png" }
+        library:
+          description: So is one in the schema a $ref reaches.
+          $ref: "#/components/schemas/Png"
+          allOf: [{ $ref: "https://example.com/library#/$defs/text" }]

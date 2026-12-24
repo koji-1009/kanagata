@@ -22,6 +22,8 @@ export interface paths {
             either?: Blob | number;
             maybe?: Blob | null;
             pair?: [] | [Blob, ...unknown[]];
+            /** format: binary is bytes whatever contentEncoding says, as in 3.0. */
+            encoded?: Blob;
           };
           "application/json": {
             data?: Upload;
@@ -44,11 +46,12 @@ export interface paths {
     };
   };
   "/digest": {
-    /** A JSON body of bytes is a string: only a wildcard's body is sent as it is. */
+    /** A JSON body of bytes is a string, and so is a form: only a form's parts and a wildcard's body are sent as they are. */
     post: {
       requestBody?: {
         content: {
           "application/json": string;
+          "multipart/form-data": string;
         };
       };
       responses: {

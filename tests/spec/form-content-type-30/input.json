@@ -33,15 +33,27 @@
               }
             },
             "application/x-www-form-urlencoded": {
-              "schema": { "type": "object", "properties": { "meta": { "type": "object" } } },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "meta": { "type": "object" },
+                  "note": { "$ref": "#/components/schemas/Text", "allOf": [{ "type": "string", "format": "binary" }] }
+                }
+              },
               "encoding": {
-                "meta": { "contentType": "application/xml", "style": "deepObject" }
+                "meta": { "contentType": "application/xml", "style": "deepObject" },
+                "note": { "contentType": "text/csv" }
               }
             }
           }
         },
         "responses": { "200": { "description": "ok" } }
       }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Text": { "description": "Text, whatever 3.0 ignores next to a reference to it.", "type": "string" }
     }
   }
 }

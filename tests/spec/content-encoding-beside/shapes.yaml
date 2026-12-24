@@ -1,0 +1,1 @@
+Photo: { type: string, contentMediaType: image/png }
