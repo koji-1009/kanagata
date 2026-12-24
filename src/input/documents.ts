@@ -41,7 +41,9 @@ export interface Located {
 }
 
 /** Another file read, known by the URL it is read from. */
-type File = Declared;
+interface File extends Declared {
+	root: Value;
+}
 
 /** What a URI names: the document or another file, as a whole, or a schema resource (`$id`) in it. */
 interface Named {
@@ -476,7 +478,6 @@ export class Documents {
 		const index: Index = {
 			url: this.documentBase,
 			base: this.documentBase,
-			root: this.root,
 			ids: new Map(),
 			anchors: new Map(),
 			dynamic: new Map(),
