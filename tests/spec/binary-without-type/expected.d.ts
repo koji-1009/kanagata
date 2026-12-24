@@ -33,6 +33,8 @@ export interface paths {
             orComposed?: Composed & Record<string, unknown> | Blob;
             orDescribed?: Object & Record<string, unknown> | Blob;
             orEither?: Object & Record<string, unknown> | Blob | null;
+            /** Both admit null. */
+            nullTwice?: Blob;
             orItems?: string[] | Blob;
             /** Each is beside what the other group says. */
             inTwo?: Blob | unknown[] | Record<string, unknown>;

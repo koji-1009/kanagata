@@ -27,6 +27,7 @@ paths:
                 orComposed: { oneOf: [{ $ref: "#/components/schemas/Composed" }, { $ref: "#/components/schemas/Raw" }], description: Its strings alone are left out of the others. }
                 orDescribed: { oneOf: [{ $ref: "#/components/schemas/Object" }, { allOf: [{ $ref: "#/components/schemas/Raw" }] }] }
                 orEither: { oneOf: [{ $ref: "#/components/schemas/Object" }, { oneOf: [{ contentMediaType: image/png }, { type: "null" }] }] }
+                nullTwice: { oneOf: [{ type: "null" }, { oneOf: [{ contentMediaType: image/png }, { type: "null" }] }], description: Both admit null. }
                 orItems: { oneOf: [{ items: { type: string } }, { contentMediaType: image/png }] }
                 inTwo: { oneOf: [{ contentMediaType: image/png }, { type: object }], anyOf: [{ contentMediaType: image/jpeg }, { type: array }], description: Each is beside what the other group says. }
                 oneOrNull: { oneOf: [{ contentMediaType: image/png }, { type: "null" }, { const: 1 }] }
