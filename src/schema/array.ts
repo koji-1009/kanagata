@@ -38,10 +38,7 @@ import { resolveRefs } from "./unconverted.ts";
 export function array(cx: Ctx, v: JsonObject, at: string): Ty {
 	const items = restItems(v);
 	const prefix = v.get("prefixItems");
-	// The items of a part by name are parts: an array repeats the field. Those of a
-	// multipart body that is an array are parts by position, each one part.
-	const part =
-		cx.here === "part" ? "part" : cx.here === "parts" ? "item" : undefined;
+	const part = cx.itemPosition;
 	const head = Array.isArray(prefix)
 		? cx.withRaw(part, () => list(cx, prefix, child(at, "prefixItems")))
 		: [];
@@ -228,7 +225,9 @@ function matchedOne(
 		);
 		return "many";
 	}
-	const m = cx.schema(contains, child(at, "contains"));
+	const m = cx.withRaw(cx.itemPosition, () =>
+		cx.schema(contains, child(at, "contains")),
+	);
 	const out: Ty[] = [];
 	for (let length = from; length <= n; length++)
 		for (let i = 0; i < length; i++) {

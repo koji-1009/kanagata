@@ -49,7 +49,7 @@ export function object(
 	read: Pick<Reading, "left" | "keys">,
 ): Ty {
 	// A multipart body's properties are its parts.
-	const part = cx.here === "parts" ? "part" : undefined;
+	const part = cx.propertyPosition;
 	const required = stringsIn(v.get("required"));
 	const left = read.left();
 	const props = declaredProps(cx, v, at, part, required, left);

@@ -1,0 +1,20 @@
+# Files that contains counts, the first of them in prefixItems.
+openapi: 3.1.0
+paths:
+  /photos:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photos:
+                  description: The first item is a file, so one or two more are.
+                  type: array
+                  prefixItems: [{ type: string, format: binary }]
+                  contains: { type: string, format: binary }
+                  minContains: 2
+                  maxContains: 3
+                  unevaluatedItems: false
+      responses: { "204": { description: "" } }

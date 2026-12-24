@@ -1,0 +1,66 @@
+# Files that unevaluatedProperties, unevaluatedItems and contains say, beside what evaluates other keys or items.
+openapi: 3.1.0
+paths:
+  /form:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding: { photo: { contentType: "image/png, image/jpeg" } }
+            schema:
+              type: object
+              required: [photo]
+              allOf: [{ properties: { title: { type: string } } }]
+              unevaluatedProperties: { $ref: "#/components/schemas/Png" }
+          multipart/x-named: { schema: { $ref: "#/components/schemas/Form" } }
+          multipart/x-without-id: { schema: { $ref: "#/components/schemas/Form", properties: { id: { readOnly: true } } } }
+          application/json: { schema: { $ref: "#/components/schemas/Form" } }
+      responses: { "204": { description: "" } }
+  /parts:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                rest: { type: array, allOf: [{ minItems: 1 }], unevaluatedItems: { $ref: "#/components/schemas/Png" } }
+                matched: { type: array, contains: { $ref: "#/components/schemas/Png" }, unevaluatedItems: false }
+                either: { type: array, contains: { $ref: "#/components/schemas/Png" }, unevaluatedItems: { type: number } }
+                first:
+                  description: The first item matches contains too, so one is enough.
+                  type: array
+                  prefixItems: [{ $ref: "#/components/schemas/Png" }]
+                  contains: { type: string, contentMediaType: image/png }
+                  unevaluatedItems: false
+                second:
+                  description: The first item is a number, which contains does not match, so there is a second.
+                  type: array
+                  prefixItems: [{ type: number }]
+                  contains: { type: string, contentMediaType: image/png }
+                  unevaluatedItems: false
+                closed: { type: array, maxItems: 2, contains: { $ref: "#/components/schemas/Png" } }
+                encoded: { type: array, contains: { type: string, contentMediaType: image/png, contentEncoding: base64 }, unevaluatedItems: false }
+                named: { $ref: "#/components/schemas/List" }
+                closedNamed: { $ref: "#/components/schemas/Closed" }
+      responses: { "204": { description: "" } }
+  /positions:
+    post:
+      requestBody:
+        content:
+          multipart/mixed:
+            schema:
+              type: array
+              allOf: [{ prefixItems: [{ type: object }] }]
+              unevaluatedItems: { $ref: "#/components/schemas/Png" }
+      responses: { "204": { description: "" } }
+components:
+  schemas:
+    Png: { type: string, contentMediaType: image/png }
+    Form:
+      type: object
+      required: [photo]
+      allOf: [{ properties: { id: { type: string }, title: { type: string } } }]
+      unevaluatedProperties: { $ref: "#/components/schemas/Png" }
+    List: { type: array, allOf: [{ minItems: 1 }], unevaluatedItems: { $ref: "#/components/schemas/Png" } }
+    Closed: { type: array, maxItems: 1, contains: { $ref: "#/components/schemas/Png" } }

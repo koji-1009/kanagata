@@ -58,7 +58,9 @@ export function unevaluatedParts(
 	const ev = e.evaluated();
 	const parts: Ty[] = [];
 	if (asked(up) && !ev.all) {
-		const ty = cx.schema(up as Value, child(at, "unevaluatedProperties"));
+		const ty = cx.withRaw(cx.propertyPosition, () =>
+			cx.schema(up as Value, child(at, "unevaluatedProperties")),
+		);
 		// The schemas this one is a member of name keys of the same object, which it does not evaluate.
 		const keys = new Set(ev.keys);
 		for (const s of cx.around) for (const k of namedKeys(cx, s)) keys.add(k);
@@ -86,7 +88,9 @@ export function unevaluatedParts(
 			manyNote(MAX_CASES, "cases", "not typed"),
 		);
 	if (read !== undefined) {
-		const ty = cx.schema(ui as Value, child(at, "unevaluatedItems"));
+		const ty = cx.withRaw(cx.itemPosition, () =>
+			cx.schema(ui as Value, child(at, "unevaluatedItems")),
+		);
 		parts.push(
 			orOther(
 				cx,

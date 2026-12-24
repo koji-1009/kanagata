@@ -26,7 +26,7 @@ export interface paths {
             title?: string;
             [key: string]: Blob | string | undefined;
           };
-          "multipart/x-evaluated": Labelled;
+          "multipart/x-evaluated": Labels & Record<string, unknown>;
         };
         style: {
           "multipart/mixed": {
