@@ -13,7 +13,7 @@ export interface schemas {
 export type User = unknown;
 
 /** The tags of YAML 1.2's core schema say how a value is read. */
-export type Core = "200" | 5 | "7" | 8 | 1.5;
+export type Core = "200" | 5 | "7" | 8 | -10 | 1.5;
 
 /** A value with any other tag is read as it is written. */
 export type Others = "aGk=" | "2020-01-01" | {

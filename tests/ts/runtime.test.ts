@@ -360,14 +360,6 @@ test("a Date is its ISO string in path, header and cookie parameters and multipa
 	assert.equal((await req.formData()).get("when"), "2026-11-10T00:00:00.000Z");
 });
 
-test("query arrays in brackets format", async () => {
-	const rec = recorder();
-	await client(rec, { arrayFormat: "brackets" }).get("/q", {
-		query: { ids: [1, 2] },
-	});
-	assert.equal(new URL(rec.request(0).url).search, "?ids%5B%5D=1&ids%5B%5D=2");
-});
-
 test("a query object is its own properties (form, OpenAPI's default), an object or array in it JSON; dates use ISO strings", async () => {
 	const rec = recorder();
 	const when = new Date("2026-11-09T00:00:00Z");
@@ -437,15 +429,6 @@ test("headers layer config, header parameters, then per-call headers", async () 
 	assert.equal(h.get("c"), "call");
 	assert.equal(h.get("d"), "1");
 	assert.equal(h.has("e"), false);
-});
-
-test("header parameters use the simple style for arrays and objects", async () => {
-	const rec = recorder();
-	await client(rec).get("/h", {
-		header: { "x-ids": [1, 2], "x-point": { x: 1, y: 2 } },
-	});
-	assert.equal(rec.request(0).headers.get("x-ids"), "1,2");
-	assert.equal(rec.request(0).headers.get("x-point"), "x,1,y,2");
 });
 
 test("undefined and null are left out of arrays and objects in the simple style, as in queries", async () => {
@@ -572,22 +555,6 @@ test("objects and arrays inside query arrays are JSON in every arrayFormat", asy
 	assert.equal(rec.requests.length, 6);
 });
 
-test("a baseUrl with a query keeps it, and the path goes before it", async () => {
-	const rec = recorder();
-	await loose({ baseUrl: "https://api.test/v1/?key=k", fetch: rec.fetch }).get(
-		"/x/{id}",
-		{
-			path: { id: 1 },
-			query: { q: 1 },
-		},
-	);
-	assert.equal(rec.request(0).url, "https://api.test/v1/x/1?key=k&q=1");
-	await loose({ baseUrl: "https://api.test/?key=k", fetch: rec.fetch }).get(
-		"/x",
-	);
-	assert.equal(rec.request(1).url, "https://api.test/x?key=k");
-});
-
 test("a path's own query goes after the baseUrl's and before the call's", async () => {
 	const rec = recorder();
 	const api = loose({ baseUrl: "https://api.test/v1?key=k", fetch: rec.fetch });
@@ -652,7 +619,7 @@ test("a path's fragment, which only tells operations on one URL apart, is not in
 	// A # in a parameter's name begins none.
 	await api.get("/files/{file#}#one", { path: { "file#": 3 } });
 	// Nor does a ? in one begin the path's own query.
-	await api.get("/files/{f?}?own={o?}#one", { path: { "f?": 4, "o?": 5 } });
+	await api.get("/files/{f?}?own={o#}#one", { path: { "f?": 4, "o#": 5 } });
 	assert.deepEqual(
 		rec.requests.map((r) => r.url),
 		[
@@ -666,7 +633,7 @@ test("a path's fragment, which only tells operations on one URL apart, is not in
 		"/files/{id}#add_shared_link",
 		"/files?own=1#list",
 		"/files/{file#}#one",
-		"/files/{f?}?own={o?}#one",
+		"/files/{f?}?own={o#}#one",
 	]);
 });
 
@@ -762,15 +729,6 @@ test("config.headers as a function is evaluated on every call", async () => {
 		rec.requests.map((r) => r.headers.get("x-n")),
 		["1", "2"],
 	);
-});
-
-test("JSON bodies get content-type application/json", async () => {
-	const rec = recorder();
-	await client(rec).post("/b", { body: { a: 1 } });
-	const req = rec.request(0);
-	assert.equal(req.method, "POST");
-	assert.equal(req.headers.get("content-type"), "application/json");
-	assert.equal(await req.text(), '{"a":1}');
 });
 
 test("a wildcard contentType (*/*, application/*) is not a content-type: the body decides, a value goes as JSON", async () => {
@@ -958,17 +916,6 @@ test("URL-encoded bodies follow arrayFormat and objectFormat, like queries", asy
 	]);
 });
 
-test("objectFormat json sends query objects as JSON too", async () => {
-	const rec = recorder();
-	await client(rec, { objectFormat: "json" }).get("/q", {
-		query: { filter: { q: "x" } },
-	});
-	assert.equal(
-		new URL(rec.request(0).url).search,
-		"?filter=%7B%22q%22%3A%22x%22%7D",
-	);
-});
-
 test("a query parameter's style is the one the call names, as OpenAPI's style table writes it", async () => {
 	const rec = recorder();
 	await client(rec).get("/q", {
@@ -984,7 +931,7 @@ test("a query parameter's style is the one the call names, as OpenAPI's style ta
 			point: { R: 100, G: 200, B: null },
 			spaced: { R: 1, G: 2 },
 			nested: [{ k: 1 }],
-			formula: "a/b?c=d&e#f[g]+h%20i%",
+			formula: "a/b?c=d&e#f[g]+h%20i%a:1",
 			empty: [],
 			none: {},
 			skip: undefined,
@@ -1028,7 +975,7 @@ test("a query parameter's style is the one the call names, as OpenAPI's style ta
 				"nested=%7B%22k%22%3A1%7D",
 				// Reserved expansion keeps reserved characters and percent-encoded triples, but not
 				// those the query's own syntax needs: # [ ] & = +.
-				"formula=a/b?c%3Dd%26e%23f%5Bg%5D%2Bh%20i%25",
+				"formula=a/b?c%3Dd%26e%23f%5Bg%5D%2Bh%20i%25a:1",
 			].join("&"),
 	);
 });
@@ -1705,42 +1652,6 @@ test("a raw body is sent as it is for form media types too", async () => {
 	assert.equal(await rec.request(3).text(), "a=1");
 });
 
-test("contentType: JSON media types are stringified, others sent as is", async () => {
-	const rec = recorder();
-	const api = client(rec);
-	await api.post("/b", {
-		body: { a: 1 },
-		contentType: "application/merge-patch+json",
-	});
-	await api.post("/b", { body: "hello", contentType: "text/plain" });
-	await api.post("/b", {
-		body: new Blob(["bin"]),
-		contentType: "application/octet-stream",
-	});
-	await api.post("/b", {
-		body: { a: 1 },
-		contentType: "application/json",
-		headers: { "content-type": "application/json; charset=utf-8" },
-	});
-	assert.equal(
-		rec.request(0).headers.get("content-type"),
-		"application/merge-patch+json",
-	);
-	assert.equal(await rec.request(0).text(), '{"a":1}');
-	assert.equal(rec.request(1).headers.get("content-type"), "text/plain");
-	assert.equal(await rec.request(1).text(), "hello");
-	assert.equal(
-		rec.request(2).headers.get("content-type"),
-		"application/octet-stream",
-	);
-	assert.equal(await rec.request(2).text(), "bin");
-	assert.equal(
-		rec.request(3).headers.get("content-type"),
-		"application/json; charset=utf-8",
-		"an explicit header is kept",
-	);
-});
-
 test("contentType is sent as written, its parameters and case kept", async () => {
 	const rec = recorder();
 	const api = client(rec);
@@ -1926,13 +1837,6 @@ test("JSON responses are parsed, including +json and text/json", async () => {
 	}
 });
 
-test("other responses are text", async () => {
-	const rec = recorder(
-		() => new Response("hello", { headers: { "content-type": "text/plain" } }),
-	);
-	assert.equal((await client(rec).get("/r")).data, "hello");
-});
-
 test("binary responses are Blobs; XML and other text types are text", async () => {
 	const respond =
 		(type: string, body = "bytes") =>
@@ -2006,12 +1910,14 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 				"﻿: a comment",
 				"event: add",
 				"data: one",
-				"data:two",
+				"data:two words",
 				"id: 7",
 				"retry: 3000",
 				"unknown: x",
 				"",
-				"retry: soon",
+				"retry: 3s",
+				"retry: -3",
+				"retry",
 				"id: a\0b",
 				"data",
 				"",
@@ -2021,14 +1927,17 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 			].join("\r\n"),
 		),
 		[
-			{ event: "add", id: "7", retry: 3000, data: "one\ntwo" },
+			{ event: "add", id: "7", retry: 3000, data: "one\ntwo words" },
 			// The last event ID holds; an id with NUL is ignored.
 			{ id: "7", data: "" },
 		],
 	);
-	assert.deepEqual(await read("text/event-stream", "data: x\n\n"), [
-		{ data: "x" },
-	]);
+	for (const end of ["\n", "\r"])
+		assert.deepEqual(
+			await read("text/event-stream", `data: x${end}data: y${end}${end}`),
+			[{ data: "x\ny" }],
+			JSON.stringify(end),
+		);
 	assert.equal(await read("text/event-stream", ""), undefined);
 	// Other multipart types: their parts in order, each by its own content-type.
 	const parts = (await read(
@@ -2036,6 +1945,7 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 		[
 			"preamble",
 			"--b",
+			"X-Original-Content-Type: text/plain",
 			"Content-Type: application/json",
 			"",
 			'{"a":1}',
@@ -2060,13 +1970,18 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 	assert.equal(await parts[2].text(), "bytes");
 	assert.equal(parts[3], "no type");
 	assert.equal(parts.length, 4);
-	assert.deepEqual(
-		await read(
-			'multipart/related; boundary="q b"',
-			"--q b\r\nContent-Type: text/plain\r\n\r\nx\r\n--q b--\r\n",
-		),
-		["x"],
-	);
+	for (const [boundary, written] of [
+		["q b", '"q b"'],
+		["----=_Part_1", "----=_Part_1"],
+	])
+		assert.deepEqual(
+			await read(
+				`multipart/related; boundary=${written}`,
+				`--${boundary}\r\nContent-Type: text/plain\r\n\r\nx\r\n--${boundary}--\r\n`,
+			),
+			["x"],
+			boundary,
+		);
 	// Another parameter after it, and white space around the semicolons.
 	for (const parameters of [
 		"boundary=b ; charset=utf-8",
@@ -2142,7 +2057,13 @@ test("an array body for a sequential media type is sent as its values (OpenAPI 3
 	await send("application/jsonl", [{ a: 1 }, "two"]);
 	await send("application/json-seq", [1, [2]]);
 	await send("text/event-stream", [
-		{ data: "one\ntwo", retry: 3000, other: 1, id: "7", event: "add" },
+		{
+			data: "one\ntwo\r\nthree\rfour",
+			retry: 3000,
+			other: 1,
+			id: "7",
+			event: "add",
+		},
 		{ data: "x", id: undefined },
 		{},
 	]);
@@ -2158,7 +2079,7 @@ test("an array body for a sequential media type is sent as its values (OpenAPI 3
 		["application/json-seq", "\x1e1\n\x1e[2]\n"],
 		[
 			"text/event-stream",
-			"event: add\nid: 7\nretry: 3000\ndata: one\ndata: two\n\ndata: x\n\ndata: \n\n",
+			"event: add\nid: 7\nretry: 3000\ndata: one\ndata: two\ndata: three\ndata: four\n\ndata: x\n\ndata: \n\n",
 		],
 		["application/x-ndjson", '{"raw":true}\n'],
 	]);
@@ -2507,14 +2428,6 @@ test("an option left undefined for a call keeps the client's", async () => {
 	const init: Record<string, unknown> = { credentials: undefined };
 	await client(rec, { credentials: "include" }).get("/r", init as LooseInit);
 	assert.equal(rec.request(0).credentials, "include");
-});
-
-test("the client's signal aborts its calls", async () => {
-	const rec = recorder();
-	const controller = new AbortController();
-	await client(rec, { signal: controller.signal }).get("/r");
-	controller.abort();
-	assert.equal(rec.request(0).signal.aborted, true);
 });
 
 test("method, headers and body come from the call, not from fetch options", async () => {

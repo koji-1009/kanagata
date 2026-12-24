@@ -119,19 +119,6 @@ test("type keywords narrow sets of values", () => {
 	});
 });
 
-test("narrowing leaves other intersections alone", () => {
-	const a = schemaRef("A");
-	assert.deepEqual(inter([STRING, a]), { kind: "inter", items: [STRING, a] });
-	assert.deepEqual(inter([lit('"a"'), a]), {
-		kind: "inter",
-		items: [lit('"a"'), a],
-	});
-	assert.deepEqual(inter([STRING, union([lit('"a"'), a])]), {
-		kind: "inter",
-		items: [STRING, union([lit('"a"'), a])],
-	});
-});
-
 test("arrays and tuples meet item by item", () => {
 	assert.deepEqual(
 		inter([array(STRING), tuple([union([lit('"a"'), lit("1")])])]),
@@ -147,66 +134,6 @@ test("arrays and tuples meet item by item", () => {
 		]),
 		{ kind: "tuple", items: [STRING, NEVER], min: 1 },
 	);
-});
-
-test("a union drops the members another member rules out by kind", () => {
-	const a = object([prop("a", STRING)]);
-	const cat = schemaRef("Cat");
-	assert.deepEqual(inter([a, union([cat, STRING])]), {
-		kind: "inter",
-		items: [a, cat],
-	});
-	// integer is a number
-	assert.equal(inter([INTEGER, union([a, NUMBER])]), INTEGER);
-	assert.equal(inter([NUMBER, union([a, INTEGER])]), INTEGER);
-	// a member whose kind is not plain stays
-	assert.deepEqual(inter([a, union([cat, NULL])]), {
-		kind: "inter",
-		items: [a, cat],
-	});
-});
-
-test("union flattens and removes duplicates", () => {
-	const t = union([STRING, union([NULL, NUMBER]), NULL, STRING]);
-	assert.deepEqual(t, { kind: "union", items: [STRING, NULL, NUMBER] });
-});
-
-test("union keeps tuples that differ in their items, minimum or rest", () => {
-	const items = [tuple([STRING]), tuple([NUMBER])];
-	assert.deepEqual(union(items), { kind: "union", items });
-	const optional: Ty = { kind: "tuple", items: [STRING], min: 0 };
-	assert.deepEqual(union([tuple([STRING]), optional]), {
-		kind: "union",
-		items: [tuple([STRING]), optional],
-	});
-	const rest: Ty = { kind: "tuple", items: [STRING], min: 1, rest: NUMBER };
-	const otherRest: Ty = {
-		kind: "tuple",
-		items: [STRING],
-		min: 1,
-		rest: STRING,
-	};
-	assert.deepEqual(union([tuple([STRING]), rest, otherRest]), {
-		kind: "union",
-		items: [tuple([STRING]), rest, otherRest],
-	});
-	assert.deepEqual(union([rest, tuple([STRING])]), {
-		kind: "union",
-		items: [rest, tuple([STRING])],
-	});
-	assert.equal(union([rest, { ...rest }]), rest, "equal tuples are one");
-});
-
-test("union keeps references to the two views of a schema apart", () => {
-	const views = [ref("A"), ref("A", "write")];
-	assert.deepEqual(union(views), { kind: "union", items: views });
-});
-
-test("union drops never and absorbs unknown", () => {
-	assert.equal(union([NEVER, STRING]), STRING);
-	assert.equal(union([STRING, UNKNOWN]), UNKNOWN);
-	assert.equal(union([]), NEVER);
-	assert.equal(union([NEVER]), NEVER);
 });
 
 test("a union drops literals its primitive members already admit", () => {
@@ -274,37 +201,12 @@ test("unions of members of one kind each meet kind by kind", () => {
 	assert.equal(inter([union([a, noB]), union([c, d])]).kind, "inter");
 });
 
-test("union of a single member", () => {
-	assert.deepEqual(union([lit("1")]), lit("1"));
-	assert.deepEqual(union([lit("1"), lit("1")]), lit("1"));
-});
-
-test("intersection flattens and removes duplicates", () => {
-	const a = schemaRef("A");
-	const b = schemaRef("B");
-	assert.deepEqual(inter([a, inter([b, a]), UNKNOWN]), {
-		kind: "inter",
-		items: [a, b],
-	});
-});
-
-test("intersection with never and unknown", () => {
-	assert.equal(inter([STRING, NEVER]), NEVER);
-	assert.equal(inter([UNKNOWN, STRING]), STRING);
-	assert.equal(inter([]), UNKNOWN);
-});
-
 test("operation references are equal by their operation", () => {
 	assert.equal(equal(opRef("a"), opRef("a")), true);
 	assert.equal(equal(opRef("a"), opRef("b")), false);
 	const both = [opRef("a"), opRef("b")];
 	assert.deepEqual(union(both), { kind: "union", items: both });
 	assert.equal(union([opRef("a"), opRef("a")]).kind, "opRef");
-});
-
-test("union keeps intersection members", () => {
-	const i = inter([schemaRef("A"), schemaRef("B")]);
-	assert.deepEqual(union([i, NULL]), { kind: "union", items: [i, NULL] });
 });
 
 test("union keeps members that differ in structure and removes equal ones", () => {

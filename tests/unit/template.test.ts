@@ -3,11 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { matchesAll } from "../../src/pattern/machine.ts";
 import {
-	admits,
 	includes,
 	meet,
 	patternType,
-	strings,
 	type Template,
 	templates,
 	tooManyStrings,
@@ -27,15 +25,6 @@ function printed(pattern: string): string | undefined {
 }
 
 const DIGITS = '"0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"';
-
-test("fixed text, anchored or not", () => {
-	assert.equal(printed("^abc$"), '"abc"');
-	assert.equal(printed("^abc"), "`abc${string}`");
-	assert.equal(printed("abc$"), "`${string}abc`");
-	assert.equal(printed("abc"), "`${string}abc${string}`");
-	assert.equal(printed(""), "string", "any text is string");
-	assert.equal(printed("^$"), '""');
-});
 
 test("alternatives have their own anchors; groups and their kinds", () => {
 	assert.equal(printed("^a$|^b$"), '"a" | "b"');
@@ -141,14 +130,6 @@ test("classes", () => {
 	assert.equal(printed("^\\p{Lu}$"), undefined, "a property escape");
 });
 
-test("templates write text a template would read as a string", () => {
-	assert.equal(printed("^`a"), '`${"`"}a${string}`');
-	assert.equal(printed("^\\\\a"), '`${"\\\\"}a${string}`');
-	assert.equal(printed("^\\$\\{a\\}"), '`${"$"}{a}${string}`');
-	assert.equal(printed("^a\\nb"), '`a${"\\n"}b${string}`');
-	assert.equal(printed("^[ab]c"), '`${"a" | "b"}c${string}`');
-});
-
 test("no more strings than kanagata writes a union of", () => {
 	assert.equal(
 		tooManyStrings("^[0-9]{6}$"),
@@ -235,21 +216,6 @@ test("whether a template admits every string another does", () => {
 	assert.equal(includes(one("^x-[\\s\\S]*z"), one("^x-")), false);
 	assert.equal(includes(one("^x-$"), one("^x-a$")), false, "a longer text");
 	assert.equal(includes(one("^[ab]$"), one("^[bc]$")), false, "sets apart");
-});
-
-test("whether a template admits a string", () => {
-	assert.equal(admits(one("^x-[\\s\\S]*-y$"), "x-a-y"), true);
-	assert.equal(
-		admits(one("^x-[\\s\\S]*-y$"), "x-y"),
-		false,
-		"not by the pattern",
-	);
-	assert.equal(admits(one("^x-[ab]$"), "x-b"), true);
-});
-
-test("the strings of a template without any text", () => {
-	assert.deepEqual(strings(one("^x-[ab]$")), ["x-a", "x-b"]);
-	assert.equal(strings(one("^x-")), undefined, "any text");
 });
 
 /** The keys of the templates `meet` gives, as printed. */

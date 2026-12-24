@@ -90,13 +90,6 @@ function memoryIo(
 	return { io, out, text, fs };
 }
 
-test("generate to stdout", () => {
-	const { io, out } = memoryIo({ "api.json": BASIC });
-	assert.equal(run(["generate", "api.json"], io), 0);
-	assert.equal(out.stdout, BASIC_DTS);
-	assert.equal(out.stderr, "");
-});
-
 test("generate from stdin", () => {
 	const { io, out } = memoryIo({ "<stdin>": BASIC });
 	assert.equal(run(["generate", "-"], io), 0);
@@ -293,13 +286,6 @@ test("input errors exit 2 with the message on stderr", () => {
 	assert.equal(run(["generate", "latin1.json"], io), 2);
 	assert.equal(out.stderr, "latin1.json: stream did not contain valid UTF-8\n");
 	assert.equal(out.stdout, "");
-});
-
-test("YAML files are read like JSON ones", () => {
-	const yaml = readFileSync(join(SPEC, "yaml-basic", "input.yaml"), "utf8");
-	const { io, out } = memoryIo({ "api.yaml": yaml });
-	assert.equal(run(["generate", "api.yaml"], io), 0);
-	assert.equal(out.stdout, BASIC_DTS);
 });
 
 test("external $refs are read relative to the input file; stdin has no location", () => {

@@ -26,7 +26,8 @@
           { "url": "{scheme}://api.example.com/v1", "variables": { "scheme": { "enum": ["http", "https"], "default": "https" } } },
           { "url": "https://{host}{basePath}", "variables": { "host": { "default": "api.example.com" }, "basePath": { "default": "/v1" } } },
           { "url": "/files/v1:batch" },
-          { "url": "/data/./v2" }
+          { "url": "/data/./v2" },
+          { "url": "//cdn.example.com/v1" }
         ],
         "responses": { "204": { "description": "ok" } }
       }
