@@ -1,0 +1,21 @@
+# A schema or a webhook named as a map of schemas (properties) leaves those beside it named: default is no data.
+openapi: 3.1.0
+info: { title: Schemas and webhooks named as maps of schemas, version: "1" }
+webhooks:
+  properties:
+    post:
+      responses: { "200": { description: Received } }
+  default:
+    post:
+      requestBody:
+        content: { application/json: { schema: { $anchor: event, type: string } } }
+      responses: { "200": { description: Received } }
+components:
+  schemas:
+    properties: { properties: { id: { type: string } } }
+    default: { $anchor: fallback, type: boolean }
+    Found:
+      type: object
+      properties:
+        event: { $ref: "#event" }
+        fallback: { $ref: "#fallback" }

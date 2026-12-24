@@ -50,6 +50,8 @@ components:
                 X-Checked:
                   schema: { $anchor: checked, type: boolean }
   responses:
+    properties: { description: A response named as a keyword is one still, as its description says }
+    headers: { content: { text/plain: { schema: { type: string } } } }
     default:
       description: A problem
       content:

@@ -1,0 +1,16 @@
+# An $anchor in data is found where a $ref leads to it, however the $ref is spelled.
+openapi: 3.1.0
+info: { title: Anchors through references spelled in other ways, version: "1" }
+x-folded: { default: { $anchor: folded, type: string } }
+x-encoded: { default: { $anchor: encoded, type: boolean } }
+components:
+  schemas:
+    Folded: { $ref: "#folded" }
+    ToFolded:
+      description: A reference with a line end after it, as a folded scalar has, is the one without.
+      $ref: >
+        #/x-folded/default
+    Encoded: { $ref: "#encoded" }
+    ToEncoded:
+      description: So is one with a percent-encoded key.
+      $ref: "#/x-encoded/%64efault"

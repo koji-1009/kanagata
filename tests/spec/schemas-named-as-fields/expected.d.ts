@@ -10,8 +10,10 @@ export interface schemas {
   Style: Style;
   Scale: Scale;
   Depth: Depth;
+  Early: Early;
+  Late: Late;
   Kind: Kind;
-  Responses: Responses;
+  Schemas: Schemas;
   Blank: Blank;
   width: Width;
 }
@@ -34,17 +36,26 @@ export type Scale = number;
 /** or a number. */
 export type Depth = number | null;
 
-/** Where none has, a reference to it does, also one further on in this document. */
+/** So does a map of schemas, where the name is that of a map of other objects, */
+export type Early = number;
+
+/** whose example is data then. */
+export type Late = number;
+
+/** Where nothing in it does, a reference to it does, also one further on in this document. */
 export type Kind = boolean;
 
-export type Responses = {
+export type Schemas = {
   default?: boolean;
 };
 
-/** A property without a schema, or with a boolean one, is a name among names. */
+/** A property without a schema, with a boolean one, or named as a map of schemas, is a name among names. */
 export type Blank = {
   blank?: unknown;
   any?: unknown;
+  properties?: {
+    [key: string]: string;
+  };
   default?: string;
   again?: string;
 };
