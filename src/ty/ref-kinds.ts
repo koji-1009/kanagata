@@ -98,16 +98,12 @@ function refKindedParts(
 		case "inter": {
 			let items = t.items.map((u) => go(u, true));
 			// What a reference written out is made of may be written out in turn.
-			const types = new Set<Ty>();
-			let written = writtenOut(items, components, types);
+			const read = (type: Ty) => go(type, true);
+			let written = writtenOut(items, components, read);
 			while (written !== undefined) {
-				// In a union with other types, those written out are not gone through themselves.
-				const entered = [...types].filter((type) => !going.has(type));
-				for (const type of entered) going.add(type);
-				items = written.map((u) => go(u, true));
-				for (const type of entered) going.delete(type);
+				items = written;
 				changed = true;
-				written = writtenOut(items, components, types);
+				written = writtenOut(items, components, read);
 			}
 			if (changed || isDeferred(t)) out = inter(items);
 			// With references written out, it may meet nowhere (`meetsNowhere`).
@@ -129,13 +125,13 @@ function refKindedParts(
  * meets each member of the reference's type with the other parts on its own, and
  * `string & { y?: string }` admits every string, so `Value & { y?: string }` with `Value`
  * being `{ x?: number } | string` is `{ x?: number; y?: string }`. It reads `null` met
- * with an object type, and two other kinds, as `never`. undefined where none is. The types
- * written out are added to `types`.
+ * with an object type, and two other kinds, as `never`. undefined where none is. Each type
+ * written out is gone through once, by `read`: the names kept in it stay.
  */
 function writtenOut(
 	items: Ty[],
 	components: Components,
-	types: Set<Ty>,
+	read: (type: Ty) => Ty,
 ): Ty[] | undefined {
 	const rows = items.map(unionMembers);
 	const kinds = rows.map((ms) => ms.flatMap((m) => memberKinds(m) ?? []));
@@ -157,8 +153,7 @@ function writtenOut(
 			const type = components.type(m as RefTy);
 			if (going.has(type)) return m;
 			own = true;
-			types.add(type);
-			return type;
+			return read(type);
 		});
 		if (!own) return t;
 		written = true;
