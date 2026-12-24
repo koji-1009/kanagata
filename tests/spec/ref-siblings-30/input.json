@@ -105,7 +105,13 @@
         "type": "object",
         "properties": { "name": { "$ref": "#/components/schemas/Name", "type": ["string", "null"] } }
       },
-      "Tag": { "description": "A pointer still reaches what is next to a $ref.", "allOf": [{ "$ref": "#/components/schemas/Ext/properties/tag" }] }
+      "Tag": { "description": "A pointer still reaches what is next to a $ref.", "allOf": [{ "$ref": "#/components/schemas/Ext/properties/tag" }] },
+      "NoRef": {
+        "$ref": null,
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "$ref": null, "type": "integer" } }
+      }
     }
   }
 }

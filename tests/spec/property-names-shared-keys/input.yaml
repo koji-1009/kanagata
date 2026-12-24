@@ -16,3 +16,11 @@ components:
         - type: object
           patternProperties: { "[0-9]{2}$": { type: string } }
           propertyNames: { pattern: "^[0-9]{2}" }
+    LeftOutAlone:
+      description: So is a key propertyNames leaves out where no pattern is beside it.
+      type: object
+      properties: { x-secret: { type: string } }
+      allOf:
+        - type: object
+          propertyNames: { pattern: "^x-", not: { enum: [x-secret] } }
+          additionalProperties: { type: string }

@@ -95,8 +95,8 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 				else if (strings(t) !== undefined) nameAll(d, t, admits);
 				else shared.push({ t, ty: inter(types(d, t)) });
 	}
-	// A pattern's keys can be ones propertyNames does not admit, where its signature stays.
-	if (shared.length > 0) d.props.push(...outside(d, admits).map(neverProp));
+	// A signature can apply to keys propertyNames does not admit.
+	d.props.push(...outside(d, admits).map(neverProp));
 	const signatures: Keyed[] = [];
 	for (const { t, ty } of shared)
 		signature(signatures, t.key, signatureType(d, ty, within(t)));
@@ -128,14 +128,13 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 		signature(out, t.key, signatureType(d, ty, within(t)));
 	}
 	if (out.length === 0) return closedOver(d, admits);
-	const props = [...d.props, ...outside(d, admits).map(neverProp)];
 	if (keyTotal(out.map((s) => s.key)) <= MAX_KEYS)
-		return { kind: "map", props, keyed: out };
+		return { kind: "map", props: d.props, keyed: out };
 	// Past the keys kanagata keys an object type by, any key has their types.
 	d.cx.diags.info(child(d.at, "propertyNames"), MANY_KEYED);
 	return {
 		kind: "map",
-		props,
+		props: d.props,
 		index: signatureType(d, union(out.map((s) => s.ty)), () => true),
 	};
 }

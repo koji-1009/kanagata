@@ -81,6 +81,8 @@ export interface schemas {
   ConditionInPlace: ConditionInPlace;
   ConditionSized: ConditionSized;
   ConditionOfOther: ConditionOfOther;
+  ConditionKeyed: ConditionKeyed;
+  ConditionOfArrays: ConditionOfArrays;
   ConditionOfStrings: ConditionOfStrings;
   ConditionAlone: ConditionAlone;
   ConditionOfAll: ConditionOfAll;
@@ -323,6 +325,13 @@ export type ConditionSized = [unknown, ...unknown[]];
 
 /** The null passes a component of arrays whose if is of objects, and so does every object. */
 export type ConditionOfOther = Record<string, unknown> | null;
+
+export type ConditionKeyed = {
+  a: {} | null;
+};
+
+/** Every array passes a component of objects whose if is of arrays. */
+export type ConditionOfArrays = unknown[] | null;
 
 /** The if admits the strings it lists and no object, and the else none. */
 export type ConditionOfStrings = "x" | "y";

@@ -36,7 +36,7 @@ export class SchemaObjects {
 		const known = this.#read30.get(v);
 		if (known !== undefined) return known;
 		// Next to a $ref nothing applies, but `nullable` where an option reads it (`looseNullable`).
-		const alone = v.get("$ref") !== undefined;
+		const alone = typeof v.get("$ref") === "string";
 		const type = alone ? undefined : v.get("type");
 		if (type !== undefined && typeof type !== "string")
 			throw new DiagError(

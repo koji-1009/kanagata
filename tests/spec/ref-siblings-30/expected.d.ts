@@ -55,6 +55,7 @@ export interface schemas {
   Kinds: Kinds;
   TypeList: TypeList;
   Tag: Tag;
+  NoRef: NoRef;
 }
 
 export type Base = {
@@ -162,3 +163,7 @@ export type TypeList = {
 
 /** A pointer still reaches what is next to a $ref. */
 export type Tag = string;
+
+export type NoRef = {
+  id: number;
+};

@@ -208,6 +208,11 @@ components:
       description: The null passes a component of arrays whose if is of objects, and so does every object.
       type: [object, "null"]
       $ref: "#/components/schemas/ConditionSized"
+    ConditionKeyed: { required: [a], if: { type: array }, then: { required: [b] } }
+    ConditionOfArrays:
+      description: Every array passes a component of objects whose if is of arrays.
+      type: [array, "null"]
+      $ref: "#/components/schemas/ConditionKeyed"
     ConditionOfStrings:
       description: The if admits the strings it lists and no object, and the else none.
       type: [object, string]
