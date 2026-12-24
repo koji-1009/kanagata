@@ -1,0 +1,2 @@
+#/paths/~1parts/post/requestBody/content/multipart~1form-data/schema/properties/either/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed
+#/paths/~1parts/post/requestBody/content/multipart~1form-data/schema/properties/first/contains: contains: which items match it cannot be expressed in TypeScript; only how many is typed

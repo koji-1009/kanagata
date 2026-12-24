@@ -1,0 +1,53 @@
+# A $ref beside a schema that makes one of its target's keys readOnly or writeOnly: the target's files stay files.
+openapi: 3.1.0
+paths:
+  /user:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/User"
+                - { type: object, properties: { id: { type: string, readOnly: true } } }
+      responses: { "204": { description: "" } }
+  /beside:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { $ref: "other.yaml#/User", properties: { id: { readOnly: true } } }
+      responses: { "204": { description: "" } }
+  /parts:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                one: { $ref: "#/components/schemas/Any", properties: { id: { readOnly: true } } }
+                list: { type: array, items: { $ref: "#/components/schemas/Any", properties: { id: { readOnly: true } } } }
+                json:
+                  description: A part that is an object is sent as JSON, where the file is text.
+                  $ref: "#/components/schemas/User"
+                  properties: { id: { readOnly: true } }
+                encoded:
+                  description: Its text is the file, encoded.
+                  $ref: "#/components/schemas/Any"
+                  contentEncoding: base64
+                  properties: { id: { readOnly: true } }
+      responses:
+        "200":
+          description: ""
+          content:
+            "*/*": { schema: { $ref: "#/components/schemas/Any", properties: { id: { writeOnly: true } } } }
+components:
+  schemas:
+    User:
+      type: object
+      properties: { id: { type: string }, photo: { type: string, contentMediaType: image/png } }
+    Any:
+      type: [string, object]
+      contentMediaType: image/png
+      properties: { id: { type: string }, name: { type: string } }

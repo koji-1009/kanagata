@@ -34,7 +34,7 @@ export interface paths {
             [key: string]: Blob | number;
           };
           "multipart/x-contained": {
-            [key: string]: Contained;
+            [key: string]: [unknown, ...unknown[]];
           };
         };
         style: {

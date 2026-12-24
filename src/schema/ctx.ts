@@ -186,6 +186,19 @@ export class Ctx {
 	raw: RawPosition | undefined = undefined;
 	/** Where the schema being converted is: `raw` when its conversion began. */
 	here: RawPosition | undefined = undefined;
+	/** Where a property of the value being converted is, whichever keyword its schema is of: a multipart body's is a part. */
+	get propertyPosition(): "part" | undefined {
+		return this.here === "parts" ? "part" : undefined;
+	}
+	/**
+	 * Where an item of the value being converted is, whichever keyword its schema is of. The
+	 * items of a part by name are parts: an array repeats the field. Those of a multipart
+	 * body that is an array are parts by position, each one part.
+	 */
+	get itemPosition(): "part" | "item" | undefined {
+		if (this.here === "part") return "part";
+		return this.here === "parts" ? "item" : undefined;
+	}
 	/**
 	 * Whether the schema being converted, or one around it, says that its strings are encoded
 	 * as text, where they may be bytes (`encodedAt` in binary.ts).

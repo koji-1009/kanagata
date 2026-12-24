@@ -69,7 +69,12 @@ function bytesIn(
 	if (applied(v).some(same)) return true;
 	const prefix = v.get("prefixItems");
 	// The items of a part by name, or of a multipart body that is an array, are parts.
-	const items = [restItems(v)?.value, ...(Array.isArray(prefix) ? prefix : [])];
+	const items = [
+		restItems(v)?.value,
+		...(Array.isArray(prefix) ? prefix : []),
+		v.get("contains"),
+		v.get("unevaluatedItems"),
+	];
 	if (pos === "parts") {
 		const props = v.get("properties");
 		const pp = v.get("patternProperties");
@@ -78,6 +83,7 @@ function bytesIn(
 				...(props instanceof JsonObject ? props.entries.map(([, s]) => s) : []),
 				...(pp instanceof JsonObject ? pp.entries.map(([, s]) => s) : []),
 				additional(v)?.value,
+				v.get("unevaluatedProperties"),
 			].some((s) => s !== undefined && at(s, "part")) ||
 			items.some((s) => s !== undefined && at(s, "item"))
 		);

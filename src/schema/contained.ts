@@ -170,7 +170,10 @@ export function prefixMarks(
 	const c = h.schema.get("contains") as Value;
 	if (cx.refs.inPlace(h.place, () => refuted(cx, c, [])) === NEVER)
 		return prefix.map(() => true);
-	const item = containsTy(cx, h);
+	// Both are read as values in JSON, wherever the array is: a file is a string to `contains`.
+	const item = cx.refs.inPlace(h.place, () =>
+		cx.schema(c, child(h.at, "contains")),
+	);
 	const marks = prefix.map((p, i): boolean | undefined => {
 		const ty = cx.schema(p, child(child(at, "prefixItems"), String(i)));
 		const met = inter([ty, item]);
@@ -226,9 +229,11 @@ export function containsCount(
 	};
 }
 
-/** The type of a holder's `contains`: an item it matches. */
+/** The type of a holder's `contains`: an item it matches, of the array being converted. */
 export function containsTy(cx: Ctx, h: Holder): Ty {
 	return cx.refs.inPlace(h.place, () =>
-		cx.schema(h.schema.get("contains") as Value, child(h.at, "contains")),
+		cx.withRaw(cx.itemPosition, () =>
+			cx.schema(h.schema.get("contains") as Value, child(h.at, "contains")),
+		),
 	);
 }
