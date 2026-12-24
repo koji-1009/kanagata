@@ -372,15 +372,23 @@ test("a query object is its own properties (form, OpenAPI's default), an object 
 	);
 });
 
-test("objectFormat deepObject names a query object's properties in brackets, percent-encoded", async () => {
+test("objectFormat deepObject names a query object's properties in brackets, percent-encoded; per-call objectFormat wins", async () => {
 	const rec = recorder();
-	await client(rec, { objectFormat: "deepObject" }).get("/q", {
+	const api = client(rec, { objectFormat: "deepObject" });
+	await api.get("/q", {
 		query: { filter: { name: "n", tag: ["a", "b"], skip: null } },
 	});
-	assert.equal(
-		new URL(rec.request(0).url).search,
-		// OpenAPI requires [ and ] percent-encoded (3.1.1, Appendix E).
-		"?filter%5Bname%5D=n&filter%5Btag%5D=a&filter%5Btag%5D=b",
+	await api.get("/q", {
+		query: { filter: { name: "n" } },
+		objectFormat: "json",
+	});
+	assert.deepEqual(
+		rec.requests.map((r) => new URL(r.url).search),
+		[
+			// OpenAPI requires [ and ] percent-encoded (3.1.1, Appendix E).
+			"?filter%5Bname%5D=n&filter%5Btag%5D=a&filter%5Btag%5D=b",
+			"?filter=%7B%22name%22%3A%22n%22%7D",
+		],
 	);
 });
 
