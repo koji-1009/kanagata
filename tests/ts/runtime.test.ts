@@ -931,7 +931,7 @@ test("a query parameter's style is the one the call names, as OpenAPI's style ta
 			point: { R: 100, G: 200, B: null },
 			spaced: { R: 1, G: 2 },
 			nested: [{ k: 1 }],
-			formula: "a/b?c=d&e#f[g]+h%20i%a:1",
+			formula: "a/b?c=d&e#f[g]+h%20i%a:1%",
 			empty: [],
 			none: {},
 			skip: undefined,
@@ -975,7 +975,7 @@ test("a query parameter's style is the one the call names, as OpenAPI's style ta
 				"nested=%7B%22k%22%3A1%7D",
 				// Reserved expansion keeps reserved characters and percent-encoded triples, but not
 				// those the query's own syntax needs: # [ ] & = +.
-				"formula=a/b?c%3Dd%26e%23f%5Bg%5D%2Bh%20i%25a:1",
+				"formula=a/b?c%3Dd%26e%23f%5Bg%5D%2Bh%20i%25a:1%25",
 			].join("&"),
 	);
 });
@@ -989,7 +989,6 @@ test("a style for a whole location applies to each of its parameters; the others
 	await client(rec, { objectFormat: "json", arrayFormat: "comma" }).get("/q", {
 		query: { a: { x: 1 }, b: { x: 1 }, c: [1, 2], d: [1, 2] },
 		style: { query: { a: "deepObject", c: "deepObject" } },
-		objectFormat: "json",
 	});
 	await client(rec).get("/q", {
 		query: { constructor: { x: 1 } },
@@ -1723,7 +1722,7 @@ test("typed arrays are sent as bytes", async () => {
 	assert.equal(await rec.request(0).text(), "hi");
 });
 
-test("without contentType an object body is JSON, even if a form content-type header is set", async () => {
+test("an object body is JSON without contentType, and a call's content-type header is sent as it is", async () => {
 	const rec = recorder();
 	await client(rec).post("/b", {
 		body: { a: 1 },
@@ -1734,6 +1733,16 @@ test("without contentType an object body is JSON, even if a form content-type he
 		rec.request(0).headers.get("content-type"),
 		"application/x-www-form-urlencoded",
 		"a per-call header is the caller's choice",
+	);
+	await client(rec).post("/b", {
+		body: { a: 1 },
+		contentType: "application/json",
+		headers: { "content-type": "application/json; charset=utf-8" },
+	});
+	assert.equal(
+		rec.request(1).headers.get("content-type"),
+		"application/json; charset=utf-8",
+		"also next to contentType",
 	);
 });
 
@@ -1970,6 +1979,7 @@ test("a sequential media type is read as the array of its values (OpenAPI 3.2)",
 	assert.equal(await parts[2].text(), "bytes");
 	assert.equal(parts[3], "no type");
 	assert.equal(parts.length, 4);
+	// The second needs quotes by the grammar of parameters, for its =, but is read without.
 	for (const [boundary, written] of [
 		["q b", '"q b"'],
 		["----=_Part_1", "----=_Part_1"],
@@ -2399,12 +2409,15 @@ test("onData sees every parsed body with its call and can replace or reject it",
 	assert.equal((seen[1] as { parseAs?: string }).parseAs, undefined);
 });
 
-test("the signal is passed to fetch", async () => {
+test("a call's signal and the client's are passed to fetch", async () => {
 	const rec = recorder();
 	const controller = new AbortController();
-	await client(rec).get("/r", { signal: controller.signal });
+	const { signal } = controller;
+	await client(rec).get("/r", { signal });
+	await client(rec, { signal }).get("/r");
 	controller.abort();
 	assert.equal(rec.request(0).signal.aborted, true);
+	assert.equal(rec.request(1).signal.aborted, true);
 });
 
 test("fetch's own options pass through, per client and per call; the call's win", async () => {

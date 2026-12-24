@@ -98,6 +98,7 @@ test("syntax errors", () => {
 		["1e", [1, 1], "invalid number"],
 		["{} x", [1, 4], "unexpected characters after the JSON value"],
 		['"a\tb"', [1, 3], "control character in string"],
+		['"a\nb"', [1, 3], "control character in string"],
 		['{"a":tru}', [1, 6], 'unexpected character "t"'],
 		['{"\\q":1}', [1, 3], "invalid escape sequence"],
 		['["\\q"]', [1, 3], "invalid escape sequence"],

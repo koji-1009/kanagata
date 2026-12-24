@@ -12,7 +12,7 @@ export interface paths {
         };
       };
       /** It replaces a request body's too. */
-      requestBody?: {
+      requestBody: {
         content: {
           "text/plain": string;
         };
