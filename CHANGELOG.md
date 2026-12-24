@@ -82,6 +82,7 @@
 - Type the files of a form that `unevaluatedProperties`, `unevaluatedItems` and `contains` say beside a schema that evaluates other keys or items: `{ required: [photo], allOf: [{ properties: { title: { type: string } } }], unevaluatedProperties: { type: string, contentMediaType: image/png } }` has `photo: Blob`, where it was `string` ([#203](https://github.com/koji-1009/kanagata/pull/203))
 - Ignore every keyword next to a `$ref` in OpenAPI 3.0 documents, as 3.0 says: some were read where a `not`, a `oneOf` or listed values are, so `kind: { $ref: Text, enum: [a, b] }` next to `not: { required: [kind], properties: { kind: { enum: [a] } } }` was `Text & "b"`; and a `type` there that is a list was an error ([#205](https://github.com/koji-1009/kanagata/pull/205))
 - Leave out of a `oneOf` member the objects that two other members admit: `oneOf: [{ required: [a] }, { required: [b] }, { required: [a, b], properties: { c: { type: string } } }]` admits no object with `a` and `b`, which its type had ([#205](https://github.com/koji-1009/kanagata/pull/205))
+- Keep the `null`, arrays and strings that a schema's `type` names where a member or the schema a `$ref` names has an `if`, `then` or `else` of objects (or arrays), and its other keywords are of other kinds: `{ type: [object, "null"], allOf: [{ $ref: Closed }] }`, where `Closed` is `{ pattern: "^x", if: { required: [a] }, then: { properties: { a: true }, additionalProperties: false } }`, admitted no `null` ([#205](https://github.com/koji-1009/kanagata/pull/205))
 
 ## 1.0.1
 

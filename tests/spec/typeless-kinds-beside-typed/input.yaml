@@ -182,3 +182,42 @@ components:
       properties: { a: { type: string } }
       additionalProperties: false
       allOf: [{ required: [b], allOf: [{ type: string }] }]
+    ConditionClosed: { pattern: "^x", if: { required: [a] }, then: { properties: { a: true, b: true }, additionalProperties: false } }
+    ConditionInAnyOf:
+      description: The type of a component is of strings and objects wherever it is used; null and arrays pass it.
+      type: [object, "null", array]
+      anyOf: [{ $ref: "#/components/schemas/ConditionClosed" }, { type: object, required: [c] }]
+    ConditionInAllOf:
+      description: So they do in an allOf.
+      type: [object, "null", array]
+      allOf: [{ $ref: "#/components/schemas/ConditionClosed" }]
+    ConditionBeside:
+      description: And next to the type.
+      type: [object, "null", array]
+      $ref: "#/components/schemas/ConditionClosed"
+    ConditionAndMore:
+      description: And where the member with the $ref asks something itself.
+      type: [object, "null", array]
+      allOf: [{ $ref: "#/components/schemas/ConditionClosed", minLength: 2 }]
+    ConditionInPlace:
+      description: And where no $ref is between them, a string and null pass the then too.
+      type: [object, "null", array, string]
+      anyOf: [{ dependentRequired: { a: [b] }, if: { required: [a] }, then: { minItems: 1 } }, { type: object, required: [c] }]
+    ConditionSized: { minItems: 1, if: { type: object }, then: { minItems: 2 } }
+    ConditionOfOther:
+      description: The null passes a component of arrays whose if is of objects, and so does every object.
+      type: [object, "null"]
+      $ref: "#/components/schemas/ConditionSized"
+    ConditionOfStrings:
+      description: The if admits the strings it lists and no object, and the else none.
+      type: [object, string]
+      allOf: [{ minItems: 1, if: { type: string, enum: [x, y] }, else: false }]
+    ConditionAlone: { if: { type: object }, then: { required: [b] } }
+    ConditionOfAll:
+      description: The type of a component whose if and then alone say kinds is of every kind already.
+      type: [array, "null", string]
+      $ref: "#/components/schemas/ConditionAlone"
+    ConditionBesideKey:
+      description: The null passes the key a member of the member asks for, next to a condition on arrays.
+      type: [object, "null"]
+      allOf: [{ if: { minItems: 2 }, then: { minItems: 3 }, allOf: [{ required: [b] }] }]
