@@ -1,0 +1,1 @@
+User: { type: string, description: A user. }

@@ -1,0 +1,9 @@
+openapi: 3.0.3
+info: { title: Descriptions of schemas that components name, version: "1" }
+paths: {}
+components:
+  schemas:
+    User:
+      description: Ignored next to a $ref in 3.0, as deprecated is.
+      deprecated: true
+      $ref: schemas.yaml#/User

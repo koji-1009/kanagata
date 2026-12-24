@@ -1,0 +1,5 @@
+Attempt:
+  type: object
+  properties:
+    at: { type: string }
+    tried: { $ref: "secrets.yaml#/default/passcode" }

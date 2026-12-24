@@ -367,7 +367,11 @@ export class Documents {
 		try {
 			doc = this.#load(resource);
 		} catch (e) {
-			if (e instanceof GenerateError) return e;
+			// An error of the file itself is kept: it is not parsed again for each reference to it.
+			if (e instanceof GenerateError) {
+				this.#files.set(resource, e);
+				return e;
+			}
 			return new DiagError(
 				at,
 				`cannot read ${this.where(resource)}: ${(e as Error).message}`,
@@ -375,11 +379,14 @@ export class Documents {
 		}
 		// A 3.2 document's $self is its base URI, as OpenAPI 3.2 says.
 		const base = isV32(doc) ? selfBase(doc, resource) : resource;
-		if (base === undefined)
-			return new DiagError(
+		if (base === undefined) {
+			const error = new DiagError(
 				`${this.where(resource)}#/$self`,
 				"$self must be a URI reference",
 			);
+			this.#files.set(resource, error);
+			return error;
+		}
 		const file = {
 			url: resource,
 			root: doc,
@@ -412,16 +419,18 @@ export class Documents {
 	readonly #indexedFrom = new Map<Value, Set<string>>();
 
 	/**
-	 * Indexes what the references through data reach (`Index.through`), as locating them
-	 * does, and says whether any was found: a reference whose target is not found may be to
-	 * an `$anchor` or `$id` there, which one read later leads to. Those found meanwhile, a
-	 * target's reference to itself among them, wait for their turn, and one whose target is
-	 * not found is tried again after others were.
+	 * Indexes what the references to other files and through data reach (`Index.through`), as
+	 * locating them does, and says whether any was found: a reference whose target is not
+	 * found may be to an `$anchor` or `$id` there, which one read later leads to. So whether
+	 * it is found does not depend on what was read before. Those met meanwhile, a target's
+	 * reference to itself among them, wait for their turn, and one whose target is not found
+	 * is tried again after others were.
 	 */
 	#indexThrough(): boolean {
-		if (this.#indexing) return false;
-		this.#indexing = true;
 		const { through } = this.#ids();
+		// Those left were tried after all others: only new ones lead further.
+		if (this.#indexing || through.length === this.#left) return false;
+		this.#indexing = true;
 		let any = false;
 		let found = true;
 		while (found) {
@@ -429,13 +438,18 @@ export class Documents {
 			const missing = refs.filter(
 				(r) => this.tryLocate(r.ref, r.base) === undefined,
 			);
-			found = missing.length < refs.length;
-			any ||= found;
+			any ||= missing.length < refs.length;
+			// A file read for a target that is not found may have references too.
+			found = missing.length < refs.length || through.length > 0;
 			through.push(...missing);
 		}
 		this.#indexing = false;
+		this.#left = through.length;
 		return any;
 	}
+
+	/** How many references `#indexThrough` left, whose targets were not found. */
+	#left = 0;
 
 	/** Whether `#indexThrough` is at it. */
 	#indexing = false;
@@ -445,8 +459,8 @@ export class Documents {
 		if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, file);
 	}
 
-	/** Other files, by the URL each is read from. */
-	readonly #files = new Map<string, File>();
+	/** Other files, by the URL each is read from, or the error in one that keeps it from being read. */
+	readonly #files = new Map<string, File | GenerateError>();
 
 	/** The file each base URI in another file is in: the file's own, or that of a schema resource it declares. */
 	readonly #fileOf = new Map<string, File>();

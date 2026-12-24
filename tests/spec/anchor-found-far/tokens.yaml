@@ -1,0 +1,4 @@
+Token: { $ref: "#/default/token" }
+Sent: { $ref: "codes.yaml#/default/code" }
+default:
+  token: { $anchor: token, type: integer }

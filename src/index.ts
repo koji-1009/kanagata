@@ -11,7 +11,7 @@ import { decodes } from "./input/uri.ts";
 import { parseYaml } from "./input/yaml.ts";
 import { paths } from "./openapi/operation.ts";
 import { Ctx } from "./schema/ctx.ts";
-import { schemaDoc } from "./schema/jsdoc.ts";
+import { namedDoc } from "./schema/jsdoc.ts";
 import { readDialect, schema } from "./schema/schema.ts";
 import { leavingOut, refsMet } from "./ty/algebra.ts";
 import {
@@ -196,7 +196,7 @@ export function generate(
 	const decls: Decl[] = [];
 	const index: Prop[] = [];
 	for (const c of components) {
-		const d = schemaDoc(cx, c.value);
+		const d = namedDoc(cx, c.value, cx.components.named(c.key));
 		const decl = (n: string, ty: Ty): Decl =>
 			d === undefined ? { name: n, ty } : { name: n, ty, doc: d };
 		index.push(prop(c.key, ref(c.key)));

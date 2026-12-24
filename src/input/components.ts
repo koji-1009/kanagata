@@ -1,6 +1,6 @@
 // The schemas that get a key of their own: the components, the schemas they name by `$ref` alone, and schemas hoisted from other files.
 
-import type { Documents, Located } from "./documents.ts";
+import type { Documents } from "./documents.ts";
 import { child, get, JsonObject, unescapeToken, type Value } from "./json.ts";
 import type { SchemaObjects } from "./schema-object.ts";
 import { decodePath } from "./uri.ts";
@@ -126,20 +126,37 @@ export class Components {
 			const aliases = new Map<Value, string>();
 			this.#aliases = aliases;
 			for (const [s, key] of this.#own) {
-				if (
-					!(s instanceof JsonObject) ||
-					(this.#version.readsSiblings(s) &&
-						!s.entries.every(([k]) => ALIAS_KEYS.has(k)))
-				)
-					continue;
-				// What it reaches from the document. A target that does not resolve is reported
-				// where the component is converted.
-				const targets = this.#docs.reached(s, this.#docs.documentBase, []);
-				if (targets.length !== 1) continue;
-				const { value } = targets[0] as Located;
-				if (!aliases.has(value)) aliases.set(value, key);
+				const target = this.#target(s);
+				if (target !== undefined && !aliases.has(target))
+					aliases.set(target, key);
 			}
 		}
 		return this.#aliases.get(v);
+	}
+
+	/**
+	 * The schema a component that is only a `$ref` or a `$dynamicRef` gives its name (see
+	 * `key`), whose type is declared by it. undefined for any other, another name for a
+	 * component among them.
+	 */
+	named(key: string): Value | undefined {
+		if (!this.keys.has(key)) return undefined;
+		const target = this.#target(this.schema(key) as Value);
+		return target !== undefined && this.key(target) === key
+			? target
+			: undefined;
+	}
+
+	/** The schema a component's schema that is only a reference reaches from the document. */
+	#target(s: Value): Value | undefined {
+		if (
+			!(s instanceof JsonObject) ||
+			(this.#version.readsSiblings(s) &&
+				!s.entries.every(([k]) => ALIAS_KEYS.has(k)))
+		)
+			return undefined;
+		// A target that does not resolve is reported where the component is converted.
+		const targets = this.#docs.reached(s, this.#docs.documentBase, []);
+		return targets.length === 1 ? targets[0]?.value : undefined;
 	}
 }

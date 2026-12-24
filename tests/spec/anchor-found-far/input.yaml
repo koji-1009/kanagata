@@ -1,0 +1,11 @@
+openapi: 3.1.0
+info: { title: An anchor that only a file two files away leads to, version: "1" }
+paths: {}
+components:
+  schemas:
+    Reset:
+      description: The code is not returned. A $ref in tokens.yaml, which codes.yaml names, leads to its $anchor.
+      type: object
+      properties:
+        mail: { type: string }
+        code: { $ref: "codes.yaml#code" }
