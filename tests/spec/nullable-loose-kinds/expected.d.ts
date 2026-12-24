@@ -15,6 +15,18 @@ export interface schemas {
   NamedInAllOf: NamedInAllOf;
   NamedInOne: NamedInOne;
   ClosedOrNull: ClosedOrNull;
+  ChosenInAllOf: ChosenInAllOf;
+  ListedAndChosen: ListedAndChosen;
+  Id: Id;
+  ListedBesideId: ListedBesideId;
+  Anything: Anything;
+  Text: Text;
+  StrictId: StrictId;
+  ListedOrNull: ListedOrNull;
+  Lengths: Lengths;
+  NullInBoth: NullInBoth;
+  NullInBothOfRef: NullInBothOfRef;
+  InBoth: InBoth;
 }
 
 export type User = {
@@ -68,3 +80,35 @@ export type ClosedOrNull = {
   a: string;
   b?: never;
 } | null;
+
+/** The null passes a schema with it, whatever that schema's anyOf admits. */
+export type ChosenInAllOf = string | number | null;
+
+/** The other values do not. */
+export type ListedAndChosen = "c" | null;
+
+export type Id = string | number | null;
+
+/** So it does one that a $ref names, and the anyOf of a schema in it. */
+export type ListedBesideId = Id & (Id & string | null) & (("a" | null) & Anything | "b");
+
+export type Anything = unknown;
+
+export type Text = string;
+
+export type StrictId = string | number;
+
+/** The null passes a schema with it next to a $ref, whatever the one the $ref names admits. */
+export type ListedOrNull = ("a" | null) & (StrictId | null);
+
+/** Any value but a string is in both members, and so in neither. */
+export type Lengths = unknown;
+
+/** Without it, the null is asked of the oneOf of an allOf member. */
+export type NullInBoth = "abc";
+
+/** And of the one of a schema a $ref names. */
+export type NullInBothOfRef = "abc" & Lengths;
+
+/** Both members admit null, the first next to its $ref too. */
+export type InBoth = Text;

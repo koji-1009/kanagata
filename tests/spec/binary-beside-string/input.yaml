@@ -18,6 +18,9 @@ paths:
                 chosen: { type: string, oneOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }
                 twice: { allOf: [{ anyOf: [{ $ref: "#/components/schemas/Png" }, { type: object }] }, { type: [string, integer] }] }
                 noString: { allOf: [{ anyOf: [{ $ref: "#/components/schemas/Png" }, { type: "null" }] }, { type: [integer, "null"] }] }
+                listed:
+                  description: Of the values listed beside the file, only those the schema for strings admits.
+                  allOf: [{ anyOf: [{ $ref: "#/components/schemas/Png" }, { enum: [none, unknown] }] }, { $ref: "#/components/schemas/Short" }]
             encoding:
               both: { contentType: image/png }
               beside: { contentType: image/png }
@@ -27,3 +30,4 @@ components:
   schemas:
     Png: { type: string, contentMediaType: image/png }
     Text: { type: string }
+    Short: { type: string, maxLength: 4 }

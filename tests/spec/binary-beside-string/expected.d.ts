@@ -13,6 +13,8 @@ export interface paths {
             chosen?: Blob;
             twice?: Blob;
             noString?: null;
+            /** Of the values listed beside the file, only those the schema for strings admits. */
+            listed?: Blob | Short & "none";
           };
         };
         style: {
@@ -33,8 +35,11 @@ export interface operations {}
 export interface schemas {
   Png: Png;
   Text: Text;
+  Short: Short;
 }
 
 export type Png = string;
 
 export type Text = string;
+
+export type Short = string;

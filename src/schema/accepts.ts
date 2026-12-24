@@ -13,6 +13,7 @@ import {
 import { assertions, lone, onlyOf, saysNothing } from "../input/vocab.ts";
 import { regex } from "../pattern/regex.ts";
 import { equalValues, literal, valueIdentity } from "../ty/literal.ts";
+import { isValueKind } from "../ty/value-kinds.ts";
 import type { Reader } from "./ctx.ts";
 import { admitting, count } from "./number.ts";
 
@@ -89,8 +90,9 @@ const ARRAY_KEYWORDS = new Set(onlyOf("array"));
 
 /**
  * Whether a schema admits a value: false where one of its keywords rejects it, and
- * otherwise undefined where one says what this cannot decide. In 3.0, `nullable: true`
- * adds `null` to `type`, or with `looseNullable` to the schema.
+ * otherwise undefined where one says what this cannot decide, as a `$ref` does, next to
+ * which 3.0 ignores the others. In 3.0, `nullable: true` adds `null` to `type`, or with
+ * `looseNullable` to the schema.
  */
 export function accepts(
 	cx: Reader,
@@ -100,6 +102,7 @@ export function accepts(
 	const kind = jsonKind(x);
 	const nullable = !cx.version.refSiblings && s.get("nullable") === true;
 	if (x === null && nullable && cx.options.looseNullable) return true;
+	if (!cx.version.readsSiblings(s)) return undefined;
 	let decided = true;
 	for (const [k, y] of s.entries) {
 		if (idle(s, k) || VALUE_KEYWORDS.has(k)) continue;
@@ -117,6 +120,9 @@ export function accepts(
 		if (a === undefined) decided = false;
 	}
 	if (!admitting(cx, s)(literal(x))) return false;
+	// A pattern JavaScript cannot read rejects no string, but may not admit it.
+	const pattern = kind === "string" ? s.str("pattern") : undefined;
+	if (pattern !== undefined && regex(pattern) === null) return undefined;
 	return decided ? true : undefined;
 }
 
@@ -130,8 +136,9 @@ function keywordAccepts(
 ): boolean | undefined {
 	if (k === "type") {
 		const named = Array.isArray(y) ? y : [y];
+		// A name JSON Schema does not have admits every value (see `typeKinds`).
 		return (
-			named.some((n) => typeof n === "string" && isOfKind(x, n)) ||
+			named.some((n) => !isValueKind(n) || isOfKind(x, n)) ||
 			(x === null && nullable)
 		);
 	}

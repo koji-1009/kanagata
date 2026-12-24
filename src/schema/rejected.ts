@@ -4,11 +4,11 @@
 import { child, JsonObject, parse, type Value } from "../input/json.ts";
 import { inter, union } from "../ty/algebra.ts";
 import { equalValues } from "../ty/literal.ts";
-import { type Ty, unionMembers, type ValueKind } from "../ty/ty.ts";
+import { NEVER, type Ty, unionMembers, type ValueKind } from "../ty/ty.ts";
 import { ofKinds } from "../ty/value-kinds.ts";
 import { accepts } from "./accepts.ts";
 import type { Ctx, Reader } from "./ctx.ts";
-import { typeKinds } from "./kinds.ts";
+import { looseNull, typeKinds } from "./kinds.ts";
 import { once } from "./lazy.ts";
 import { excluded, refuted } from "./not.ts";
 import { admitting } from "./number.ts";
@@ -88,28 +88,26 @@ export function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 		sources.length === 0
 			? NO_TYS
 			: sources.flatMap((s) => s.values.map((x) => x.ty));
-	// The literals are the members of the type, or of a union it is the intersection of
-	// (with a reference to an allOf member).
-	const parts = t.kind === "inter" ? t.items : [t];
+	const all = booleansListed(unionMembers(t), out);
 	// The keywords are read where there are literals to drop: the schema's, and those of
 	// its allOf members and the schemas they reach, which are the same value.
-	const literals = parts.some((p) =>
-		unionMembers(p).some((m) => m.kind === "lit" || m.kind === "null"),
-	);
+	const literals = all.some(listsLiteral);
 	const schemas = literals ? withAllOf(cx, v) : [];
 	const own = allAdmitting(schemas.map((s) => admitting(cx, s)));
 	const choices = choicesAdmitting(cx, schemas);
-	const admits = (m: Ty) => own(m) && choices(m);
-	const admitted = (p: Ty) =>
-		unionMembers(p).every(admits) ? p : union(unionMembers(p).filter(admits));
-	if (t.kind === "inter" && !t.items.every((p) => admitted(p) === p))
-		t = inter(t.items.map(admitted));
-	const members = booleansListed(unionMembers(t), out);
+	const ofNull =
+		literals && cx.options.looseNullable
+			? choicesAdmitting(cx, withAllOf(cx, v, new Set(), true))
+			: choices;
+	const admits = (m: Ty) =>
+		own(m) && (m.kind === "null" ? ofNull(m) : choices(m));
+	const members = all.flatMap((m) => unionMembers(withoutLiterals(m, admits)));
 	// A member is left out where it is one of those values: an object type admits other
 	// objects than the one `not` lists, and `1.0` is `1`.
 	const listed = (m: Ty) => out.some((x) => equalValues(x, m));
-	const keep = (m: Ty) => admits(m) && !listed(m);
-	const kept = members.every(keep) ? t : union(members.filter(keep));
+	const kept = members.every((m, i) => m === all[i] && !listed(m))
+		? t
+		: union(members.filter((m) => !listed(m)));
 	// A value `not` lists that a member it does not leave out may admit other than by
 	// listing it (`string` for "a", a reference) stays in that member: `not` is ignored
 	// where it leaves out nothing, and for those values where it leaves out others.
@@ -136,24 +134,45 @@ export function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 	return kept;
 }
 
+/** Whether a type lists a literal or `null`, in the unions and intersections it is of. */
+const listsLiteral = (t: Ty): boolean =>
+	t.kind === "union" || t.kind === "inter"
+		? t.items.some(listsLiteral)
+		: t.kind === "lit" || t.kind === "null";
+
+/**
+ * A type without what `admits` rejects, in the unions and intersections it is of: next to a
+ * reference, `inter` meets a union as a whole (`("a" | "b") & Short`) or, with a file among
+ * its members, one by one (`Blob | ("a" & Short) | ("b" & Short)`).
+ */
+function withoutLiterals(t: Ty, admits: (m: Ty) => boolean): Ty {
+	if (t.kind !== "union" && t.kind !== "inter") return admits(t) ? t : NEVER;
+	const items = t.items.map((m) => withoutLiterals(m, admits));
+	if (items.every((m, i) => m === t.items[i])) return t;
+	return t.kind === "union" ? union(items) : inter(items);
+}
+
 /**
  * A schema, its `allOf` members and the schemas its references reach, at any depth: the
  * same value, which all their keywords ask of, each read once. Next to a 3.0 `$ref` the
- * keywords are ignored, and the schema it reaches is read.
+ * keywords are ignored, and the schema it reaches is read. `ofNull` leaves out those that ask
+ * nothing of `null`: a schema that `looseNullable` adds it to, and what is in that one.
  */
 function withAllOf(
 	cx: Reader,
 	v: JsonObject,
 	seen = new Set<string>(),
+	ofNull = false,
 ): JsonObject[] {
+	if (ofNull && looseNull(cx, v)) return [];
 	const out = cx.version.readsSiblings(v) ? [v] : [];
 	for (const reached of cx.refs.eachTarget(v, seen, (t) =>
-		t.value instanceof JsonObject ? withAllOf(cx, t.value, seen) : [],
+		t.value instanceof JsonObject ? withAllOf(cx, t.value, seen, ofNull) : [],
 	))
 		out.push(...reached);
 	const all = out[0] === v ? v.get("allOf") : undefined;
 	for (const m of Array.isArray(all) ? all : [])
-		if (m instanceof JsonObject) out.push(...withAllOf(cx, m, seen));
+		if (m instanceof JsonObject) out.push(...withAllOf(cx, m, seen, ofNull));
 	return out;
 }
 
@@ -184,11 +203,17 @@ function choicesAdmitting(
 		if (t.kind !== "lit" && t.kind !== "null") return true;
 		const x = t.kind === "lit" ? parse(t.text) : null;
 		return groups.every(({ one, ms }) => {
-			const verdicts = ms.map((m) =>
-				m instanceof JsonObject ? accepts(cx, m, x) : m !== false,
-			);
-			if (verdicts.every((a) => a === false)) return false;
-			return !one || verdicts.filter((a) => a === true).length < 2;
+			// Members that may admit it, and those that do: as few as decide are asked.
+			let may = false;
+			let does = 0;
+			for (const m of ms) {
+				const a = m instanceof JsonObject ? accepts(cx, m, x) : m !== false;
+				if (a === false) continue;
+				if (!one) return true;
+				may = true;
+				if (a === true && ++does === 2) return false;
+			}
+			return may;
 		});
 	};
 }

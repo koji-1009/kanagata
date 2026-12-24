@@ -30,6 +30,33 @@
         "enum": [1, 5, 9],
         "allOf": [{ "$ref": "#/components/schemas/AtLeastThree" }, { "$ref": "#/components/schemas/Anything" }]
       },
+      "ListedInMember": {
+        "description": "And the values a member lists next to a reference, beside another member.",
+        "maxLength": 1,
+        "anyOf": [{ "$ref": "#/components/schemas/Text", "enum": ["ab", "c"] }, { "const": "d" }]
+      },
+      "ListedAndUnread": {
+        "description": "A pattern JavaScript cannot read leaves out nothing: whether it admits a, and so a matches both members, is not known. It admits 1, as every number.",
+        "enum": ["a", "b", 1, 2],
+        "oneOf": [{ "pattern": "(?i)^B$" }, { "enum": ["a", 1] }]
+      },
+      "ListedBesideTrue": {
+        "description": "A member that is true admits every value.",
+        "enum": ["a", "b"],
+        "anyOf": [true, { "const": "a" }]
+      },
+      "NotUnread": {
+        "description": "Nor does a not leave out x, which such a pattern may not match.",
+        "enum": ["1", "x"],
+        "not": { "enum": ["x"], "pattern": "(?i)^Q$" }
+      },
+      "KeptBesideRejected": {
+        "description": "Of the values not lists, maxLength leaves out one already, and the other is a number.",
+        "pattern": "^(a|abc)$",
+        "maxLength": 2,
+        "not": { "enum": ["abc", 3] }
+      },
+      "Text": { "type": "string" },
       "Anything": true,
       "AtLeastThree": {
         "type": "integer",
