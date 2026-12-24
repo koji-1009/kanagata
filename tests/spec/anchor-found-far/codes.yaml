@@ -1,0 +1,4 @@
+# The $ref to tokens.yaml is not found before that file's own $ref is followed.
+Old: { $ref: "tokens.yaml#token" }
+default:
+  code: { $anchor: code, type: string, writeOnly: true }

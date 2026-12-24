@@ -367,7 +367,11 @@ export class Documents {
 		try {
 			doc = this.#load(resource);
 		} catch (e) {
-			if (e instanceof GenerateError) return e;
+			// One that does not parse is not parsed again for each reference to it.
+			if (e instanceof GenerateError) {
+				this.#files.set(resource, e);
+				return e;
+			}
 			return new DiagError(
 				at,
 				`cannot read ${this.where(resource)}: ${(e as Error).message}`,
@@ -431,8 +435,9 @@ export class Documents {
 			const missing = refs.filter(
 				(r) => this.tryLocate(r.ref, r.base) === undefined,
 			);
-			found = missing.length < refs.length;
-			any ||= found;
+			any ||= missing.length < refs.length;
+			// A file read for a target that is not found may have references too.
+			found = missing.length < refs.length || through.length > 0;
 			through.push(...missing);
 		}
 		this.#indexing = false;
@@ -451,8 +456,8 @@ export class Documents {
 		if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, file);
 	}
 
-	/** Other files, by the URL each is read from. */
-	readonly #files = new Map<string, File>();
+	/** Other files, by the URL each is read from, or the error of one that does not parse. */
+	readonly #files = new Map<string, File | GenerateError>();
 
 	/** The file each base URI in another file is in: the file's own, or that of a schema resource it declares. */
 	readonly #fileOf = new Map<string, File>();

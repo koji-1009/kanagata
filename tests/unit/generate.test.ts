@@ -382,6 +382,14 @@ export type B = string;
 		"file:///api/defs/b.yaml",
 	]);
 
+	// So is one that does not parse.
+	read.length = 0;
+	files["file:///api/defs/broken.json"] = "{";
+	files["file:///api/openapi.json"] =
+		'{"openapi":"3.1.0","components":{"schemas":{"A":{"$ref":"defs/broken.json"},"C":{"$ref":"defs/broken.json#/c"}}}}';
+	assert.equal(error2(files[source.url] as string, source).kind, "json");
+	assert.deepEqual(read, ["file:///api/defs/broken.json"]);
+
 	// A warning in another file is located in it.
 	files["file:///api/openapi.json"] =
 		'{"openapi":"3.1.0","components":{"schemas":{"A":{"$ref":"defs/m.yaml"}}}}';
