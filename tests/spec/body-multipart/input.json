@@ -36,6 +36,23 @@
         },
         "responses": { "201": { "description": "A media type's type and subtype are compared in any case: its parts are bytes too." } }
       }
+    },
+    "/pages": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "allOf": [
+                  { "type": "object", "additionalProperties": { "type": "string" } },
+                  { "type": "object", "additionalProperties": { "type": "string", "format": "binary" } }
+                ]
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "What one schema says is text and another a file is a file, also in a document without references." } }
+      }
     }
   }
 }

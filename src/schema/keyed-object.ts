@@ -19,6 +19,7 @@ import { keyAdmits, keyLiterals, keyTerms, templateOf } from "./key-types.ts";
 import { forbid, valueKeys } from "./keys.ts";
 import { type Draft, kept, keyValue, nameAll, named } from "./object-draft.ts";
 import {
+	besides,
 	keyTotal,
 	MANY_KEYED,
 	signature,
@@ -114,7 +115,7 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 	const others = [
 		...d.unwritten.map((u) => u.ty),
 		...signatures.map((s) => s.ty),
-		...d.props.map((p) => p.ty),
+		...besides(d, d.props).map((p) => p.ty),
 	];
 	const out = [...signatures];
 	for (const t of own) {

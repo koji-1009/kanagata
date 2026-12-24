@@ -13,7 +13,7 @@ import {
 	templates,
 	tooManyStrings,
 } from "../pattern/template.ts";
-import { inter, union } from "../ty/algebra.ts";
+import { admitting, inter } from "../ty/algebra.ts";
 import {
 	type Keyed,
 	MAX_KEYS,
@@ -21,7 +21,6 @@ import {
 	manyNote,
 	type Segment,
 	type Ty,
-	UNDEFINED,
 } from "../ty/ty.ts";
 import { type Draft, nameAll } from "./object-draft.ts";
 
@@ -108,19 +107,27 @@ export function signature(out: Keyed[], key: Ty, ty: Ty): void {
 	if (!out.some((s) => textOf(s.key) === textOf(key))) out.push({ key, ty });
 }
 
-/** An index signature's type, which admits each property it applies to, `undefined` too for an optional one. */
-export function signatureType(
+/**
+ * What an index signature's type admits besides what the schema says of its keys: these other
+ * keys it applies to, as TypeScript requires. None yet in a multipart form, whose keys may be
+ * files: `withFiles` reads what the schema says of each key, and then adds them.
+ */
+export const besides = <T>(d: Draft, keys: readonly T[]): readonly T[] =>
+	d.cx.here === "parts" ? [] : keys;
+
+/** An index signature's type, which admits each property it applies to (`admitting`, `besides`). */
+export const signatureType = (
 	d: Draft,
 	ty: Ty,
 	applies: (key: string) => boolean,
-): Ty {
-	const own = d.props.filter((p) => applies(p.key));
-	return union([
+): Ty =>
+	admitting(
 		ty,
-		...own.map((p) => p.ty),
-		...(own.some((p) => p.optional) ? [UNDEFINED] : []),
-	]);
-}
+		besides(
+			d,
+			d.props.filter((p) => applies(p.key)),
+		),
+	);
 
 /**
  * The properties a template's index signature applies to: those whose key it admits.

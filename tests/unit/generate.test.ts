@@ -731,6 +731,59 @@ test("the conditions of a form's field are read once, also where the last leads 
 	assert.ok(code.includes('file: "image/png";'));
 });
 
+test("the text that meets a form's files is looked for once in a schema, however many ways references reach it", () => {
+	// Two schemas a level, each both of the next: looked for once for each way, 2^19 times in the last.
+	const n = 19;
+	const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+	const text = (key: string) => ({ properties: { [key]: { type: "string" } } });
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			paths: {
+				"/a": {
+					post: {
+						requestBody: {
+							content: {
+								"multipart/form-data": {
+									schema: {
+										allOf: [
+											ref("F0"),
+											{
+												additionalProperties: {
+													type: "string",
+													contentMediaType: "image/png",
+												},
+											},
+										],
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			components: {
+				schemas: Object.fromEntries(
+					Array.from({ length: n + 1 }, (_, i) =>
+						["F", "G"].map((s) => [
+							`${s}${i}`,
+							i === n
+								? text(s)
+								: {
+										...text(`${s}${i}`),
+										allOf: [ref(`F${i + 1}`), ref(`G${i + 1}`)],
+									},
+						]),
+					).flat(),
+				),
+			},
+		}),
+	);
+	// The text of the last level, and that of each before it, written once.
+	assert.equal(code.match(/^ +F\?: Blob;$/gm)?.length, 1);
+	assert.equal(code.match(/^ +G1\?: Blob;$/gm)?.length, 1);
+});
+
 test("the kinds of a schema, and whether it names arrays, are read once, however many ways references reach it", () => {
 	// Read once for each way, the last of n levels is read 2^n times.
 	const levels = (n: number, own: object, last: object) =>

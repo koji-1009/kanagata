@@ -34,7 +34,7 @@ export const isValueKind = (k: unknown): k is ValueKind =>
  * and the normalization asks again for the same ones, unions of thousands of literals
  * among them. Other types cost less to read again than to look up.
  */
-function remembered<T>(f: (t: Ty) => T): (t: Ty) => T {
+export function remembered<T>(f: (t: Ty) => T): (t: Ty) => T {
 	const known = new WeakMap<Ty, T>();
 	return (t) => {
 		if (t.kind !== "union" && t.kind !== "inter") return f(t);

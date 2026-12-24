@@ -34,6 +34,7 @@ import {
 	taken,
 } from "./object-draft.ts";
 import {
+	besides,
 	signature,
 	signatureType,
 	sortPatterns,
@@ -204,8 +205,7 @@ function patternObject(d: Draft): Ty {
 					union([
 						additional,
 						...unwritten.map((u) => u.ty),
-						...d.exact,
-						...props.map((p) => p.ty),
+						...besides(d, d.exact),
 					]),
 					() => true,
 				);
