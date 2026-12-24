@@ -7,7 +7,7 @@
 // whose keywords make it some kinds constrains only values of those kinds
 // (`typelessKinds`); how values of the other kinds pass it is in passing.ts.
 
-import { JsonObject, jsonKind, type Value } from "../input/json.ts";
+import { get, JsonObject, jsonKind, type Value } from "../input/json.ts";
 import {
 	assertions,
 	branches,
@@ -97,6 +97,48 @@ export function contextKinds(cx: Ctx, v: JsonObject): string[] {
 	return meetKinds(named) ?? ALL_KINDS;
 }
 
+/**
+ * The kinds a value that a schema without `type` says is a string may be of: those the
+ * schemas that apply to it, it among them, allow (`kindsSaid`), or else strings and those
+ * some of them say. The other members of a `oneOf` or `anyOf` it is in, `group` or one of
+ * these schemas', are of other values.
+ */
+export function kindsBeside(
+	cx: Reader,
+	applying: readonly Value[],
+	group?: Value,
+): string[] {
+	const on = new Set(applying);
+	const within = applying
+		.flatMap((s) => [get(s, "oneOf"), get(s, "anyOf")])
+		.filter((g) => Array.isArray(g) && g.some((m) => on.has(m)));
+	const but = [...new Set([group, ...within])].filter((g) => g !== undefined);
+	const said = together(applying.map((s) => kindsSaidOnce(cx, s, but)));
+	return [
+		...(said.only ??
+			new Set(["string", ...said.some, ...said.made, ...said.asked])),
+	];
+}
+
+/** What `kindsSaidOnce` read, by what each schema is and what is left aside of it. */
+const saidKnown = new WeakMap<Reader["refs"], Map<string, Said>>();
+
+/**
+ * `kindsSaid`, read once for a schema: one that applies to a value is asked for every
+ * schema without `type` that applies with it, and for every value listed beside these.
+ */
+function kindsSaidOnce(cx: Reader, value: Value, but: readonly Value[]): Said {
+	const known = saidKnown.get(cx.refs) ?? new Map<string, Said>();
+	saidKnown.set(cx.refs, known);
+	const key = [
+		cx.refs.readingOf({ value, base: cx.refs.base }),
+		...but.map((g) => cx.refs.numberOf(g)),
+	].join(" ");
+	const said = known.get(key) ?? kindsSaid(cx, value, but);
+	known.set(key, said);
+	return said;
+}
+
 /** The kinds every list allows, `integer` within `number`; undefined for no list. */
 function meetKinds(
 	lists: readonly (readonly string[])[],
@@ -152,15 +194,19 @@ const typeSays = (only: readonly string[]): Said => ({
 /**
  * What is said of the kinds of a schema's value at any depth: by the schema, by its `$ref`
  * and `$dynamicRef` targets and `allOf` members, which apply with it (`together`), and by
- * its `oneOf` and `anyOf` members, of which one does (`either`). `but`, one of the schemas
- * it applies or its whole `oneOf` or `anyOf`, says only which kinds it admits none of, those
- * it names aside: their values pass its other members, for `apart` to leave them out. A
- * schema reached again inside itself says nothing there.
+ * its `oneOf` and `anyOf` members, of which one does (`either`). Each of `but`, schemas it
+ * applies or a whole `oneOf` or `anyOf`, says only which kinds it admits none of, those it
+ * names aside: their values pass its other members, for `apart` to leave them out. A schema
+ * reached again inside itself says nothing there.
  */
-export function kindsSaid(cx: Reader, v: Value, but?: Value): Said {
+export function kindsSaid(
+	cx: Reader,
+	v: Value,
+	but: readonly (Value | undefined)[] = [],
+): Said {
 	const known = new Map<string, Said>();
 	const saidOf = (s: Value, said: Said): Said =>
-		s === but
+		but.includes(s)
 			? { ...NOTHING, none: said.none.filter((k) => !said.some.includes(k)) }
 			: said;
 	const read = (s: Value): Said => {
@@ -413,7 +459,7 @@ export function keywordKinds(
 export function kindsOf(cx: Reader, v: JsonObject, but?: Value): string[] {
 	const types = typeKinds(cx, v);
 	if (types !== undefined) return types;
-	const { only, left } = kindsSaid(cx, v, but);
+	const { only, left } = kindsSaid(cx, v, [but]);
 	return [...(only ?? new Set([...keywordKinds(cx, v, true), ...left]))];
 }
 

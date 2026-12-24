@@ -223,7 +223,7 @@ export class Resolver {
 	 * the schema itself, as each file may have another of the same `$id`, the base URI its
 	 * `$ref`s resolve against, and what `$dynamicRef`s reach in the dynamic scope.
 	 */
-	readingOf({ value, base }: Located): string {
+	readingOf({ value, base }: Pick<Located, "value" | "base">): string {
 		const reached = this.#docs.dynamicTargets(this.scope);
 		return `${this.numberOf(value)} ${base} ${this.numberOf(reached)}`;
 	}

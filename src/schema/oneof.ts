@@ -25,8 +25,9 @@ import {
 } from "../ty/ty.ts";
 import { keyless, meets, memberKinds } from "../ty/value-kinds.ts";
 import { accepts, sameValue } from "./accepts.ts";
+import { isUntypedFile } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
-import { alone, kindsSaid, typeKinds } from "./kinds.ts";
+import { alone, kindsBeside, kindsSaid, typeKinds } from "./kinds.ts";
 import { once } from "./lazy.ts";
 import { refuted } from "./not.ts";
 
@@ -118,7 +119,9 @@ export function apart(
 			);
 		return known.get(j);
 	};
-	const kinds = members.map((m) => saidKinds(cx, m));
+	const kinds = members.map((m) =>
+		saidKinds(cx, m, () => kindsBeside(cx, [...parents, m])),
+	);
 	const said = once(() => members.map((m) => kindsSaid(cx, m)));
 	// Values of other kinds than objects pass a member that asks only for keys: those of a
 	// kind another member admits every value of match both.
@@ -148,19 +151,22 @@ export function apart(
 
 /**
  * The kinds a schema's `type` says it is, or that of the one schema it is a reference
- * to (see `Resolver.onlyTarget`); undefined where none says, or one is reached again.
+ * to (see `Resolver.onlyTarget`), or for raw bytes without one, which are a file here
+ * (`isUntypedFile`), those of a `file`; undefined where none says, or one is reached again.
  */
 function saidKinds(
-	cx: Reader,
+	cx: Ctx,
 	s: Value,
+	file: () => readonly string[],
 	seen: ReadonlySet<string> = new Set(),
 ): readonly string[] | undefined {
 	if (!(s instanceof JsonObject)) return undefined;
-	if (cx.refs.onlyTarget(s) === undefined) return typeKinds(cx, s);
+	if (cx.refs.onlyTarget(s) === undefined)
+		return isUntypedFile(cx, s) ? file() : typeKinds(cx, s);
 	return cx.refs.pathTargets(
 		s,
 		seen,
-		(t, path) => saidKinds(cx, t.value, path),
+		(t, path) => saidKinds(cx, t.value, file, path),
 		undefined,
 	)[0];
 }

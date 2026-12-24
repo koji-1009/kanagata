@@ -7,7 +7,11 @@ import type { Place } from "../input/resolver.ts";
 import { additional, applied, members, restItems } from "../input/vocab.ts";
 import { regex } from "../pattern/regex.ts";
 import { render } from "../pattern/template.ts";
-import { encodedAt, isBinaryString } from "../schema/binary.ts";
+import {
+	encodedAt,
+	isBinaryString,
+	isUntypedBinary,
+} from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
 import { closedKeys } from "../schema/keys.ts";
 import {
@@ -227,7 +231,7 @@ function formStyle(
 					const own = fieldSchemas(s, name);
 					return own.length === 0
 						? undefined
-						: own.some((f) => onlyKinds(cx, f, kinds, of));
+						: own.some((f) => onlyKinds(cx, f, kinds, of, !form));
 				};
 				return (
 					saidOfEach(
@@ -585,12 +589,15 @@ const ASKED: Partial<Record<Asking, string>> = {
  * it together, and the object and array keywords of one without `type` say its kind
  * (`kindsSaid`). Any other schema may admit all. Strings encoded as text are no bytes, as in
  * its type: those of a schema that says so, or that applies with one that does (`encodedAt`).
+ * Of a `part`, raw bytes without `type` are strings, beside the kinds the others say, as in
+ * its type (`untypedBinary`).
  */
 function onlyKinds(
 	cx: Reader,
 	s: Value | undefined,
 	kinds: readonly Kind[],
 	of: Asking = "value",
+	part = false,
 ): boolean {
 	const encodings: Answers = new Map();
 	const apart = kinds.includes("bytes") !== kinds.includes("scalar");
@@ -599,7 +606,8 @@ function onlyKinds(
 			cx,
 			schema,
 			(own, each) =>
-				ownKinds(cx, own, kinds, what, encoded) || saidByCondition(own, each),
+				ownKinds(cx, own, kinds, what, encoded, part) ||
+				saidByCondition(own, each),
 			undefined,
 			(m) =>
 				apart && !encoded && encodedAt(cx, m, "part", encodings)
@@ -616,14 +624,19 @@ function onlyKinds(
 		);
 	};
 	if (said(of)) return true;
-	if (
-		ASKED[of] !== undefined ||
-		!(s instanceof JsonObject) ||
-		!saidOfEach(cx, s, (own) => namesKinds(cx, own))
-	)
-		return false;
-	const { only, some } = kindsSaid(cx, s);
-	return (only ?? [...keywordKinds(cx, s, true), ...some]).every(typed);
+	if (ASKED[of] !== undefined || !(s instanceof JsonObject)) return false;
+	const file = !saidOfEach(cx, s, (own) => namesKinds(cx, own));
+	const names = (own: JsonObject) =>
+		namesKinds(cx, own) || isUntypedBinary(cx, own, false);
+	if (file && !(part && saidOfEach(cx, s, names))) return false;
+	const { only, some, asked } = kindsSaid(cx, s);
+	return (
+		only ?? [
+			...keywordKinds(cx, s, true),
+			...some,
+			...(file ? ["string", ...asked] : []),
+		]
+	).every(typed);
 }
 
 /** `onlyKinds` as the schema's own `type`, `enum` or `const` says; `encoded` whether its strings are encoded as text. */
@@ -633,6 +646,7 @@ function ownKinds(
 	kinds: readonly Kind[],
 	of: Asking,
 	encoded: boolean,
+	part: boolean,
 ): boolean {
 	const ofKind = (v: Value): boolean => v === null || kinds.includes(kindOf(v));
 	const value = (v: Value): boolean =>
@@ -647,11 +661,13 @@ function ownKinds(
 	const typed = (t: string): boolean => {
 		if (t === "null" || t !== (ASKED[of] ?? t)) return true;
 		if (t === "array" && of !== "value")
-			return items().every((item) => onlyKinds(cx, item, kinds));
+			return items().every((item) => onlyKinds(cx, item, kinds, "value", part));
 		if (t === "object" || t === "array") return kinds.includes("json");
 		const bytes = t === "string" && isBinaryString(cx, s, encoded);
 		return kinds.includes(bytes ? "bytes" : "scalar");
 	};
+	if (of === "strings" && isUntypedBinary(cx, s, encoded))
+		return kinds.includes("bytes");
 	const types = typeKinds(cx, s) ?? (of === "items" ? ["array"] : undefined);
 	return (types?.every(typed) || valuesListed(s)?.every(value)) ?? false;
 }
