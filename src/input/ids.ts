@@ -86,7 +86,10 @@ export interface Index extends Declared {
 	resources: Map<Value, string>;
 	/** The fragment of each `$dynamicRef` in the documents read, as it is looked up: an anchor's name, a pointer, or none. */
 	dynamicRefs: Set<string>;
-	/** The references through names read otherwise (`isName`) and their base URIs, whose targets are still to index. */
+	/**
+	 * The references that may lead to more to index, and their base URIs: those to another
+	 * file, not read yet, and those through names read otherwise (`isName`).
+	 */
 	through: { ref: string; base: string }[];
 }
 
@@ -145,7 +148,8 @@ export function indexIds(
 			// YAML scalar has.
 			const fragment = new URL(ref, here).hash.slice(1);
 			if (key === "$dynamicRef") index.dynamicRefs.add(fragment);
-			if (throughName(fragment)) index.through.push({ ref, base: here });
+			if (!ref.startsWith("#") || throughName(fragment))
+				index.through.push({ ref, base: here });
 		}
 		for (const [k, x] of v.entries) {
 			if (!names && DATA.has(k)) continue;

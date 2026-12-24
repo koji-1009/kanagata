@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info: { title: Anchors that a $ref in another file leads to, version: "1" }
+paths: {}
+components:
+  schemas:
+    Login:
+      description: The passcode is not returned. Its $anchor is found through the file read before it.
+      type: object
+      properties:
+        attempts: { type: array, items: { $ref: "login.yaml#/Attempt" } }
+        passcode: { $ref: "secrets.yaml#passcode" }
+    Signup:
+      description: Nor is the password, whose $anchor is found through the file after it.
+      type: object
+      properties:
+        password: { $ref: "secrets.yaml#password" }
+        drafts: { type: array, items: { $ref: "signup.yaml#/Draft" } }

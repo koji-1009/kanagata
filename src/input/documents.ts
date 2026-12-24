@@ -412,16 +412,18 @@ export class Documents {
 	readonly #indexedFrom = new Map<Value, Set<string>>();
 
 	/**
-	 * Indexes what the references through data reach (`Index.through`), as locating them
-	 * does, and says whether any was found: a reference whose target is not found may be to
-	 * an `$anchor` or `$id` there, which one read later leads to. Those found meanwhile, a
-	 * target's reference to itself among them, wait for their turn, and one whose target is
-	 * not found is tried again after others were.
+	 * Indexes what the references to other files and through data reach (`Index.through`), as
+	 * locating them does, and says whether any was found: a reference whose target is not
+	 * found may be to an `$anchor` or `$id` there, which one read later leads to. So whether
+	 * it is found does not depend on what was read before. Those met meanwhile, a target's
+	 * reference to itself among them, wait for their turn, and one whose target is not found
+	 * is tried again after others were.
 	 */
 	#indexThrough(): boolean {
-		if (this.#indexing) return false;
-		this.#indexing = true;
 		const { through } = this.#ids();
+		// Those left were tried after all others: only new ones lead further.
+		if (this.#indexing || through.length === this.#left) return false;
+		this.#indexing = true;
 		let any = false;
 		let found = true;
 		while (found) {
@@ -434,8 +436,12 @@ export class Documents {
 			through.push(...missing);
 		}
 		this.#indexing = false;
+		this.#left = through.length;
 		return any;
 	}
+
+	/** How many references `#indexThrough` left, whose targets were not found. */
+	#left = 0;
 
 	/** Whether `#indexThrough` is at it. */
 	#indexing = false;
