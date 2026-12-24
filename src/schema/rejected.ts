@@ -95,11 +95,12 @@ export function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 	const literals = all.some(listsLiteral);
 	const schemas = literals ? withAllOf(cx, v) : [];
 	const own = allAdmitting(schemas.map((s) => admitting(cx, s)));
-	const applying = [v, ...cx.around];
-	const choices = choicesAdmitting(cx, schemas, applying);
+	const choicesOf = (each: JsonObject[]) =>
+		choicesAdmitting(cx, each, [v, ...cx.around]);
+	const choices = choicesOf(schemas);
 	const ofNull =
 		literals && cx.options.looseNullable
-			? choicesAdmitting(cx, withAllOf(cx, v, new Set(), true), applying)
+			? choicesOf(withAllOf(cx, v, new Set(), true))
 			: choices;
 	const admits = (m: Ty) =>
 		own(m) && (m.kind === "null" ? ofNull(m) : choices(m));
@@ -200,26 +201,31 @@ function choicesAdmitting(
 	const groups = schemas.flatMap((s) =>
 		["oneOf", "anyOf"].flatMap((key) => {
 			const ms = s.get(key);
-			return Array.isArray(ms) ? [{ one: key === "oneOf", ms }] : [];
+			if (!Array.isArray(ms)) return [];
+			// The kinds of a member that is a file without `type`, read once for all values.
+			const each = ms.map((m) => ({
+				m,
+				file: once(() =>
+					m instanceof JsonObject && isUntypedFile(cx, m)
+						? (kindsBeside(cx, [...applying, m], ms) as ValueKind[])
+						: undefined,
+				),
+			}));
+			return [{ one: key === "oneOf", each }];
 		}),
 	);
 	return (t) => {
 		if (t.kind !== "lit" && t.kind !== "null") return true;
 		const x = t.kind === "lit" ? parse(t.text) : null;
-		const admits = (m: Value, ms: Value[]): boolean | undefined => {
-			if (!(m instanceof JsonObject)) return m !== false;
-			const kinds = () => kindsBeside(cx, [...applying, m], ms) as ValueKind[];
-			return isUntypedFile(cx, m) && !ofKinds(kinds(), t)
-				? false
-				: accepts(cx, m, x);
-		};
-		return groups.every(({ one, ms }) => {
+		return groups.every(({ one, each }) => {
 			// Members that may admit it, and those that do: as few as decide are asked.
 			let may = false;
 			let does = 0;
-			for (const m of ms) {
-				const a = admits(m, ms);
-				if (a === false) continue;
+			for (const { m, file } of each) {
+				const a = m instanceof JsonObject ? accepts(cx, m, x) : m !== false;
+				const kinds = file();
+				if (a === false || (kinds !== undefined && !ofKinds(kinds, t)))
+					continue;
 				if (!one) return true;
 				may = true;
 				if (a === true && ++does === 2) return false;

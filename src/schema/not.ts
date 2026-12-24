@@ -30,6 +30,21 @@ import type { Ctx, Reader } from "./ctx.ts";
 import { leftOutKeys } from "./keys.ts";
 import { count } from "./number.ts";
 
+/**
+ * The kinds a schema without `type` is of where it is a file, read inside `around`, the
+ * schemas that led to it, outermost first; undefined for any other schema.
+ */
+export type FileKinds = (
+	s: JsonObject,
+	around: readonly Value[],
+) => string[] | undefined;
+
+/** `file` for the schemas `s` applies to the same value. */
+const fileIn = (
+	s: JsonObject,
+	file: FileKinds | undefined,
+): FileKinds | undefined => file && ((x, around) => file(x, [s, ...around]));
+
 /** The keywords of a schema that say which values are valid (see `idle`). */
 const saying = (s: JsonObject): string[] =>
 	s.entries.map(([k]) => k).filter((k) => !idle(s, k));
@@ -39,10 +54,19 @@ const saying = (s: JsonObject): string[] =>
  * without keywords, none for `false`, and the values each of `type`, `required`, `enum`,
  * `const` and `not` (as `refuted` reads it) admits. undefined for any other keyword.
  */
-function admitted(cx: Ctx, s: Value, parents: Value[]): Ty | undefined {
+function admitted(
+	cx: Ctx,
+	s: Value,
+	parents: Value[],
+	file?: FileKinds,
+): Ty | undefined {
 	if (s === false) return NEVER;
 	if (!(s instanceof JsonObject)) return UNKNOWN;
-	const parts: Ty[] = [];
+	const kinds = file?.(s, []);
+	const parts: Ty[] =
+		kinds === undefined
+			? []
+			: [union(kinds.map((k) => KIND_TY[k as ValueKind]))];
 	for (const [k, x] of s.entries) {
 		if (idle(s, k)) continue;
 		let t: Ty | undefined;
@@ -136,7 +160,8 @@ export const refutedPast = (k: string, n: number): boolean =>
  * of its properties. undefined where a keyword's are not said. Arrays of more items than
  * kanagata writes a tuple of are any array (`refutedPast`). Given `left`, the keys left
  * out of this view, those and the keys each schema leaves out of it (`leftOutKeys`) are
- * not required in it: OpenAPI requires them on the other side only.
+ * not required in it: OpenAPI requires them on the other side only. Given `file`, a schema
+ * it gives kinds for is of these.
  */
 export function refuted(
 	cx: Ctx,
@@ -144,25 +169,29 @@ export function refuted(
 	parents: Value[],
 	seen: ReadonlySet<string> = new Set(),
 	left?: ReadonlySet<string>,
+	file?: FileKinds,
 ): Ty | undefined {
 	if (cond === false) return UNKNOWN;
 	// true, and anything else read as a schema that admits every value.
 	if (!(cond instanceof JsonObject)) return NEVER;
 	return cx.refs.inOwnResource(cond, () => {
 		const here = left && new Set([...left, ...leftOutKeys(cx, cond)]);
+		const inner = fileIn(cond, file);
 		// One reached again on the way to it is not said.
 		const terms = [
 			...cx.refs.pathTargets(
 				cond,
 				seen,
-				(t, path) => refuted(cx, t.value, parents, path, here),
+				(t, path) => refuted(cx, t.value, parents, path, here, inner),
 				undefined,
 			),
 		];
+		const kinds = file?.(cond, []);
+		if (kinds !== undefined) terms.push(otherKinds(kinds));
 		if (cx.version.readsSiblings(cond))
 			for (const [k, x] of cond.entries)
 				if (!idle(cond, k) && !REFS.has(k))
-					terms.push(leaves(cx, cond, k, x, parents, seen, here));
+					terms.push(leaves(cx, cond, k, x, parents, seen, here, inner));
 		return terms.every((t) => t !== undefined) ? union(terms) : undefined;
 	});
 }
@@ -176,6 +205,7 @@ function leaves(
 	parents: Value[],
 	seen: ReadonlySet<string>,
 	left: ReadonlySet<string> | undefined,
+	file: FileKinds | undefined,
 ): Ty | undefined {
 	if (k === "type") return otherKinds(x);
 	if (k === "required" && Array.isArray(x))
@@ -214,12 +244,12 @@ function leaves(
 		return union(terms);
 	}
 	if ((k === "allOf" || k === "anyOf" || k === "oneOf") && Array.isArray(x)) {
-		const each = x.map((m) => refuted(cx, m, parents, seen, left));
+		const each = x.map((m) => refuted(cx, m, parents, seen, left, file));
 		if (!each.every((t) => t !== undefined)) return undefined;
 		if (k === "allOf") return union(each);
 		// A value fails anyOf where it fails every member, and oneOf there too, or where two admit it.
 		if (k === "anyOf") return inter(each);
-		const admits = x.map((m) => admitted(cx, m, parents));
+		const admits = x.map((m) => admitted(cx, m, parents, file));
 		if (!admits.every((t) => t !== undefined)) return undefined;
 		const both = admits.flatMap((a, i) =>
 			admits.slice(i + 1).map((b) => inter([a, b])),

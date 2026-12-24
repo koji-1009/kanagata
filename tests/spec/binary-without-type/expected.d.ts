@@ -29,6 +29,13 @@ export interface paths {
               a?: string;
             };
             orReferred?: Object | Blob;
+            /** Its strings alone are left out of the others. */
+            orComposed?: Composed & Record<string, unknown> | Blob;
+            orDescribed?: Object & Record<string, unknown> | Blob;
+            orEither?: Object & Record<string, unknown> | Blob | null;
+            orItems?: string[] | Blob;
+            /** Each is beside what the other group says. */
+            inTwo?: Blob | unknown[] | Record<string, unknown>;
             oneOrNull?: Blob | null | 1;
             within?: Blob | null;
             /** Each admits null, as the type says. */
@@ -92,6 +99,9 @@ export interface paths {
           "multipart/x-encoded": {
             [key: string]: unknown;
           };
+          "multipart/x-any": {
+            [key: string]: unknown;
+          };
           "application/x-www-form-urlencoded": {
             [key: string]: unknown;
           };
@@ -105,6 +115,9 @@ export interface paths {
           };
           "multipart/x-encoded": {
             a: "image/png" | "image/jpeg";
+          };
+          "multipart/x-any": {
+            a: "text/plain";
           };
           "application/x-www-form-urlencoded": {
             a: "image/png" | "image/jpeg";
@@ -155,6 +168,7 @@ export interface operations {}
 export interface schemas {
   Raw: Raw;
   Object: Object;
+  Composed: Composed;
   Keyed: Keyed;
   Drawing: Drawing;
   Sketch: Sketch;
@@ -165,6 +179,10 @@ export type Raw = unknown;
 
 export type Object = {
   a?: string;
+};
+
+export type Composed = Object & {
+  b?: string;
 };
 
 export type Keyed = {

@@ -29,7 +29,7 @@ import { isUntypedFile } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { alone, kindsBeside, kindsSaid, typeKinds } from "./kinds.ts";
 import { once } from "./lazy.ts";
-import { refuted } from "./not.ts";
+import { type FileKinds, refuted } from "./not.ts";
 
 /**
  * oneOf admits a value only one member admits, so a value (a literal, `null`, an object
@@ -111,17 +111,18 @@ export function apart(
 ): Ty[] {
 	const known = new Map<number, Ty | undefined>();
 	const oneSided = cx.version.requiredOneSided ? left : undefined;
+	const file: FileKinds = (s, around) =>
+		isUntypedFile(cx, s)
+			? kindsBeside(cx, [...parents, ...around, s])
+			: undefined;
 	const refutes = (j: number): Ty | undefined => {
-		if (!known.has(j))
-			known.set(
-				j,
-				refuted(cx, members[j] as Value, parents, new Set(), oneSided),
-			);
+		if (!known.has(j)) {
+			const m = members[j] as Value;
+			known.set(j, refuted(cx, m, parents, new Set(), oneSided, file));
+		}
 		return known.get(j);
 	};
-	const kinds = members.map((m) =>
-		saidKinds(cx, m, () => kindsBeside(cx, [...parents, m])),
-	);
+	const kinds = members.map((m) => saidKinds(cx, m, file));
 	const said = once(() => members.map((m) => kindsSaid(cx, m)));
 	// Values of other kinds than objects pass a member that asks only for keys: those of a
 	// kind another member admits every value of match both.
@@ -151,22 +152,23 @@ export function apart(
 
 /**
  * The kinds a schema's `type` says it is, or that of the one schema it is a reference
- * to (see `Resolver.onlyTarget`), or for raw bytes without one, which are a file here
- * (`isUntypedFile`), those of a `file`; undefined where none says, or one is reached again.
+ * to (see `Resolver.onlyTarget`), or for a `file` without one, those it is of; undefined
+ * where none says, or one is reached again.
  */
 function saidKinds(
 	cx: Ctx,
 	s: Value,
-	file: () => readonly string[],
+	file: FileKinds,
 	seen: ReadonlySet<string> = new Set(),
 ): readonly string[] | undefined {
 	if (!(s instanceof JsonObject)) return undefined;
 	if (cx.refs.onlyTarget(s) === undefined)
-		return isUntypedFile(cx, s) ? file() : typeKinds(cx, s);
+		return file(s, []) ?? typeKinds(cx, s);
 	return cx.refs.pathTargets(
 		s,
 		seen,
-		(t, path) => saidKinds(cx, t.value, file, path),
+		(t, path) =>
+			saidKinds(cx, t.value, (x, around) => file(x, [s, ...around]), path),
 		undefined,
 	)[0];
 }

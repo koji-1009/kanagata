@@ -24,6 +24,11 @@ paths:
                 orNull: { anyOf: [{ contentMediaType: image/png }, { type: "null" }] }
                 orKeyed: { anyOf: [{ contentMediaType: image/png }, { properties: { a: { type: string } } }], description: Each member says its own. }
                 orReferred: { oneOf: [{ $ref: "#/components/schemas/Object" }, { $ref: "#/components/schemas/Raw" }] }
+                orComposed: { oneOf: [{ $ref: "#/components/schemas/Composed" }, { $ref: "#/components/schemas/Raw" }], description: Its strings alone are left out of the others. }
+                orDescribed: { oneOf: [{ $ref: "#/components/schemas/Object" }, { allOf: [{ $ref: "#/components/schemas/Raw" }] }] }
+                orEither: { oneOf: [{ $ref: "#/components/schemas/Object" }, { oneOf: [{ contentMediaType: image/png }, { type: "null" }] }] }
+                orItems: { oneOf: [{ items: { type: string } }, { contentMediaType: image/png }] }
+                inTwo: { oneOf: [{ contentMediaType: image/png }, { type: object }], anyOf: [{ contentMediaType: image/jpeg }, { type: array }], description: Each is beside what the other group says. }
                 oneOrNull: { oneOf: [{ contentMediaType: image/png }, { type: "null" }, { const: 1 }] }
                 within: { allOf: [{ oneOf: [{ contentMediaType: image/png }, { type: "null" }] }] }
                 typed: { type: [string, "null"], anyOf: [{ contentMediaType: image/png }, { contentMediaType: image/jpeg }], description: "Each admits null, as the type says." }
@@ -70,6 +75,9 @@ paths:
           multipart/x-encoded:
             schema: { type: object, additionalProperties: { contentMediaType: image/png, contentEncoding: base64 } }
             encoding: { a: { contentType: "image/png, image/jpeg" } }
+          multipart/x-any:
+            schema: { type: object, additionalProperties: { description: Any value. } }
+            encoding: { a: { contentType: text/plain } }
           application/x-www-form-urlencoded:
             schema: { type: object, additionalProperties: { contentMediaType: image/png } }
             encoding: { a: { contentType: "image/png, image/jpeg" } }
@@ -96,6 +104,7 @@ components:
   schemas:
     Raw: { contentMediaType: image/png }
     Object: { type: object, properties: { a: { type: string } } }
+    Composed: { allOf: [{ $ref: "#/components/schemas/Object" }, { type: object, properties: { b: { type: string } } }] }
     Keyed: { properties: { a: { type: string } } }
     Drawing: { type: object, contentMediaType: image/png }
     Sketch: { contentMediaType: image/png, properties: { a: { type: string } } }
