@@ -11,6 +11,12 @@ export interface schemas {
   ListedAndLength: ListedAndLength;
   ListedBesideMember: ListedBesideMember;
   ListedBesideRef: ListedBesideRef;
+  ListedInMember: ListedInMember;
+  ListedAndUnread: ListedAndUnread;
+  ListedBesideTrue: ListedBesideTrue;
+  NotUnread: NotUnread;
+  KeptBesideRejected: KeptBesideRejected;
+  Text: Text;
   Anything: Anything;
   AtLeastThree: AtLeastThree;
   AtMostSix: AtMostSix;
@@ -33,6 +39,23 @@ export type ListedBesideMember = 5;
 
 /** And through references, to the schemas they reach and their members; one to true asks nothing. */
 export type ListedBesideRef = 5 & AtLeastThree & Anything;
+
+/** And the values a member lists next to a reference, beside another member. */
+export type ListedInMember = Text & "c" | "d";
+
+/** A pattern JavaScript cannot read leaves out nothing: whether it admits a, and so a matches both members, is not known. It admits 1, as every number. */
+export type ListedAndUnread = "a" | "b" | 2;
+
+/** A member that is true admits every value. */
+export type ListedBesideTrue = "a" | "b";
+
+/** Nor does a not leave out x, which such a pattern may not match. */
+export type NotUnread = "1" | "x";
+
+/** Of the values not lists, maxLength leaves out one already, and the other is a number. */
+export type KeptBesideRejected = "a" | number | boolean | null | unknown[] | Record<string, unknown>;
+
+export type Text = string;
 
 export type Anything = unknown;
 

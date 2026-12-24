@@ -23,7 +23,24 @@
       "NullOne": {
         "type": ["string", "null"],
         "oneOf": [{ "type": "string" }, { "type": "null" }]
-      }
+      },
+      "NullListed": {
+        "description": "null, which one member lists, passes the other too, which constrains objects only.",
+        "oneOf": [{ "const": null }, { "properties": { "a": { "type": "string" } } }]
+      },
+      "BooleanLeft": {
+        "description": "The not leaves false of the booleans, which passes both members.",
+        "type": ["boolean", "string"],
+        "not": { "enum": [true, 1] },
+        "oneOf": [{ "minLength": 1 }, { "type": "boolean" }]
+      },
+      "NothingLeft": {
+        "description": "Without null, which the anyOf rejects, the not has no value to leave out, and no warning.",
+        "not": { "enum": [10] },
+        "anyOf": [{ "not": { "enum": [null] } }],
+        "oneOf": [{ "$ref": "#/components/schemas/Short", "enum": [null, "abc"] }, { "type": "boolean" }]
+      },
+      "Short": { "maxLength": 3 }
     }
   }
 }

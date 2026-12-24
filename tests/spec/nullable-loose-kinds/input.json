@@ -12,7 +12,19 @@
       "NumbersInOne": { "description": "Every number passes the inner oneOf, as the member with it admits none.", "allOf": [{ "required": ["b"] }], "oneOf": [{ "type": "number" }, { "oneOf": [{ "required": ["a"] }, { "type": "string", "nullable": true }] }] },
       "NamedInAllOf": { "description": "And in an allOf, where only the member with it admits null.", "properties": { "a": { "type": "string" } }, "allOf": [{ "enum": ["x"], "nullable": true }] },
       "NamedInOne": { "description": "So it is where the other member leaves null out.", "properties": { "a": { "type": "string" } }, "anyOf": [{ "enum": ["x"], "nullable": true }, { "required": ["a"], "not": { "enum": [null] } }] },
-      "ClosedOrNull": { "description": "The null passes the closed object, which has no b.", "properties": { "a": { "type": "string" } }, "additionalProperties": false, "anyOf": [{ "required": ["b"], "nullable": true }, { "required": ["a"] }] }
+      "ClosedOrNull": { "description": "The null passes the closed object, which has no b.", "properties": { "a": { "type": "string" } }, "additionalProperties": false, "anyOf": [{ "required": ["b"], "nullable": true }, { "required": ["a"] }] },
+      "ChosenInAllOf": { "description": "The null passes a schema with it, whatever that schema's anyOf admits.", "allOf": [{ "nullable": true, "anyOf": [{ "type": "string" }, { "type": "integer" }] }] },
+      "ListedAndChosen": { "description": "The other values do not.", "nullable": true, "enum": ["ab", "c"], "anyOf": [{ "maxLength": 1 }] },
+      "Id": { "nullable": true, "oneOf": [{ "type": "string" }, { "type": "integer" }] },
+      "ListedBesideId": { "description": "So it does one that a $ref names, and the anyOf of a schema in it.", "allOf": [{ "$ref": "#/components/schemas/Id" }, { "nullable": true, "allOf": [{ "$ref": "#/components/schemas/Id" }, { "anyOf": [{ "type": "string" }] }] }], "anyOf": [{ "allOf": [{ "$ref": "#/components/schemas/Anything" }], "enum": ["a", null] }, { "enum": ["b"] }] },
+      "Anything": {},
+      "Text": { "type": "string" },
+      "StrictId": { "oneOf": [{ "type": "string" }, { "type": "integer" }] },
+      "ListedOrNull": { "description": "The null passes a schema with it next to a $ref, whatever the one the $ref names admits.", "enum": ["a", null], "allOf": [{ "$ref": "#/components/schemas/StrictId", "nullable": true }] },
+      "Lengths": { "description": "Any value but a string is in both members, and so in neither.", "oneOf": [{ "maxLength": 1 }, { "minLength": 2 }] },
+      "NullInBoth": { "description": "Without it, the null is asked of the oneOf of an allOf member.", "enum": ["abc", null], "allOf": [{ "oneOf": [{ "maxLength": 1 }, { "minLength": 2 }] }] },
+      "NullInBothOfRef": { "description": "And of the one of a schema a $ref names.", "enum": ["abc", null], "allOf": [{ "$ref": "#/components/schemas/Lengths" }] },
+      "InBoth": { "description": "Both members admit null, the first next to its $ref too.", "oneOf": [{ "$ref": "#/components/schemas/Text", "nullable": true }, { "enum": ["a", null] }] }
     }
   }
 }

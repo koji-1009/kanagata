@@ -51,6 +51,7 @@ export interface schemas {
   ClosedKeyed: ClosedKeyed;
   NotBase: NotBase;
   NotName: NotName;
+  Listed: Listed;
 }
 
 export type Base = {
@@ -142,3 +143,6 @@ export type NotBase = string | number | boolean | null | unknown[] | {
 
 /** Nor is a count next to it noted: one past 9999 items would be. */
 export type NotName = number | boolean | null | unknown[] | Record<string, unknown>;
+
+/** Nor do they reject the values the schema lists, which are of the first member alone. */
+export type Listed = ("a" | "b") & Name;

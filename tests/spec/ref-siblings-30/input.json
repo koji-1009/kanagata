@@ -85,6 +85,14 @@
       "NotName": {
         "description": "Nor is a count next to it noted: one past 9999 items would be.",
         "not": { "$ref": "#/components/schemas/Name", "maxItems": 100000 }
+      },
+      "Listed": {
+        "description": "Nor do they reject the values the schema lists, which are of the first member alone.",
+        "enum": ["a", "b"],
+        "oneOf": [
+          { "$ref": "#/components/schemas/Name", "maxLength": 0 },
+          { "$ref": "#/components/schemas/Base", "maxLength": 0 }
+        ]
       }
     }
   }

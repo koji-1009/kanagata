@@ -10,6 +10,7 @@ export interface schemas {
   NotStringOrFile: NotStringOrFile;
   NotIntegerOrFile: NotIntegerOrFile;
   IfFile: IfFile;
+  ListedBeside: ListedBeside;
 }
 
 /** A type JSON Schema does not have says nothing (Swagger 2.0's file). */
@@ -29,3 +30,6 @@ export type IfFile = {
   a: string;
   b?: string;
 };
+
+/** It rejects no value listed next to it. */
+export type ListedBeside = "a" | "b" | "c";

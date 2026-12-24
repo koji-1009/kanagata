@@ -9,6 +9,10 @@ export interface schemas {
   Listed: Listed;
   NullBoth: NullBoth;
   NullOne: NullOne;
+  NullListed: NullListed;
+  BooleanLeft: BooleanLeft;
+  NothingLeft: NothingLeft;
+  Short: Short;
 }
 
 /** maxLength: 0 leaves the empty string, which both members admit. */
@@ -33,3 +37,16 @@ export type NullBoth = {
 };
 
 export type NullOne = string | null;
+
+/** null, which one member lists, passes the other too, which constrains objects only. */
+export type NullListed = {
+  a?: string;
+};
+
+/** The not leaves false of the booleans, which passes both members. */
+export type BooleanLeft = string;
+
+/** Without null, which the anyOf rejects, the not has no value to leave out, and no warning. */
+export type NothingLeft = Short & "abc" | boolean;
+
+export type Short = unknown;
