@@ -260,27 +260,6 @@ export class Ctx {
 		return withEntries(this.#keysRead, [names], true, f);
 	}
 
-	/** The keys left out of each `properties` read, by the view and where it is read (see `leftOutOf`). */
-	readonly #leftOutOf = new Map<string, ReadonlySet<string>>();
-
-	/**
-	 * The keys of a `properties` left out of this view: `f`, run once for each view and place
-	 * it is read in, but again after one that did not find a reference's target.
-	 */
-	leftOutOf(
-		props: JsonObject,
-		f: () => ReadonlySet<string>,
-	): ReadonlySet<string> {
-		const place = { value: props, base: this.refs.base };
-		const reading = `${this.mode} ${this.refs.readingOf(place)}`;
-		const known = this.#leftOutOf.get(reading);
-		if (known !== undefined) return known;
-		const { missed } = this.docs;
-		const keys = f();
-		if (this.docs.missed === missed) this.#leftOutOf.set(reading, keys);
-		return keys;
-	}
-
 	/** Properties left out of the current view by the other members of the `allOf` a schema is in. */
 	readonly #leftOut = new Map<Value, ReadonlySet<string>>();
 

@@ -208,15 +208,6 @@ function leftOutHere(cx: Ctx, s: JsonObject, seen: Set<string>): boolean {
 	);
 }
 
-/** Those of a schema's own `properties` left out of this view, read once for all the schemas that reach it. */
-function ownLeftOut(cx: Ctx, props: JsonObject): ReadonlySet<string> {
-	return cx.leftOutOf(
-		props,
-		() =>
-			new Set(props.entries.flatMap(([k, s]) => (isLeftOut(cx, s) ? [k] : []))),
-	);
-}
-
 /**
  * The properties left out of this view of the value a schema is: its own (`leftOutKeys`),
  * and those the other members of the `allOf` it is in leave out (`Ctx.leftOutIn`). Every
@@ -249,7 +240,7 @@ function leftOutKeysHere(cx: Ctx, v: Value, seen: Set<string>): Set<string> {
 	if (cx.version.readsSiblings(v)) {
 		const props = get(v, "properties");
 		if (props instanceof JsonObject)
-			for (const k of ownLeftOut(cx, props)) keys.add(k);
+			for (const [k, s] of props.entries) if (isLeftOut(cx, s)) keys.add(k);
 		const allOf = get(v, "allOf");
 		for (const m of Array.isArray(allOf) ? allOf : [])
 			for (const k of leftOutKeys(cx, m, seen)) keys.add(k);

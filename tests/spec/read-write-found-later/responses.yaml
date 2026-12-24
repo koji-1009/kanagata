@@ -1,3 +1,0 @@
-# The value of a key named default may be data, so what is in it is found once a $ref leads there.
-default:
-  schema: { $anchor: password, type: string, writeOnly: true }
