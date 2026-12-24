@@ -15,6 +15,7 @@ import {
 } from "../ty/ty.ts";
 import { KIND_TY } from "../ty/value-kinds.ts";
 import { array } from "./array.ts";
+import { strings } from "./binary.ts";
 import type { Ctx } from "./ctx.ts";
 import type { Reading } from "./evaluated.ts";
 import { readsKeys } from "./key-types.ts";
@@ -26,7 +27,6 @@ import {
 	keywordsOf,
 	kindsSaid,
 	ofKind,
-	strings,
 	text,
 } from "./kinds.ts";
 import { once } from "./lazy.ts";

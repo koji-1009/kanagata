@@ -18,6 +18,7 @@
 import { DiagError } from "../input/diag.ts";
 import { child, JsonObject, type Value } from "../input/json.ts";
 import { NEVER, type Ty, UNKNOWN } from "../ty/ty.ts";
+import { encodedAt } from "./binary.ts";
 import { saying } from "./contained.ts";
 import type { Ctx } from "./ctx.ts";
 import { evaluation, type Reading } from "./evaluated.ts";
@@ -57,17 +58,23 @@ export function schema(cx: Ctx, written: Value, at: string): Ty {
 	const dialect = v.get("$schema");
 	if (dialect !== undefined) readDialect(child(at, "$schema"), dialect);
 	// This schema is where `raw` says; the schemas in it are elsewhere unless they say.
-	const saved = cx.here;
+	const { here, encoded } = cx;
 	cx.here = cx.raw;
 	try {
 		return cx.inSchema(() =>
 			cx.withRaw(undefined, () => {
 				// Most schemas are no resource of their own: they are read where they are.
-				return cx.refs.inOwnResource(v, () => convert(cx, v, at));
+				return cx.refs.inOwnResource(v, () => {
+					// What one around it says of the encoding of the same value's strings holds here.
+					cx.encoded =
+						(encoded && cx.around.length > 0) || encodedAt(cx, v, cx.here);
+					return convert(cx, v, at);
+				});
 			}),
 		);
 	} finally {
-		cx.here = saved;
+		cx.here = here;
+		cx.encoded = encoded;
 	}
 }
 

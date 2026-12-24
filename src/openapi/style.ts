@@ -2,13 +2,12 @@
 // multipart fields and parts, as the call names them.
 
 import { DiagError } from "../input/diag.ts";
-import type { Located } from "../input/documents.ts";
 import { child, get, JsonObject, type Value } from "../input/json.ts";
 import type { Place } from "../input/resolver.ts";
 import { additional, applied, members, restItems } from "../input/vocab.ts";
 import { regex } from "../pattern/regex.ts";
 import { render } from "../pattern/template.ts";
-import { isBinaryString } from "../schema/binary.ts";
+import { encodedAt, isBinaryString } from "../schema/binary.ts";
 import type { Reader } from "../schema/ctx.ts";
 import { closedKeys } from "../schema/keys.ts";
 import {
@@ -17,9 +16,14 @@ import {
 	keywordKinds,
 	kindsSaid,
 	typeKinds,
-	valueKinds,
 	valuesListed,
 } from "../schema/kinds.ts";
+import {
+	type Answers,
+	admitsNone,
+	saidByCondition,
+	saidOfEach,
+} from "../schema/said.ts";
 import { union } from "../ty/algebra.ts";
 import type { Settled } from "../ty/converted.ts";
 import {
@@ -229,7 +233,10 @@ function formStyle(
 					saidOfEach(
 						cx,
 						whole,
-						(s, each) => says(s) || noObject(cx, s) || saidByCondition(s, each),
+						(s, each) =>
+							says(s) ||
+							admitsNone(cx, s, "object") ||
+							saidByCondition(s, each),
 					) ||
 					(!open &&
 						props.has(name) &&
@@ -559,82 +566,6 @@ export function styleGroup(
 const SCALAR: readonly Kind[] = ["scalar", "bytes"];
 
 /**
- * What `saidOfEach` has asked of the schemas references reach: the answers `known`, and those
- * it is `within`, so that a cycle is not followed again. Once one was (`cut`), a no may be
- * for that alone, and is kept only until the next yes.
- */
-interface Asked {
-	known: Map<string, boolean>;
-	within: Set<string>;
-	cut: boolean;
-}
-
-/** Whether something is said of each value a schema admits (see `saidOfEach`). */
-type SaidOf = (s: Value | undefined) => boolean;
-
-/**
- * Whether a schema says something of each value it admits, as `own` tells of its keywords,
- * given what tells of the schemas they hold: its own do, those of a schema a reference
- * reaches or of an `allOf` member, or those of every member of an `anyOf` or `oneOf`.
- */
-function saidOfEach(
-	cx: Reader,
-	s: Value | undefined,
-	own: (s: JsonObject, said: SaidOf) => boolean,
-	asked: Asked = { known: new Map(), within: new Set(), cut: false },
-): boolean {
-	// `false` admits no value (`items: false` past a tuple's own).
-	if (!(s instanceof JsonObject)) return s === false;
-	const said: SaidOf = (m) => saidOfEach(cx, m, own, asked);
-	const target = (t: Located): boolean =>
-		cx.refs.inTarget(t, () => {
-			const reading = cx.refs.readingOf(t);
-			const before = asked.known.get(reading);
-			if (before !== undefined) return before;
-			if (asked.within.has(reading)) {
-				asked.cut = true;
-				return false;
-			}
-			asked.within.add(reading);
-			const is = said(t.value);
-			asked.within.delete(reading);
-			asked.known.set(reading, is);
-			if (is && asked.cut)
-				for (const [other, told] of asked.known)
-					if (!told) asked.known.delete(other);
-			return is;
-		});
-	return cx.refs.inOwnResource(
-		s,
-		() =>
-			cx.refs.reached(s).some(target) ||
-			(cx.version.readsSiblings(s) &&
-				(own(s, said) ||
-					members(s, ["allOf"]).some(said) ||
-					["anyOf", "oneOf"].some((k) => {
-						const each = members(s, [k]);
-						return each.length > 0 && each.every(said);
-					}))),
-	);
-}
-
-/**
- * Whether the condition of a schema says something of each value: one its `if` admits is as
- * that or its `then` says, any other as its `else` does.
- */
-const saidByCondition = (s: JsonObject, said: SaidOf): boolean =>
-	s.get("if") !== undefined &&
-	(said(s.get("if")) || said(s.get("then"))) &&
-	said(s.get("else"));
-
-/** Whether a schema's `type`, `const` or `enum` says that it admits no object. */
-function noObject(cx: Reader, s: JsonObject): boolean {
-	return [typeKinds(cx, s), valueKinds(s)].some(
-		(kinds) => kinds !== undefined && !kinds.includes("object"),
-	);
-}
-
-/**
  * What `onlyKinds` asks of: the `value`; the value, but `each` item of an array, as a form's
  * field sends them; the `items` of a value that is an array, whose `type` need not say so;
  * or a value that is one of the `strings`.
@@ -652,7 +583,8 @@ const ASKED: Partial<Record<Asking, string>> = {
  * leaves out: as its `type`, `enum`, `const`, references, composition and condition say.
  * Where no one of its schemas says it, but each value is of one that names kinds, they say
  * it together, and the object and array keywords of one without `type` say its kind
- * (`kindsSaid`). Any other schema may admit all.
+ * (`kindsSaid`). Any other schema may admit all. Strings encoded as text are no bytes, as in
+ * its type: those of a schema that says so, or that applies with one that does (`encodedAt`).
  */
 function onlyKinds(
 	cx: Reader,
@@ -660,12 +592,19 @@ function onlyKinds(
 	kinds: readonly Kind[],
 	of: Asking = "value",
 ): boolean {
-	const said = (what: Asking) =>
+	const encodings: Answers = new Map();
+	const apart = kinds.includes("bytes") !== kinds.includes("scalar");
+	const said = (what: Asking, schema = s, encoded = false): boolean =>
 		saidOfEach(
 			cx,
-			s,
+			schema,
 			(own, each) =>
-				ownKinds(cx, own, kinds, what) || saidByCondition(own, each),
+				ownKinds(cx, own, kinds, what, encoded) || saidByCondition(own, each),
+			undefined,
+			(m) =>
+				apart && !encoded && encodedAt(cx, m, "part", encodings)
+					? said(what, m, true)
+					: undefined,
 		);
 	const typed = (k: string): boolean => {
 		if (k === "array" && of === "each") return said("items");
@@ -687,12 +626,13 @@ function onlyKinds(
 	return (only ?? [...keywordKinds(cx, s, true), ...some]).every(typed);
 }
 
-/** `onlyKinds` as the schema's own `type`, `enum` or `const` says. */
+/** `onlyKinds` as the schema's own `type`, `enum` or `const` says; `encoded` whether its strings are encoded as text. */
 function ownKinds(
 	cx: Reader,
 	s: JsonObject,
 	kinds: readonly Kind[],
 	of: Asking,
+	encoded: boolean,
 ): boolean {
 	const ofKind = (v: Value): boolean => v === null || kinds.includes(kindOf(v));
 	const value = (v: Value): boolean =>
@@ -709,7 +649,7 @@ function ownKinds(
 		if (t === "array" && of !== "value")
 			return items().every((item) => onlyKinds(cx, item, kinds));
 		if (t === "object" || t === "array") return kinds.includes("json");
-		const bytes = t === "string" && isBinaryString(cx, s);
+		const bytes = t === "string" && isBinaryString(cx, s, encoded);
 		return kinds.includes(bytes ? "bytes" : "scalar");
 	};
 	const types = typeKinds(cx, s) ?? (of === "items" ? ["array"] : undefined);

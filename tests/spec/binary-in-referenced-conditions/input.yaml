@@ -43,7 +43,7 @@ paths:
       responses: { "204": { description: ok } }
 components:
   schemas:
-    Upload: { type: object, required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
+    Upload: { required: [file], properties: { file: { $ref: "#/components/schemas/Png" } } }
     Edit:
       type: object
       required: [kind]

@@ -19,7 +19,8 @@
                   "album": { "$ref": "#/components/schemas/Files" },
                   "either": { "$ref": "#/components/schemas/Either" },
                   "maybe": { "$ref": "#/components/schemas/Maybe" },
-                  "pair": { "$ref": "#/components/schemas/Pair" }
+                  "pair": { "$ref": "#/components/schemas/Pair" },
+                  "encoded": { "description": "format: binary is bytes whatever contentEncoding says, as in 3.0.", "allOf": [{ "$ref": "#/components/schemas/Upload" }, { "contentEncoding": "base64" }] }
                 }
               }
             },
@@ -35,8 +36,13 @@
     },
     "/digest": {
       "post": {
-        "description": "A JSON body of bytes is a string: only a wildcard's body is sent as it is.",
-        "requestBody": { "content": { "application/json": { "schema": { "type": "string", "format": "binary" } } } },
+        "description": "A JSON body of bytes is a string, and so is a form: only a form's parts and a wildcard's body are sent as they are.",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "type": "string", "format": "binary" } },
+            "multipart/form-data": { "schema": { "type": "string", "format": "binary" } }
+          }
+        },
         "responses": { "204": { "description": "ok" } }
       }
     },

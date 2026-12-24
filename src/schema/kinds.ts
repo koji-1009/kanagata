@@ -20,9 +20,8 @@ import {
 } from "../input/vocab.ts";
 import { valueType } from "../pattern/template.ts";
 import { union } from "../ty/algebra.ts";
-import { BLOB, lit, NEVER, STRING, type Ty, type ValueKind } from "../ty/ty.ts";
+import { lit, NEVER, STRING, type Ty, type ValueKind } from "../ty/ty.ts";
 import { isValueKind, KIND_TY, meets } from "../ty/value-kinds.ts";
-import { isBinaryString } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
 import { count, numeric } from "./number.ts";
 
@@ -47,17 +46,6 @@ export function text(v: JsonObject): Ty {
 	if (max === 0) return lit('""');
 	const pattern = v.str("pattern");
 	return (pattern === undefined ? undefined : valueType(pattern)) ?? STRING;
-}
-
-/**
- * The strings of a schema whose `type` names them: bytes are a `Blob` as a body or a part;
- * in JSON, a form or a parameter, text.
- */
-export function strings(cx: Ctx, v: JsonObject): Ty {
-	return isBinaryString(cx, v) &&
-		(cx.here === "body" || cx.here === "part" || cx.here === "item")
-		? BLOB
-		: text(v);
 }
 
 /**

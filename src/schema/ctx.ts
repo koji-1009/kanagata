@@ -186,6 +186,11 @@ export class Ctx {
 	raw: RawPosition | undefined = undefined;
 	/** Where the schema being converted is: `raw` when its conversion began. */
 	here: RawPosition | undefined = undefined;
+	/**
+	 * Whether the schema being converted, or one around it, says that its strings are encoded
+	 * as text, where they may be bytes (`encodedAt` in binary.ts).
+	 */
+	encoded = false;
 
 	/** Converts with `raw` as the position of the next schema, then restores it. */
 	withRaw<T>(pos: RawPosition | undefined, f: () => T): T {

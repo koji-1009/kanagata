@@ -15,6 +15,7 @@ export interface paths {
           };
           "application/x-www-form-urlencoded": {
             meta?: Record<string, unknown>;
+            note?: Text;
           };
         };
         style: {
@@ -26,6 +27,7 @@ export interface paths {
           };
           "application/x-www-form-urlencoded": {
             meta: "deepObject";
+            note: "text/csv";
           };
         };
       };
@@ -38,4 +40,9 @@ export interface paths {
 
 export interface operations {}
 
-export interface schemas {}
+export interface schemas {
+  Text: Text;
+}
+
+/** Text, whatever 3.0 ignores next to a reference to it. */
+export type Text = string;

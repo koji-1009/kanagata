@@ -18,6 +18,7 @@ import {
 	type ValueKind,
 } from "../ty/ty.ts";
 import { KIND_TY } from "../ty/value-kinds.ts";
+import { encodedAt, strings } from "./binary.ts";
 import type { Ctx } from "./ctx.ts";
 import {
 	alone,
@@ -26,7 +27,6 @@ import {
 	kindsSaid,
 	looseNull,
 	ofKind,
-	strings,
 	typeKinds,
 	typelessKinds,
 	valuesListed,
@@ -58,7 +58,17 @@ export function passed(
 	if (!(m instanceof JsonObject))
 		return m === false ? NEVER : KIND_TY[kind as ValueKind];
 	if (kind === "null" && looseNull(cx, m)) return NULL;
-	return cx.refs.inOwnResource(m, () => ownPassed(cx, m, kind, parents, known));
+	return cx.refs.inOwnResource(m, () => {
+		if (kind !== "string" || cx.encoded || !encodedAt(cx, m, cx.here))
+			return ownPassed(cx, m, kind, parents, known);
+		// What `known` has was read of strings not encoded.
+		cx.encoded = true;
+		try {
+			return ownPassed(cx, m, kind, parents, new Map());
+		} finally {
+			cx.encoded = false;
+		}
+	});
 }
 
 function ownPassed(
