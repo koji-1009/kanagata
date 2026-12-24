@@ -110,9 +110,9 @@ export class Resolver {
 		return this.#docs.reached(s, this.base, this.scope);
 	}
 
-	/** What a `$ref` reaches from here (see `Documents.locate`). */
-	locate(r: string, at: string): Located {
-		return this.#docs.locate(r, this.base, at);
+	/** What a `$ref` reaches from here (see `Documents.locate`), where it is not known already. */
+	locate(r: string | Located, at: string): Located {
+		return typeof r === "string" ? this.#docs.locate(r, this.base, at) : r;
 	}
 
 	/** What a `$ref` reaches from here, or undefined where it is not found (see `Documents.tryLocate`). */

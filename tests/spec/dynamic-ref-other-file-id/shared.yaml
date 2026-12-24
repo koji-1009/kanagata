@@ -1,0 +1,7 @@
+openapi: 3.2.0
+$self: other/shared.yaml
+info: { title: Shared, version: "1" }
+components:
+  schemas:
+    Holder: { type: object, properties: { value: { $ref: "../value.yaml" } } }
+    Value: { $dynamicAnchor: value, type: string }

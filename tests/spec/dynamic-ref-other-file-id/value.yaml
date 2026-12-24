@@ -1,0 +1,5 @@
+$defs:
+  value: { $dynamicAnchor: value, type: number }
+type: object
+properties:
+  is: { $dynamicRef: "#value" }

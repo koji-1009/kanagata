@@ -1,0 +1,3 @@
+$defs:
+  sizes: { $id: sizes.yaml, $dynamicAnchor: node, type: object, properties: { size: { type: string }, link: { $ref: link.yaml } } }
+  paper: { $id: paper.yaml, $dynamicAnchor: node, type: object, properties: { paper: { type: string }, link: { $ref: link.yaml } } }

@@ -46,6 +46,7 @@ export interface schemas {
   copy: Copy;
   detail: Detail;
   code: Code2;
+  status: Status;
 }
 
 export type User = {
@@ -63,4 +64,6 @@ export type Copy = Code2;
 
 export type Detail = string;
 
-export type Code2 = number;
+export type Code2 = Status;
+
+export type Status = number;

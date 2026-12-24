@@ -1,0 +1,7 @@
+openapi: 3.2.0
+$self: https://api.example.com/node.yaml
+info: { title: Node, version: "1" }
+components:
+  schemas:
+    Node: { type: object, properties: { value: { $dynamicRef: "#value" } } }
+    Value: { $dynamicAnchor: value, type: object, properties: { of: { $ref: "#/components/schemas/None" } } }

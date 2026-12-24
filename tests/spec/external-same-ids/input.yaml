@@ -28,3 +28,12 @@ components:
         texts: { $ref: "texts.yaml#/Size" }
         by-pointer: { $ref: "numbers.yaml#/Schemas/forms/x-sizes/default" }
         by-id: { $ref: "numbers.yaml#/Length" }
+    Length: { $id: length, type: boolean }
+    Units:
+      description: numbers.yaml leads into the document here, whose $id it stays.
+      $id: units
+      type: object
+      properties:
+        there: { $ref: "numbers.yaml#/Unit" }
+        here: { $ref: unit }
+      x-units: { default: { $id: unit, type: string } }

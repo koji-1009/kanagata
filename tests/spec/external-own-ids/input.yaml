@@ -1,0 +1,17 @@
+# The $refs in a file mean the file and the $ids it declares, whatever another file or a schema in it is named.
+openapi: 3.1.0
+info: { title: Files with the URL of a file as an $id, version: "1" }
+components:
+  schemas:
+    Order:
+      description: bundle.yaml has a schema by the URL of sizes.yaml, whose size is a text.
+      $ref: "bundle.yaml#/$defs/order"
+    Paper:
+      description: That of sizes.yaml, read after it, is a number, by its $anchor too.
+      $ref: "sizes.yaml#/$defs/paper"
+    Sheet:
+      description: So it is under a default, which holds a value, not a schema, where only a $ref says one is.
+      $ref: "sizes.yaml#/default"
+    Point:
+      description: An $id that is a fragment, an anchor in older JSON Schemas, resolves to the file's own URL.
+      $ref: "points.yaml#/$defs/point"

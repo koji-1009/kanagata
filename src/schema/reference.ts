@@ -18,7 +18,7 @@ import { leftOutGroup, leftOutKeys, namedKeys } from "./keys.ts";
 export function referenced(
 	cx: Ctx,
 	v: JsonObject,
-	ref: string,
+	ref: string | Located,
 	at: string,
 ): Ty {
 	// The keys left out beside the target, and those it leaves out itself, which it is
@@ -37,7 +37,7 @@ export function referenced(
  */
 function leftOutTarget(
 	cx: Ctx,
-	r: string,
+	r: string | Located,
 	at: string,
 	group: ReadonlySet<string>,
 ): Ty | undefined {
@@ -61,7 +61,7 @@ function leftOutTarget(
  * A component schema becomes a reference (named when emitted), and so does a schema
  * in another file, under a key of its own; any other target is expanded inline.
  */
-function reference(cx: Ctx, r: string, at: string): Ty {
+function reference(cx: Ctx, r: string | Located, at: string): Ty {
 	const locate = () => cx.refs.locate(r, at);
 	// Strings read for keys are what the target admits, not a named type (see `propertyKeys`).
 	if (cx.readingKeys) {
@@ -78,6 +78,7 @@ function reference(cx: Ctx, r: string, at: string): Ty {
 			return expand(cx, located, cx.components.key(value), true);
 	}
 	if (
+		typeof r === "string" &&
 		r.startsWith(SCHEMA_PREFIX) &&
 		cx.refs.inDocument &&
 		!cx.refs.dynamicScope

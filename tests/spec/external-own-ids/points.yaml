@@ -1,0 +1,3 @@
+$defs:
+  point: { $id: "#point", type: object, properties: { x: { $ref: "#/$defs/unit" } } }
+  unit: { type: integer }

@@ -2,6 +2,7 @@
 // type keywords, oneOf, anyOf, dependent schemas, if / then / else, unevaluated*, and the
 // keywords TypeScript says beside them) gives one part, and the parts are intersected.
 
+import type { Located } from "../input/documents.ts";
 import { child, JsonObject, type Value } from "../input/json.ts";
 import { CONDITIONAL } from "../input/vocab.ts";
 import { wideForSize } from "../pattern/template.ts";
@@ -179,7 +180,7 @@ function referenceParts(
 	admitted: Admitted,
 ): Ty[] {
 	const out: Ty[] = [];
-	const target = (to: string, t: Ty) => {
+	const target = (to: string | Located, t: Ty) => {
 		const [met] = admitted([v], [t]) as [Ty];
 		return cx.refs.onlyTarget(v) === undefined
 			? passingTarget(cx, v, cx.refs.locate(to, at), met)
