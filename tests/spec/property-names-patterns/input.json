@@ -22,6 +22,28 @@
         "propertyNames": { "pattern": "^x-" },
         "additionalProperties": false
       },
+      "Named": {
+        "description": "A property the pattern's index signature does not apply to adds nothing to its type.",
+        "type": "object",
+        "properties": { "id": { "type": "integer" } },
+        "propertyNames": { "pattern": "^(id|x-.*)$" },
+        "additionalProperties": { "type": "string" }
+      },
+      "Apart": {
+        "description": "Nor does a pattern that shares no key with it.",
+        "type": "object",
+        "patternProperties": { "^y-": { "type": "boolean" } },
+        "propertyNames": { "pattern": "^(x-|y-)" },
+        "additionalProperties": { "type": "string" }
+      },
+      "Shared": {
+        "description": "One that shares some of its keys does, and so does a property it applies to.",
+        "type": "object",
+        "properties": { "x-id": { "type": "integer" } },
+        "patternProperties": { "-y$": { "type": "boolean" } },
+        "propertyNames": { "pattern": "^x-" },
+        "additionalProperties": { "type": "string" }
+      },
       "ClosedExtensions": {
         "description": "The keys patternProperties gives a value are the only ones a closed object admits.",
         "type": "object",

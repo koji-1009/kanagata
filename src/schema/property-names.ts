@@ -104,9 +104,7 @@ export function propertyNamesParts(
 function meetKeys(keys: Ty): Ty | undefined {
 	if (keys.kind !== "inter") return keys;
 	const [first, ...rest] = keys.items.map((item) =>
-		keyTerms(item).map((t) =>
-			templateOf(t as Extract<Ty, { kind: "template" }>),
-		),
+		keyTerms(item).map(templateOf),
 	);
 	let met = first as Template[];
 	for (const terms of rest) {

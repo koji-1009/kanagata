@@ -19,7 +19,6 @@ import { keyAdmits, keyLiterals, keyTerms, templateOf } from "./key-types.ts";
 import { forbid, valueKeys } from "./keys.ts";
 import { type Draft, kept, keyValue, nameAll, named } from "./object-draft.ts";
 import {
-	besides,
 	keyTotal,
 	MANY_KEYED,
 	signature,
@@ -111,11 +110,17 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 	}
 	// A template whose keys a pattern's include has that pattern's signature, and one a
 	// pattern of every key, or one no template says, matches has their types:
-	// additionalProperties applies to none of them.
-	const others = [
+	// additionalProperties applies to none of them. Any other template's have the type of the
+	// patterns that match some of them too, as far as is known; `signatureType` adds the
+	// properties'.
+	const others = (t: Template): Ty[] => [
 		...d.unwritten.map((u) => u.ty),
-		...signatures.map((s) => s.ty),
-		...besides(d, d.props).map((p) => p.ty),
+		...signatures
+			.filter((s) => {
+				const both = meet(templateOf(s.key), t);
+				return !Array.isArray(both) || both.length > 0;
+			})
+			.map((s) => s.ty),
 	];
 	const out = [...signatures];
 	for (const t of own) {
@@ -125,7 +130,9 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 		if (d.additional?.kind === "never" && d.unwritten.length === 0) continue;
 		const all = types(d, t);
 		const ty =
-			all.length > 0 ? inter(all) : union([d.additional ?? UNKNOWN, ...others]);
+			all.length > 0
+				? inter(all)
+				: union([d.additional ?? UNKNOWN, ...others(t)]);
 		signature(out, t.key, signatureType(d, ty, within(t)));
 	}
 	if (out.length === 0) return closedOver(d, admits);
