@@ -367,7 +367,7 @@ export class Documents {
 		try {
 			doc = this.#load(resource);
 		} catch (e) {
-			// One that does not parse is not parsed again for each reference to it.
+			// An error of the file itself is kept: it is not parsed again for each reference to it.
 			if (e instanceof GenerateError) {
 				this.#files.set(resource, e);
 				return e;
@@ -379,11 +379,14 @@ export class Documents {
 		}
 		// A 3.2 document's $self is its base URI, as OpenAPI 3.2 says.
 		const base = isV32(doc) ? selfBase(doc, resource) : resource;
-		if (base === undefined)
-			return new DiagError(
+		if (base === undefined) {
+			const error = new DiagError(
 				`${this.where(resource)}#/$self`,
 				"$self must be a URI reference",
 			);
+			this.#files.set(resource, error);
+			return error;
+		}
 		const file = {
 			url: resource,
 			root: doc,
@@ -456,7 +459,7 @@ export class Documents {
 		if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, file);
 	}
 
-	/** Other files, by the URL each is read from, or the error of one that does not parse. */
+	/** Other files, by the URL each is read from, or the error in one that keeps it from being read. */
 	readonly #files = new Map<string, File | GenerateError>();
 
 	/** The file each base URI in another file is in: the file's own, or that of a schema resource it declares. */
