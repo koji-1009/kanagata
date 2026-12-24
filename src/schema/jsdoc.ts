@@ -1,6 +1,6 @@
 // JSDoc text from `description` and `deprecated`; properties with their JSDoc.
 
-import { JsonObject, type Value } from "../input/json.ts";
+import { JsonObject, str, type Value } from "../input/json.ts";
 import type { Prop, Ty } from "../ty/ty.ts";
 import type { Reader } from "./ctx.ts";
 
@@ -44,6 +44,20 @@ export function schemaDoc(cx: Reader, v: Value): string | undefined {
 	if (!(v instanceof JsonObject) || !cx.version.readsSiblings(v))
 		return undefined;
 	return doc(v);
+}
+
+/**
+ * The JSDoc of a component that gives the schema it refers to its name (`named`, see
+ * `Components.named`): that schema's, whose `description` one next to the `$ref` replaces.
+ */
+export function namedDoc(
+	cx: Reader,
+	v: Value,
+	named: Value | undefined,
+): string | undefined {
+	if (!(named instanceof JsonObject)) return schemaDoc(cx, v);
+	const own = cx.version.readsSiblings(v) ? str(v, "description") : undefined;
+	return own === undefined ? schemaDoc(cx, named) : doc(named, own);
 }
 
 /** JSDoc text from a description, and `@deprecated` where the object is deprecated. */

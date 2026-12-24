@@ -73,6 +73,7 @@
 - Find what a `$ref` in another file names in that file (`#/$defs/unit`) also where a schema in it has the file's own URL, or a fragment alone (`$id: "#point"`), as its `$id`: the `$ref` was read as one into that schema. So is an `$anchor` (`sizes.yaml#size`) found in the file its `$ref` names, not in a schema of another file with that URL as its `$id`. So are the `$ref`s in a copy of a file with a `$self` read in the copy. An `$anchor` in a schema whose URI another file or schema has too, as where two files have one `$id`, may not be found any more, as a pointer there already was not. Where a 3.2 file has the `$self` of the document, a `$ref` by that URI is one into the document, whichever was read first ([#196](https://github.com/koji-1009/kanagata/pull/196))
 - Find the `$dynamicAnchor` that a `$dynamicRef` reaches in a schema of another file with an `$id`, at the file's root or inside it, or in a file with a `$self`, instead of reading that URI as a file ([#196](https://github.com/koji-1009/kanagata/pull/196))
 - Find an `$anchor` or `$id` under a key such as `default` of another file also where only a `$ref` in a file not read yet leads to it: whether it was found depended on the order of the properties ([#202](https://github.com/koji-1009/kanagata/pull/202))
+- Write the `description` and `deprecated` of a schema that a component gives its name (`User: { $ref: schemas/User.yaml }`) as the JSDoc of its type, which had none ([#202](https://github.com/koji-1009/kanagata/pull/202))
 
 ## 1.0.1
 

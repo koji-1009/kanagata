@@ -1,0 +1,21 @@
+openapi: 3.1.0
+info: { title: Descriptions of schemas that components name, version: "1" }
+paths: {}
+components:
+  schemas:
+    User: { $ref: schemas.yaml#/User }
+    SecondUser: { $ref: schemas.yaml#/User }
+    Order:
+      description: The component's description replaces the schema's.
+      $ref: schemas.yaml#/Order
+    Side: { $ref: "#/components/schemas/Shape/properties/side" }
+    Shape:
+      type: object
+      description: A shape.
+      properties:
+        side: { type: number, description: The length of a side. }
+    Any: { $ref: schemas.yaml#/Any }
+    Uses:
+      type: object
+      properties:
+        pet: { $ref: schemas.yaml#/Pet }
