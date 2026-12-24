@@ -18,16 +18,23 @@ components:
     Depth:
       description: or a number.
       $ref: "shapes.yaml#depth"
+    Early:
+      description: So does a map of schemas, where the name is that of a map of other objects,
+      $ref: "shapes.yaml#early"
+    Late:
+      description: whose example is data then.
+      $ref: "shapes.yaml#late"
     Kind:
-      description: Where none has, a reference to it does, also one further on in this document.
+      description: Where nothing in it does, a reference to it does, also one further on in this document.
       $ref: "shapes.yaml#kind"
-    Responses:
-      $ref: "shapes.yaml#/responses"
+    Schemas:
+      $ref: "shapes.yaml#/schemas"
     Blank:
-      description: A property without a schema, or with a boolean one, is a name among names.
+      description: A property without a schema, with a boolean one, or named as a map of schemas, is a name among names.
       type: object
       properties:
         blank:
         any: true
+        properties: { additionalProperties: { type: string } }
         default: { $anchor: blank, type: string }
         again: { $ref: "#blank" }

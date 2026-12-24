@@ -5,7 +5,7 @@ headers:
     other: { $ref: "#width" }
   example: { $anchor: unit, type: boolean }
 unit: { $anchor: unit, enum: [px, em] }
-schemas:
+webhooks:
   type: object
   properties:
     example: { $anchor: style, type: string }
@@ -17,6 +17,11 @@ encoding:
   minProperties: 1
   properties:
     const: { $anchor: depth, type: [number, "null"] }
-responses:
+mediaTypes:
+  properties:
+    default: { $anchor: early, type: integer }
+  example: { $anchor: late, type: boolean }
+late: { $anchor: late, type: number }
+schemas:
   properties:
     default: { $anchor: kind, type: boolean }

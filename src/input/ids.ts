@@ -1,13 +1,14 @@
 // The schema resources (`$id`) and anchors of the documents read, by absolute URI.
 
-import { JsonObject, jsonKind, type Value } from "./json.ts";
+import { JsonObject, jsonKind, unescapeToken, type Value } from "./json.ts";
 import { notUriReference, resolveId } from "./uri.ts";
 import { DATA, NAME_MAPS, REFS } from "./vocab.ts";
 
-/** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
-const NAMES = new Set([
-	...NAME_MAPS,
-	"schemas",
+/**
+ * Fields whose values map names to objects that are no schemas. `paths` and `webhooks` do
+ * too, but as fields of the document itself: a webhook named `properties` is one still.
+ */
+const OBJECT_MAPS = new Set([
 	"responses",
 	"parameters",
 	"requestBodies",
@@ -16,6 +17,13 @@ const NAMES = new Set([
 	"pathItems",
 	"mediaTypes",
 	"encoding",
+]);
+
+/** Keywords and fields whose values map names to schemas or other objects, so their keys are names. */
+const NAMES = new Set([
+	...NAME_MAPS,
+	...OBJECT_MAPS,
+	"schemas",
 	"paths",
 	"webhooks",
 ]);
@@ -23,14 +31,17 @@ const NAMES = new Set([
 /**
  * Whether the keys of a key's value are names: those under one of `NAMES` are, but where
  * one has a string, a number or a list, as no schema or other object is (an extension,
- * `x-`, may be). That is a keyword, of a schema named so in a file of schemas (`headers`).
+ * `x-`, may be), or where one of `OBJECT_MAPS` has a map of schemas (`properties`). That
+ * is a keyword, of a schema named so in a file of schemas (`headers`).
  */
 const mapsNames = (key: string, v: Value): boolean =>
 	NAMES.has(key) &&
 	v instanceof JsonObject &&
 	v.entries.every(
 		([k, x]) =>
-			k.startsWith("x-") || ["object", "boolean", "null"].includes(jsonKind(x)),
+			(k.startsWith("x-") ||
+				["object", "boolean", "null"].includes(jsonKind(x))) &&
+			!(OBJECT_MAPS.has(key) && NAME_MAPS.includes(k) && mapsNames(k, x)),
 	);
 
 /**
@@ -44,7 +55,9 @@ export const isName = (key: string, last: boolean): boolean =>
 /** Whether a `$ref`'s fragment leads through such a name. */
 const throughName = (fragment: string): boolean =>
 	fragment.startsWith("/") &&
-	fragment.split("/").some((k, i, keys) => isName(k, i === keys.length - 1));
+	fragment
+		.split("/")
+		.some((k, i, keys) => isName(unescapeToken(k), i === keys.length - 1));
 
 /** What the document or another file declares by absolute URI, known inside it. */
 export interface Declared {
@@ -125,13 +138,14 @@ export function indexIds(
 		}
 		for (const key of REFS) {
 			const ref = v.str(key);
-			if (ref === undefined) continue;
+			// One that is no URI reference reaches nothing.
+			if (ref === undefined || notUriReference(ref, here) !== undefined)
+				continue;
 			// As it is looked up (`Documents.#find`): without a line end after it, say, as a folded
-			// YAML scalar has. One that is no URI reference reaches nothing.
-			if (key === "$dynamicRef" && notUriReference(ref, here) === undefined)
-				index.dynamicRefs.add(new URL(ref, here).hash.slice(1));
-			if (throughName(ref.slice(ref.indexOf("#") + 1)))
-				index.through.push({ ref, base: here });
+			// YAML scalar has.
+			const fragment = new URL(ref, here).hash.slice(1);
+			if (key === "$dynamicRef") index.dynamicRefs.add(fragment);
+			if (throughName(fragment)) index.through.push({ ref, base: here });
 		}
 		for (const [k, x] of v.entries) {
 			if (!names && DATA.has(k)) continue;
