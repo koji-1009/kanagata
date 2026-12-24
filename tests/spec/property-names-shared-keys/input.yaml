@@ -16,6 +16,16 @@ components:
         - type: object
           patternProperties: { "[0-9]{2}$": { type: string } }
           propertyNames: { pattern: "^[0-9]{2}" }
+    LeftOutCounted:
+      description: One left out of a closed object is no property to count.
+      type: object
+      properties: { kind: { type: string } }
+      allOf:
+        - type: object
+          properties: { x-a: { type: string } }
+          propertyNames: { pattern: "^x-" }
+          additionalProperties: false
+          maxProperties: 1
     LeftOutAlone:
       description: So is a key propertyNames leaves out where no pattern is beside it.
       type: object

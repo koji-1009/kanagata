@@ -7,6 +7,7 @@ export interface operations {}
 export interface schemas {
   NamedLast: NamedLast;
   LeftOut: LeftOut;
+  LeftOutCounted: LeftOutCounted;
   LeftOutAlone: LeftOutAlone;
 }
 
@@ -26,6 +27,12 @@ export type LeftOut = {
   [key: `${"0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"}${"0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"}${string}`]: unknown;
 } & {
   a11?: string;
+};
+
+/** One left out of a closed object is no property to count. */
+export type LeftOutCounted = {
+  "x-a"?: string;
+  kind?: never;
 };
 
 /** So is a key propertyNames leaves out where no pattern is beside it. */
