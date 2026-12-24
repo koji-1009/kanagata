@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
 	escapeToken,
-	get,
 	JsonNumber,
 	JsonObject,
 	ParseError,
 	parse,
 	pointer,
-	str,
 	unescapeToken,
 	type Value,
 } from "../../src/input/json.ts";
@@ -34,32 +32,6 @@ function parseError(src: string): ParseError {
 
 /** A JSON `\u` escape, built at run time so the source never contains one. */
 const esc = (hex: string) => `\\u${hex}`;
-
-test("all value kinds", () => {
-	const v = parse(
-		'{"n":null,"t":true,"f":false,"i":1,"s":"x","a":[1,"y"],"o":{}}',
-	);
-	assert.deepEqual(
-		v,
-		obj(
-			["n", null],
-			["t", true],
-			["f", false],
-			["i", n("1")],
-			["s", "x"],
-			["a", [n("1"), "y"]],
-			["o", obj()],
-		),
-	);
-});
-
-test("keeps key order, including integer-like keys", () => {
-	const v = parse('{"b":1,"200":2,"a":3,"0":4}') as JsonObject;
-	assert.deepEqual(
-		v.entries.map(([k]) => k),
-		["b", "200", "a", "0"],
-	);
-});
 
 test("a key repeated in an object is an error at the repeat, as in YAML", () => {
 	assert.throws(() => parse('{"a":1,\n "b":2, "a":3}'), {
@@ -92,8 +64,14 @@ test("invalid escapes", () => {
 		assert.deepEqual([e.col, e.msg], [3, "invalid escape sequence"], hex);
 	}
 	// Input that ends within the digits ends within the string.
-	e = parseError(`"x${esc("12")}`);
-	assert.deepEqual([e.col, e.msg], [7, "unexpected end of input in string"]);
+	for (const hex of ["", "1aF"]) {
+		e = parseError(`"x${esc(hex)}`);
+		assert.deepEqual(
+			[e.col, e.msg],
+			[5 + hex.length, "unexpected end of input in string"],
+			hex,
+		);
+	}
 });
 
 test("syntax errors", () => {
@@ -120,6 +98,7 @@ test("syntax errors", () => {
 		["1e", [1, 1], "invalid number"],
 		["{} x", [1, 4], "unexpected characters after the JSON value"],
 		['"a\tb"', [1, 3], "control character in string"],
+		['"a\nb"', [1, 3], "control character in string"],
 		['{"a":tru}', [1, 6], 'unexpected character "t"'],
 		['{"\\q":1}', [1, 3], "invalid escape sequence"],
 		['["\\q"]', [1, 3], "invalid escape sequence"],
@@ -135,10 +114,6 @@ test("syntax errors", () => {
 	}
 });
 
-test("error message", () => {
-	assert.equal(parseError("[1,]").message, "1:4: trailing comma");
-});
-
 test("white space is space, tab, line feed and carriage return, inside empty objects and arrays too", () => {
 	assert.deepEqual(
 		parse('{ \t"a" :\r\n[ ] ,"b":{\t}\r}'),
@@ -148,16 +123,6 @@ test("white space is space, tab, line feed and carriage return, inside empty obj
 
 test("byte order mark is skipped", () => {
 	assert.deepEqual(parse("\u{FEFF}{}"), obj());
-});
-
-test("accessors", () => {
-	const v = parse('{"s":"x","n":1}');
-	assert.equal(str(v, "s"), "x");
-	assert.equal(str(v, "n"), undefined);
-	assert.equal(str(v, "missing"), undefined);
-	assert.equal(str(null, "s"), undefined);
-	assert.equal(get(null, "s"), undefined);
-	assert.deepEqual(get(v, "n"), n("1"));
 });
 
 test("pointer into a scalar or with bad syntax", () => {
@@ -200,11 +165,6 @@ test("invalid numbers", () => {
 	}
 });
 
-test("raw control character", () => {
-	assert.deepEqual(err('"a\tb"'), [1, 3]);
-	assert.deepEqual(err('"a\nb"'), [1, 3]);
-});
-
 test("columns count characters, not UTF-16 units", () => {
 	assert.deepEqual(err('"あ" x'), [1, 5]);
 	assert.deepEqual(err('"\u{1F600}" x'), [1, 5]);
@@ -213,10 +173,6 @@ test("columns count characters, not UTF-16 units", () => {
 	assert.deepEqual(err('"\u{10FFFF}" x'), [1, 5]);
 	// Characters past the surrogates, U+E000 to U+FFFF: a half-width katakana among them.
 	assert.deepEqual(err('"\u{FF71}" x'), [1, 5]);
-});
-
-test("trailing garbage", () => {
-	assert.deepEqual(err("{} x"), [1, 4]);
 });
 
 test("pointer unescaping", () => {

@@ -25,7 +25,7 @@
       "Size": { "name": "size", "in": "query", "description": "Without a description next to $ref, the parameter's own.", "schema": { "type": "integer" } }
     },
     "requestBodies": {
-      "Item": { "description": "Replaced.", "content": { "text/plain": { "schema": { "type": "string" } } } }
+      "Item": { "description": "Replaced.", "required": true, "content": { "text/plain": { "schema": { "type": "string" } } } }
     },
     "headers": {
       "Rate": { "description": "Replaced.", "deprecated": true, "schema": { "type": "integer" } }

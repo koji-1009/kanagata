@@ -19,7 +19,7 @@
         "type": "object",
         "required": ["id", "name", "role"],
         "properties": {
-          "id": { "type": "integer" },
+          "id": { "type": "integer", "format": "int64" },
           "name": { "type": "string" },
           "email": { "type": "string", "nullable": true },
           "role": { "type": "string", "enum": ["admin", "member"] }

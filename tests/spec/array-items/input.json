@@ -4,7 +4,7 @@
   "components": {
     "schemas": {
       "Tags": { "type": "array", "items": { "type": "string" } },
-      "Matrix": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+      "Matrix": { "type": "array", "items": { "type": "array", "items": { "type": "number", "format": "double" } } },
       "Untyped": { "items": { "type": "boolean" } }
     }
   }
