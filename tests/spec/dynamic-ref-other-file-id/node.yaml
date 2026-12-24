@@ -1,0 +1,5 @@
+$id: sub/node
+$dynamicAnchor: node
+type: object
+properties:
+  next: { $ref: "../link.yaml" }

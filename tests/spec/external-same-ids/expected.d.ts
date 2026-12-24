@@ -23,12 +23,15 @@ export interface schemas {
   Value: Value;
   Either: Either;
   Sizes: Sizes;
+  Length: Length;
+  Units: Units;
   Label2: Label2;
   Value2: Value2;
   Size: Size;
   Size2: Size2;
   default: Default;
-  Length: Length;
+  Length2: Length2;
+  Unit: Unit;
   label: Label3;
   value: Value3;
   default2: Default2;
@@ -47,7 +50,15 @@ export type Sizes = {
   number?: Size;
   texts?: Size2;
   "by-pointer"?: Default;
-  "by-id"?: Length;
+  "by-id"?: Length2;
+};
+
+export type Length = boolean;
+
+/** numbers.yaml leads into the document here, whose $id it stays. */
+export type Units = {
+  there?: Unit;
+  here?: string;
 };
 
 export type Label2 = Label3;
@@ -60,7 +71,9 @@ export type Size2 = Default2;
 
 export type Default = number;
 
-export type Length = Default;
+export type Length2 = Default;
+
+export type Unit = string;
 
 export type Label3 = string;
 

@@ -2,7 +2,7 @@
 
 import { DiagError } from "./diag.ts";
 import { GenerateError } from "./error.ts";
-import { type Index, indexIds, isName } from "./ids.ts";
+import { type Declared, type Index, indexIds, isName } from "./ids.ts";
 import {
 	get,
 	JsonObject,
@@ -38,6 +38,22 @@ export interface Located {
 	base: string;
 	uri: string;
 	where: string;
+}
+
+/** Another file read, known by the URL it is read from. */
+interface File extends Declared {
+	root: Value;
+}
+
+/** What a URI names: the document or another file, as a whole, or a schema resource (`$id`) in it. */
+interface Named {
+	value: Value;
+	/** The URI it is known by: the document's base URI, the file's URL, or the resource's. */
+	uri: string;
+	/** What the `$ref`s at its root resolve against. */
+	base: string;
+	/** The file it is in; undefined in the document. */
+	file: File | undefined;
 }
 
 /** What a schema without a reference reaches. */
@@ -162,10 +178,17 @@ export class Documents {
 	dynamicAnchorOf(
 		target: Located,
 		scope: readonly string[],
-	): string | undefined {
-		return this.isDynamicAnchor(target.uri)
-			? this.dynamicTarget(new URL(target.uri).hash.slice(1), scope)
-			: undefined;
+	): Located | undefined {
+		if (!this.isDynamicAnchor(target.uri)) return undefined;
+		const name = new URL(target.uri).hash.slice(1);
+		const uri = this.dynamicTarget(name, scope);
+		if (uri === undefined) return undefined;
+		// Taken from what declares it: from here, its URI may name another file, or none.
+		const own = this.#ids().dynamic.get(uri) as Declared;
+		const value = own.anchors.get(uri) as Value;
+		const base = uri.slice(0, -name.length - 1);
+		const where = this.where(base === own.base ? own.url : base, name);
+		return { value, base, uri, where };
 	}
 
 	/**
@@ -190,10 +213,8 @@ export class Documents {
 		if (target !== undefined) targets.push(target);
 		const dr = s.str("$dynamicRef");
 		const found = dr === undefined ? undefined : this.tryLocate(dr, base);
-		if (found !== undefined) {
-			const outer = this.dynamicAnchorOf(found, scope);
-			targets.push(outer === undefined ? found : this.locate(outer, base, ""));
-		}
+		if (found !== undefined)
+			targets.push(this.dynamicAnchorOf(found, scope) ?? found);
 		return targets;
 	}
 
@@ -258,41 +279,17 @@ export class Documents {
 		if (why !== undefined) return new DiagError(at, `$ref ${why}: ${r}`);
 		const url = new URL(r, base);
 		const fragment = url.hash.slice(1);
-		// A reference by the URL the document was read from still means the document, and
-		// one inside another file by that file's $self (3.2) the file.
-		const named = withoutFragment(url);
-		const file = this.#fileOf.get(base);
-		const resource =
-			named === this.documentUrl
-				? this.documentBase
-				: file !== undefined && named === this.#fileBases.get(file)
-					? file
-					: named;
-		const index = this.#ids();
-		// The file the $ref is in declares the resource, or the document does, or it is a file.
-		const declared =
-			this.#idsIn.get(base)?.get(resource) ?? index.ids.get(resource);
-		const doc =
-			resource === this.documentBase
-				? this.root
-				: (declared ??
-					this.#files.get(resource) ??
-					this.#read(resource, r, at));
-		if (doc instanceof GenerateError) return doc;
-		// What $refs at its root resolve against: the $id it is declared by, or that a file has
-		// there (3.1, 3.2), or else the file's base: its $self (3.2), or its URL.
-		const root =
-			doc === declared
-				? resource
-				: (this.ownResource(doc) ?? this.#fileBases.get(resource) ?? resource);
-		// A plain name is an $anchor in the resource the root is.
+		const named = this.#named(withoutFragment(url), base, r, at);
+		if (named instanceof GenerateError) return named;
+		// A plain name is an $anchor in the resource the root is, of its file.
 		const anchored = fragment !== "" && !fragment.startsWith("/");
+		const { anchors } = named.file ?? this.#ids();
 		const value = anchored
-			? index.anchors.get(`${root}#${fragment}`)
-			: pointer(doc, `#${fragment}`);
+			? anchors.get(`${named.base}#${fragment}`)
+			: pointer(named.value, `#${fragment}`);
 		if (value === undefined)
 			return new DiagError(at, `$ref target not found: ${r}`);
-		const where = this.where(resource, fragment);
+		const where = this.where(named.uri, fragment);
 		let read: Value;
 		try {
 			// A schema as its version defines it; no other object has the keywords it leaves out.
@@ -302,37 +299,64 @@ export class Documents {
 		}
 		return {
 			value: read,
-			base: anchored ? root : this.#within(doc, fragment, resource, root),
-			uri: `${anchored ? root : resource}#${fragment}`,
+			base: anchored ? named.base : this.#within(named, fragment),
+			uri: `${anchored ? named.base : named.uri}#${fragment}`,
 			where,
 		};
 	}
 
 	/**
-	 * The base URI at a JSON Pointer into the document or resource `resource`: the nearest
-	 * `$id` on the way (3.1, 3.2), whose relative `$ref`s resolve against it, or `base`, that
-	 * of its root, the root's own `$id` included. The value of a key on the way that is a
-	 * name (`isName`) may not be indexed yet as what it is, and may have the `$id`.
+	 * What a URI names where the `$ref`s resolve against `base`: the document, by the URL it
+	 * was read from too; the file `base` is in, by its base URI; the schema resource (`$id`)
+	 * that file declares, or the document does; or the file at that URL.
 	 */
-	#within(
-		doc: Value,
-		fragment: string,
-		resource: string,
+	#named(
+		uri: string,
 		base: string,
-	): string {
+		r: string,
+		at: string,
+	): Named | GenerateError {
+		if (uri === this.documentUrl || uri === this.documentBase)
+			return this.#whole();
+		const from = this.#fileOf.get(base);
+		if (uri === from?.base) return this.#whole(from);
+		const own = from?.ids.get(uri);
+		if (own !== undefined) return { value: own, uri, base: uri, file: from };
+		const declared = this.#ids().ids.get(uri);
+		if (declared !== undefined)
+			return { value: declared, uri, base: uri, file: undefined };
+		const file = this.#files.get(uri) ?? this.#read(uri, r, at);
+		return file instanceof GenerateError ? file : this.#whole(file);
+	}
+
+	/** The document, or another file, as a whole. Its root may have an `$id` (3.1, 3.2). */
+	#whole(file?: File): Named {
+		const value = file?.root ?? this.root;
+		const uri = file?.url ?? this.documentBase;
+		const base = this.ownResource(value) ?? file?.base ?? this.documentBase;
+		return { value, uri, base, file };
+	}
+
+	/**
+	 * The base URI at a JSON Pointer into what a URI names: the nearest `$id` on the way
+	 * (3.1, 3.2), whose relative `$ref`s resolve against it, or that of its root, the root's
+	 * own `$id` included. The value of a key on the way that is a name (`isName`) may not be
+	 * indexed yet as what it is, and may have the `$id`.
+	 */
+	#within({ value, base, file }: Named, fragment: string): string {
 		if (!this.#version.refSiblings) return base;
 		let here = base;
-		let cur: Value | undefined = doc;
+		let cur: Value | undefined = value;
 		const tokens = fragment.slice(1).split("/");
 		// The pointer resolved, so every token names a member or an index.
 		for (const [i, raw] of tokens.entries()) {
-			const id = cur === doc ? undefined : str(cur, "$id");
+			const id = cur === value ? undefined : str(cur, "$id");
 			if (id !== undefined && notUriReference(id, here) === undefined)
 				here = resolveId(id, here);
 			const token = unescapeToken(raw);
 			cur = Array.isArray(cur) ? cur[Number(token)] : get(cur, token);
 			if (isName(token, i === tokens.length - 1))
-				this.#indexIn(resource, cur as Value, here);
+				this.#indexIn(file, cur as Value, here);
 		}
 		return here;
 	}
@@ -340,11 +364,11 @@ export class Documents {
 	/**
 	 * Loads another document, once, and indexes its `$id`s and `$anchor`s. It is known by
 	 * the URL it is read from: kanagata reads files, so another document is not found by
-	 * its `$self`, which is its base URI (3.2) inside it, and its `$id`s are known inside it
-	 * alone, whatever files were read before.
+	 * its `$self`, which is its base URI (3.2) inside it, and its `$id`s and `$anchor`s are
+	 * known inside it alone, whatever files were read before.
 	 * The error where it cannot be read or parsed.
 	 */
-	#read(resource: string, r: string, at: string): Value | GenerateError {
+	#read(resource: string, r: string, at: string): File | GenerateError {
 		if (this.#load === undefined)
 			return new DiagError(
 				at,
@@ -367,33 +391,35 @@ export class Documents {
 				`${this.where(resource)}#/$self`,
 				"$self must be a URI reference",
 			);
-		const ids = new Map<string, Value>();
-		for (const uri of [resource, base]) this.#inFile(uri, ids, resource);
-		this.#files.set(resource, doc);
-		this.#fileBases.set(resource, base);
-		if (this.#version.refSiblings) this.#indexIn(resource, doc, base);
-		return doc;
+		const file = {
+			url: resource,
+			root: doc,
+			base,
+			ids: new Map(),
+			anchors: new Map(),
+		};
+		this.#inFile(base, file);
+		this.#files.set(resource, file);
+		if (this.#version.refSiblings) this.#indexIn(file, doc, base);
+		return file;
 	}
 
 	/**
-	 * Indexes a value read from `base` in the document or the file `resource` is in: its
-	 * `$id`s and `$anchor`s. A value that many references lead through is indexed once for
-	 * each file (two can declare `resource`) and base (a YAML alias can have several).
+	 * Indexes a value read from `base` in a file, or in the document: its `$id`s and
+	 * `$anchor`s. A value that many references lead through is indexed once for each base
+	 * (a YAML alias can have several).
 	 */
-	#indexIn(resource: string, value: Value, base: string): void {
-		const file = this.#fileOf.get(resource);
-		const from = `${file} ${base}`;
+	#indexIn(file: File | undefined, value: Value, base: string): void {
 		const known = this.#indexedFrom.get(value) ?? new Set();
-		if (known.has(from)) return;
-		this.#indexedFrom.set(value, known.add(from));
+		if (known.has(base)) return;
+		this.#indexedFrom.set(value, known.add(base));
 		const index = this.#ids();
-		const ids = this.#idsIn.get(resource);
-		indexIds(index, ids ?? index.ids, value, base);
-		if (ids !== undefined)
-			for (const uri of ids.keys()) this.#inFile(uri, ids, file as string);
+		indexIds(index, file ?? index, value, base);
+		if (file !== undefined)
+			for (const uri of file.ids.keys()) this.#inFile(uri, file);
 	}
 
-	/** The files and base URIs each value was indexed for by `#indexIn`. */
+	/** The base URIs each value was indexed from by `#indexIn`. */
 	readonly #indexedFrom = new Map<Value, Set<string>>();
 
 	/**
@@ -426,40 +452,35 @@ export class Documents {
 	#indexing = false;
 
 	/** Notes the file a base URI is in, where none is known. */
-	#inFile(uri: string, ids: Map<string, Value>, file: string): void {
-		if (!this.#idsIn.has(uri)) this.#idsIn.set(uri, ids);
+	#inFile(uri: string, file: File): void {
 		if (!this.#fileOf.has(uri)) this.#fileOf.set(uri, file);
 	}
 
-	/** The file each base URI in another file is in, by the URL it is read from. */
-	readonly #fileOf = new Map<string, string>();
-
 	/** Other files, by the URL each is read from. */
-	readonly #files = new Map<string, Value>();
+	readonly #files = new Map<string, File>();
 
-	/** The base URI of each other file, by the URL it is read from: its `$self` (3.2), or the URL. */
-	readonly #fileBases = new Map<string, string>();
+	/** The file each base URI in another file is in: the file's own, or that of a schema resource it declares. */
+	readonly #fileOf = new Map<string, File>();
 
-	/** The schema resources (`$id`) of the file each base URI in another file is in: its URL, or a resource it declares. */
-	readonly #idsIn = new Map<string, Map<string, Value>>();
-
-	/** Whether a base URI is in another file: its URL, or a schema resource (`$id`) it declares. */
+	/** Whether a base URI is in another file (see `#fileOf`). */
 	isFile(base: string): boolean {
-		return this.#idsIn.has(base);
+		return this.#fileOf.has(base);
 	}
 
 	#index?: Index;
 
 	/**
 	 * Every schema resource (`$id`) and `$anchor` in the document, by absolute URI, found on
-	 * first use; other files add their `$anchor`s as they load, and keep their `$id`s apart.
+	 * first use; other files keep theirs apart (`File`), as they load.
 	 */
 	#ids(): Index {
 		if (this.#index !== undefined) return this.#index;
 		const index: Index = {
+			url: this.documentBase,
+			base: this.documentBase,
 			ids: new Map(),
 			anchors: new Map(),
-			dynamic: new Set(),
+			dynamic: new Map(),
 			dynamicNames: new Map(),
 			dynamicOwners: new Map(),
 			resources: new Map(),
@@ -468,7 +489,7 @@ export class Documents {
 		};
 		// A 3.0 Schema Object has none of them (`NOT_IN_30`).
 		if (this.#version.refSiblings)
-			indexIds(index, index.ids, this.root, this.documentBase);
+			indexIds(index, index, this.root, this.documentBase);
 		this.#index = index;
 		return index;
 	}

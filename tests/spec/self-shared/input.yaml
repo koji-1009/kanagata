@@ -1,0 +1,9 @@
+# A file with the $self of the document: a $ref by that URI is one into the document, in the file too.
+openapi: 3.2.0
+$self: v1/api.yaml
+info: { title: One $self for two documents, version: "1" }
+components:
+  schemas:
+    Order: { $ref: "../shared.yaml#/components/schemas/Order" }
+    Size: { type: string }
+    Paper: { type: object, properties: { size: { $ref: "api.yaml#/components/schemas/Size" } } }

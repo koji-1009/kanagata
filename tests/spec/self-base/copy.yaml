@@ -1,4 +1,4 @@
 # Here common.yaml is the schema with that $id, whose base URI is the $id, not the $self of the file.
 $ref: "common.yaml#code"
 $defs:
-  common: { $id: common.yaml, $defs: { code: { $anchor: code, type: integer } } }
+  common: { $id: common.yaml, $defs: { code: { $anchor: code, $ref: "#/$defs/status" }, status: { type: integer } } }

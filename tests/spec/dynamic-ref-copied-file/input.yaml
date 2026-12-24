@@ -1,0 +1,12 @@
+# A $dynamicRef reaches the outermost $dynamicAnchor, in the file that has it, where another file has its URL.
+openapi: 3.1.0
+info: { title: $dynamicRef through a copy of a file, version: "1" }
+components:
+  schemas:
+    Tree:
+      description: bundle.yaml has a copy of sizes.yaml, which has no such anchor.
+      $ref: "bundle.yaml#/$defs/sizes"
+    Papers:
+      description: And one of paper.yaml, whose own is a number.
+      $ref: "bundle.yaml#/$defs/paper"
+    Width: { $ref: "paper.yaml" }

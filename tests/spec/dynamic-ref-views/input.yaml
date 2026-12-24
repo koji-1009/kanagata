@@ -1,0 +1,25 @@
+# A $ref and a $dynamicRef by one name reach two schemas, of which one is not in what is sent.
+openapi: 3.1.0
+info: { title: Views of what a $dynamicRef reaches, version: "1" }
+paths:
+  /outer:
+    post:
+      requestBody:
+        content: { application/json: { schema: { $ref: "#/components/schemas/Outer" } } }
+      responses:
+        "200":
+          content: { application/json: { schema: { $ref: "#/components/schemas/Outer" } } }
+components:
+  schemas:
+    Inner:
+      $id: inner
+      $dynamicAnchor: node
+      type: object
+      properties: { node: { $ref: "#node", $dynamicRef: "#node" } }
+    Outer:
+      $id: outer
+      $dynamicAnchor: node
+      readOnly: true
+      type: object
+      properties: { name: { type: string } }
+      $ref: inner

@@ -46,13 +46,25 @@ const throughName = (fragment: string): boolean =>
 	fragment.startsWith("/") &&
 	fragment.split("/").some((k, i, keys) => isName(k, i === keys.length - 1));
 
-/** The schema resources and anchors found in the documents read. */
-export interface Index {
-	/** The document's schema resources (`$id`); another file's are known inside it alone (`Documents.#idsIn`). */
+/** What the document or another file declares by absolute URI, known inside it. */
+export interface Declared {
+	/** The URI it is known by, as a whole: the document's base URI, or the file's URL. */
+	url: string;
+	/** Its base URI: its `$self` (3.2), or the URL. */
+	base: string;
+	/** Its schema resources (`$id`). */
 	ids: Map<string, Value>;
+	/** Its `$anchor`s and `$dynamicAnchor`s. */
 	anchors: Map<string, Value>;
-	/** The `$dynamicAnchor`s, by resource and name (`https://example.com/tree#node`). */
-	dynamic: Set<string>;
+}
+
+/** The schema resources and anchors found in the documents read, with what the document declares. */
+export interface Index extends Declared {
+	/**
+	 * What declares each `$dynamicAnchor`, by resource and name
+	 * (`https://example.com/tree#node`): another file may have the same resource.
+	 */
+	dynamic: Map<string, Declared>;
 	/** The names of the `$dynamicAnchor`s of each resource that has one. */
 	dynamicNames: Map<string, Set<string>>;
 	/** The resources that have a `$dynamicAnchor` of each name. */
@@ -73,13 +85,14 @@ const addTo = (
 ): unknown => all.set(key, (all.get(key) ?? new Set()).add(value));
 
 /**
- * Adds the schema resources (`$id`) in `doc` to `ids` and its `$anchor`s to the index, by
- * absolute URI. Values of `example`, `default`, `const` and `enum` are data, not schemas,
- * unless the key is a name (in `properties`, `$defs`, `responses`, …).
+ * Adds the schema resources (`$id`) and `$anchor`s in `doc` to those of the document or file
+ * it is in, `own`, and the rest to the index, by absolute URI. Values of `example`,
+ * `default`, `const` and `enum` are data, not schemas, unless the key is a name (in
+ * `properties`, `$defs`, `responses`, …).
  */
 export function indexIds(
 	index: Index,
-	ids: Map<string, Value>,
+	own: Declared,
 	doc: Value,
 	base: string,
 ): void {
@@ -94,18 +107,19 @@ export function indexIds(
 		// An $id that is not a URI cannot be referred to.
 		if (id !== undefined && notUriReference(id, base) === undefined) {
 			here = resolveId(id, base);
-			if (!ids.has(here)) ids.set(here, v);
+			if (!own.ids.has(here)) own.ids.set(here, v);
 			if (!index.resources.has(v)) index.resources.set(v, here);
 		}
 		// A $dynamicAnchor is a plain-name fragment too (JSON Schema 2020-12, 8.2.2).
 		for (const key of ["$anchor", "$dynamicAnchor"]) {
 			const anchor = v.str(key);
-			if (anchor !== undefined && !index.anchors.has(`${here}#${anchor}`))
-				index.anchors.set(`${here}#${anchor}`, v);
+			if (anchor !== undefined && !own.anchors.has(`${here}#${anchor}`))
+				own.anchors.set(`${here}#${anchor}`, v);
 		}
 		const dynamic = v.str("$dynamicAnchor");
 		if (dynamic !== undefined) {
-			index.dynamic.add(`${here}#${dynamic}`);
+			const uri = `${here}#${dynamic}`;
+			if (!index.dynamic.has(uri)) index.dynamic.set(uri, own);
 			addTo(index.dynamicNames, here, dynamic);
 			addTo(index.dynamicOwners, dynamic, here);
 		}

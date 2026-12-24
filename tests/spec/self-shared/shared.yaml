@@ -1,0 +1,7 @@
+openapi: 3.2.0
+$self: v1/api.yaml
+info: { title: The other, version: "1" }
+components:
+  schemas:
+    Size: { type: number }
+    Order: { type: object, properties: { size: { $ref: "#/components/schemas/Size" } } }

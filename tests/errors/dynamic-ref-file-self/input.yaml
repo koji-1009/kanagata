@@ -1,0 +1,6 @@
+openapi: 3.2.0
+info: { title: An error in what a $dynamicRef reaches in a file with a $self, version: "1" }
+paths: {}
+components:
+  schemas:
+    Node: { $ref: "node.yaml#/components/schemas/Node" }

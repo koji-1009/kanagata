@@ -1,0 +1,7 @@
+# A $dynamicRef reaches the $dynamicAnchor of a file read before, whose base URI names it in that file alone.
+openapi: 3.2.0
+info: { title: $dynamicRef into a file with a base URI of its own, version: "1" }
+components:
+  schemas:
+    ById: { $ref: "node.yaml" }
+    BySelf: { $ref: "shared.yaml#/components/schemas/Holder" }
