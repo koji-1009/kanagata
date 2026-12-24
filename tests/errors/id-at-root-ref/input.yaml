@@ -1,0 +1,8 @@
+openapi: 3.2.0
+$id: https://example.com/api/root
+info: { title: A $ref by an $id at the root of the document, version: "1" }
+paths: {}
+components:
+  schemas:
+    A: { $ref: "https://example.com/api/root#/components/schemas/B" }
+    B: { type: string }

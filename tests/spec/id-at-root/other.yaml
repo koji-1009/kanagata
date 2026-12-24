@@ -1,0 +1,6 @@
+openapi: 3.1.0
+$id: https://example.com/api/other
+info: { title: Other, version: "1" }
+components:
+  schemas:
+    Next: { type: object, properties: { unit: { $ref: "unit.yaml" } } }

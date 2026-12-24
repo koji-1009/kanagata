@@ -1,0 +1,8 @@
+documents:
+  one:
+    openapi: 3.1.0
+    $id: https://example.com/api/one
+    components:
+      schemas:
+        Count: { type: object, properties: { of: { $ref: "#/components/schemas/Total" } } }
+        Total: { type: integer }
