@@ -12,12 +12,12 @@ import {
 	equal,
 	NON_NULLISH,
 	NULL,
-	type Prop,
 	type RefTy,
 	refs,
 	type Ty,
 	type ValueKind,
 	type View,
+	withParts,
 } from "./ty.ts";
 import { kindsWith } from "./value-kinds.ts";
 
@@ -156,71 +156,11 @@ const ANY_JSON: Ty = { kind: "union", items: [NON_NULLISH, NULL] };
  * as `string | undefined`), while JSON has no `undefined`. `unknown` becomes `{} | null`.
  * A type with no such key is kept as it is.
  */
-function presentKeys(t: Ty, any: (t: Ty) => boolean): Ty {
-	// Each part gone through; unchanged, the type is itself, and what is known of it stays.
-	let changed = false;
-	// The items of a long tuple are one type, gone through once.
-	let last: Ty | undefined;
-	let lastOut = t;
-	const go = (u: Ty) => {
-		if (u !== last) {
-			last = u;
-			lastOut = presentKeys(u, any);
-		}
-		if (lastOut !== u) changed = true;
-		return lastOut;
-	};
-	const props = (ps: Prop[]) =>
-		ps.map((p) => {
-			const ty = go(p.ty);
-			if (!p.present || !any(ty)) return ty === p.ty ? p : { ...p, ty };
-			changed = true;
-			return { ...p, ty: inter([ty, ANY_JSON]) };
-		});
-	let out: Ty = t;
-	switch (t.kind) {
-		case "array": {
-			const elem = go(t.elem);
-			if (changed) out = { kind: "array", elem };
-			break;
-		}
-		case "tuple": {
-			const items = t.items.map(go);
-			const rest = t.rest === undefined ? undefined : go(t.rest);
-			if (changed)
-				out =
-					rest === undefined
-						? { kind: "tuple", items, min: t.min }
-						: { kind: "tuple", items, min: t.min, rest };
-			break;
-		}
-		case "object": {
-			const ps = props(t.props);
-			if (changed) out = { kind: "object", props: ps };
-			break;
-		}
-		case "map": {
-			const ps = props(t.props);
-			const keyed = t.keyed?.map((k) => ({ key: k.key, ty: go(k.ty) }));
-			const index = t.index === undefined ? undefined : go(t.index);
-			if (changed)
-				out = {
-					kind: "map",
-					props: ps,
-					...(keyed === undefined ? {} : { keyed }),
-					...(index === undefined ? {} : { index }),
-				};
-			break;
-		}
-		case "union":
-		case "inter": {
-			const items = t.items.map(go);
-			if (changed) out = { kind: t.kind, items };
-			break;
-		}
-	}
-	return out;
-}
+const presentKeys = (t: Ty, any: (t: Ty) => boolean): Ty =>
+	withParts(t, (u, of) => {
+		const ty = presentKeys(u, any);
+		return of && "present" in of && any(ty) ? inter([ty, ANY_JSON]) : ty;
+	});
 
 /**
  * The schemas whose read and write views differ: in their own conversion (ignoring

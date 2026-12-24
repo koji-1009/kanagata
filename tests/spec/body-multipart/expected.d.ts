@@ -31,6 +31,20 @@ export interface paths {
       };
     };
   };
+  "/pages": {
+    post: {
+      requestBody?: {
+        content: {
+          "multipart/form-data": {
+            [key: string]: Blob;
+          };
+        };
+      };
+      responses: {
+        201: {};
+      };
+    };
+  };
 }
 
 export interface operations {}

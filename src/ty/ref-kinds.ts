@@ -4,11 +4,11 @@
 import { asFinal, inter, isDeferred, meetsNowhere, union } from "./algebra.ts";
 import {
 	NEVER,
-	type Prop,
 	type RefTy,
 	type Ty,
 	unionMembers,
 	type ValueKind,
+	withParts,
 } from "./ty.ts";
 import { memberKinds } from "./value-kinds.ts";
 
@@ -88,46 +88,8 @@ function refKindedParts(
 		if (out !== u) changed = true;
 		return out;
 	};
-	const props = (ps: Prop[]) =>
-		ps.map((p) => {
-			const ty = go(p.ty);
-			return ty === p.ty ? p : { ...p, ty };
-		});
 	let out: Ty = t;
 	switch (t.kind) {
-		case "array": {
-			const elem = go(t.elem);
-			if (changed) out = { kind: "array", elem };
-			break;
-		}
-		case "tuple": {
-			const items = t.items.map((u) => go(u));
-			const rest = t.rest === undefined ? undefined : go(t.rest);
-			if (changed)
-				out =
-					rest === undefined
-						? { kind: "tuple", items, min: t.min }
-						: { kind: "tuple", items, min: t.min, rest };
-			break;
-		}
-		case "object": {
-			const ps = props(t.props);
-			if (changed) out = { kind: "object", props: ps };
-			break;
-		}
-		case "map": {
-			const ps = props(t.props);
-			const keyed = t.keyed?.map((k) => ({ key: k.key, ty: go(k.ty) }));
-			const index = t.index === undefined ? undefined : go(t.index);
-			if (changed)
-				out = {
-					kind: "map",
-					props: ps,
-					...(keyed === undefined ? {} : { keyed }),
-					...(index === undefined ? {} : { index }),
-				};
-			break;
-		}
 		case "union": {
 			const items = t.items.map((u) => go(u, met));
 			if (changed) out = union(items);
@@ -148,6 +110,8 @@ function refKindedParts(
 				out = NEVER;
 			break;
 		}
+		default:
+			out = withParts(t, (u) => go(u));
 	}
 	seen.set(t, out);
 	return out;

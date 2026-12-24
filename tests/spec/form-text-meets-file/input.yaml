@@ -1,0 +1,397 @@
+# A file is a string to JSON Schema, so a key that one schema says is text and another a file is a file, by whichever keyword each says it.
+openapi: 3.2.0
+info: { title: Text and files under one key, version: "1" }
+paths:
+  /other-keys:
+    post:
+      description: Files, which text beside them leaves files, written there or named; files or numbers; files, beside a note that is one too and pages, which are none; a folder's name that is a file, beside a folder, which is none; a side and a caption that are files, beside files or numbers; a note, or null, that is a file, beside a title that is one by its name; files or named texts, beside which text may stay; a size that is a file or one of two texts, of a named format.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Text" } }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/mixed:
+            schema: { allOf: [{ $ref: "#/components/schemas/Labels" }, { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }] }
+          multipart/related:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: [string, integer] } }
+                - { type: object, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: integer }] } }
+          multipart/x-noted:
+            schema:
+              allOf:
+                - { type: object, properties: { note: { type: string }, pages: { type: integer } }, additionalProperties: { type: string } }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/x-folder:
+            schema: { allOf: [{ $ref: "#/components/schemas/Folder" }, { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }] }
+          multipart/x-counted:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    side: { enum: [front, back] }
+                    caption: { anyOf: [{ allOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Line" }] }, { $ref: "#/components/schemas/Text" }] }
+                - { type: object, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: integer }] } }
+          multipart/x-titled:
+            schema:
+              allOf:
+                - { type: object, properties: { note: { type: [string, "null"] } } }
+                - { type: object, properties: { title: { $ref: "#/components/schemas/Png" } }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/x-some:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    side: { anyOf: [{ $ref: "#/components/schemas/Text" }, { enum: [none] }] }
+                    caption: { allOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Line" }] }
+                  additionalProperties: { type: string }
+                - { type: object, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Png" }, { allOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Line" }] }] } }
+          multipart/x-sized:
+            schema:
+              allOf:
+                - { type: object, properties: { size: { allOf: [{ $ref: "#/components/schemas/Format" }, { $ref: "#/components/schemas/Text" }] } } }
+                - { type: object, additionalProperties: { anyOf: [{ $ref: "#/components/schemas/Png" }, { type: string }] } }
+      responses: { "204": { description: ok } }
+  /lists:
+    post:
+      description: Lists of files, beside lists of text; the same as a body, beside a named list; photos that are files, beside notes, which are text, of an album whose lists are named; pages that are files, beside texts or lists of them, and beside texts alone, where every other key is a file; lists of files or of named texts, any item of which may be a file; lists of files, beside files or numbers.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: array, items: { type: string } } }
+                - { type: object, additionalProperties: { type: array, items: { $ref: "#/components/schemas/Png" } } }
+          multipart/mixed:
+            schema: { allOf: [{ $ref: "#/components/schemas/Names" }, { type: array, items: { $ref: "#/components/schemas/Png" } }] }
+          multipart/related:
+            schema: { allOf: [{ $ref: "#/components/schemas/Album" }, { type: object, properties: { photos: { type: array, items: { $ref: "#/components/schemas/Png" } } } }] }
+          multipart/x-pages:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { anyOf: [{ type: string }, { type: array, items: { type: string } }] } }
+                - { type: object, properties: { pages: { type: array, items: { $ref: "#/components/schemas/Png" } } } }
+          multipart/x-other:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: string } }
+                - { type: object, properties: { pages: { type: array, items: { $ref: "#/components/schemas/Png" } } }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/x-named:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: array, items: { type: string } } }
+                - { type: object, additionalProperties: { anyOf: [{ type: array, items: { $ref: "#/components/schemas/Png" } }, { $ref: "#/components/schemas/Names" }] } }
+          multipart/x-counted:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: array, items: { type: string } } }
+                - { type: object, additionalProperties: { anyOf: [{ type: array, items: { $ref: "#/components/schemas/Png" } }, { type: integer }] } }
+      responses: { "204": { description: ok } }
+  /styles:
+    post:
+      description: Photos that are files, whose style is named, as that of any list is.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { allOf: [{ $ref: "#/components/schemas/Album" }, { type: object, properties: { photos: { type: array, items: { $ref: "#/components/schemas/Png" } } } }] }
+            encoding: { photos: { style: form, explode: false } }
+      responses: { "204": { description: ok } }
+  /names:
+    post:
+      description: A title that is a file, as every key is, beside pages, which are none; a title that is a file, whose document is named, also by way of another; a scan the document does not name; a title that is a file and that a named schema requires; a cover's heading and image that are files, of named texts together or of one or a number; pages that are files, beside lists of text; a scan beside labels and notes, each named.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - { type: object, properties: { title: { type: string }, pages: { type: integer } } }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/mixed:
+            schema: { allOf: [{ $ref: "#/components/schemas/Document" }, { type: object, properties: { title: { $ref: "#/components/schemas/Png" } } }] }
+          multipart/related:
+            schema: { allOf: [{ $ref: "#/components/schemas/Signed" }, { type: object, properties: { title: { $ref: "#/components/schemas/Png" } } }] }
+          multipart/x-labels:
+            schema: { allOf: [{ $ref: "#/components/schemas/Labels" }, { type: object, properties: { scan: { $ref: "#/components/schemas/Png" } }, required: [scan] }] }
+          multipart/x-other:
+            schema: { allOf: [{ $ref: "#/components/schemas/Document" }, { type: object, properties: { scan: { $ref: "#/components/schemas/Png" } } }] }
+          multipart/x-titled:
+            schema:
+              allOf:
+                - { type: object, properties: { title: { type: string } } }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+                - { $ref: "#/components/schemas/Titled" }
+          multipart/x-heading:
+            schema: { allOf: [{ $ref: "#/components/schemas/Cover" }, { type: object, properties: { heading: { $ref: "#/components/schemas/Png" } } }] }
+          multipart/x-image:
+            schema: { allOf: [{ $ref: "#/components/schemas/Cover" }, { type: object, properties: { image: { $ref: "#/components/schemas/Png" } } }] }
+          multipart/x-pages:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: array, items: { type: string } } }
+                - { type: object, properties: { pages: { type: array, minItems: 1, items: { $ref: "#/components/schemas/Png" } } } }
+          multipart/x-several:
+            schema:
+              allOf:
+                - { type: object, properties: { scan: { $ref: "#/components/schemas/Png" } } }
+                - { $ref: "#/components/schemas/Labels" }
+                - { $ref: "#/components/schemas/Notes" }
+      responses: { "204": { description: ok } }
+  /patterns:
+    post:
+      description: Scans that are files, beside a note, as any other key is, and beside labels, which are text; pages that are files, though other scans are text; pages that are files, as every scan is; scans that are files where their key ends in _page; the first scan, by its name, in a form of scans alone; the first scan, by one of the patterns of its key; the first scan, beside other scans and notes, which are text; names, of a pair of texts, and scans, of lists of them, that are files; keys that begin with s, which are files, but scans, which are text and lists of files, so none; keys of seven a's and seven b's, which may be both.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - { type: object, properties: { note: { type: string } }, patternProperties: { ^scan_: { type: string } } }
+                - { type: object, patternProperties: { ^scan_: { $ref: "#/components/schemas/Png" } } }
+          multipart/mixed:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_: { type: string } } }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/related:
+            schema: { allOf: [{ type: object, patternProperties: { ^scan_: { $ref: "#/components/schemas/Png" } } }, { $ref: "#/components/schemas/Labels" }] }
+          multipart/x-pages:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_: { type: string } } }
+                - { type: object, patternProperties: { ^scan_page_: { $ref: "#/components/schemas/Png" }, ^title_: { type: string } } }
+          multipart/x-every-page:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_page_: { type: string } } }
+                - { type: object, patternProperties: { ^scan_: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-last-page:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_: { type: string } } }
+                - { type: object, patternProperties: { _page$: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-scans:
+            schema:
+              allOf:
+                - { type: object, propertyNames: { pattern: ^scan_ }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+                - { type: object, properties: { scan_1: { type: string } }, required: [scan_1] }
+          multipart/x-first:
+            schema:
+              allOf:
+                - { type: object, properties: { scan_1: { type: string } } }
+                - { type: object, patternProperties: { ^scan_: {}, _1$: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-noted:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_: { type: string }, ^note_: { type: string } } }
+                - { type: object, properties: { scan_1: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-pairs:
+            schema:
+              allOf:
+                - type: object
+                  properties: { names: { type: array, prefixItems: [{ type: string }, { type: string }], minItems: 2, maxItems: 2 } }
+                  patternProperties: { ^scan_: { type: array, items: { type: string } } }
+                - { type: object, additionalProperties: { type: array, items: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-no-scan:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^s: { type: string }, ^scan_: { type: string } } }
+                - { type: object, patternProperties: { ^scan_: { type: array, items: { $ref: "#/components/schemas/Png" } } }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/x-letters:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { 'a[\s\S]*a[\s\S]*a[\s\S]*a[\s\S]*a[\s\S]*a[\s\S]*a': { type: string } } }
+                - { type: object, patternProperties: { 'b[\s\S]*b[\s\S]*b[\s\S]*b[\s\S]*b[\s\S]*b[\s\S]*b': { $ref: "#/components/schemas/Png" } } }
+      responses: { "204": { description: ok } }
+  /own-patterns:
+    post:
+      description: Pages that are files, though other scans are text, of one schema, whose text admits them, as TypeScript requires; the same of scans alone; the first page, by its name; scans that are files where their key ends in _page; the same, beside a note; lists of pages, beside lists of text; lists of text or of files, no list of which has both, nor one of pages, which has an item; scans that are lists of files, beside other keys, whose pairs of texts are none.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, patternProperties: { ^scan_: { type: string }, ^scan_page_: { $ref: "#/components/schemas/Png" } } }
+          multipart/mixed:
+            schema: { type: object, propertyNames: { pattern: ^scan_ }, patternProperties: { ^scan_: { type: string }, ^scan_page_: { $ref: "#/components/schemas/Png" } } }
+          multipart/related:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_: { type: string }, ^scan_page_: { $ref: "#/components/schemas/Png" } } }
+                - { type: object, properties: { scan_page_1: { type: string } } }
+          multipart/x-last-page:
+            schema: { type: object, patternProperties: { ^scan_: { type: string }, _page$: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-noted:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_: { type: string }, _page$: { $ref: "#/components/schemas/Png" } } }
+                - { type: object, properties: { note: { type: string } } }
+          multipart/x-lists:
+            schema:
+              type: object
+              patternProperties:
+                ^scan_: { type: array, items: { type: string } }
+                ^scan_page_: { type: array, items: { $ref: "#/components/schemas/Png" } }
+          multipart/x-either:
+            schema:
+              type: object
+              patternProperties:
+                ^scan_: { anyOf: [{ type: array, items: { type: string } }, { type: array, items: { $ref: "#/components/schemas/Png" } }] }
+                ^scan_page_: { type: array, minItems: 1 }
+          multipart/x-rest:
+            schema:
+              type: object
+              patternProperties: { ^scan_: { type: array, items: { $ref: "#/components/schemas/Png" } } }
+              additionalProperties: { type: array, prefixItems: [{ type: string }, { type: string }], minItems: 2, maxItems: 2 }
+      responses: { "204": { description: ok } }
+  /members:
+    post:
+      description: One of two texts, which are files; a document or labels, each with a title that is a file; a note that is a file, as a count, which is a number, is none; a signed document, dated or not, whose title is a file; files or lists of them, of which files need a title; files, or texts with a title; labels, with a note or with a title that is a file; files, as each of two forms says that are one.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - anyOf:
+                    - { type: object, properties: { front: { type: string } }, required: [front] }
+                    - { type: object, properties: { back: { type: string } }, required: [back] }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/mixed:
+            schema:
+              allOf:
+                - { anyOf: [{ $ref: "#/components/schemas/Document" }, { $ref: "#/components/schemas/Labels" }] }
+                - { type: object, properties: { title: { $ref: "#/components/schemas/Png" } }, required: [title] }
+          multipart/related:
+            schema:
+              allOf:
+                - anyOf:
+                    - { type: object, properties: { count: { type: integer }, note: { type: string } }, required: [count] }
+                    - { type: object, properties: { note: { type: string } }, required: [note] }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/x-signed:
+            schema:
+              allOf:
+                - anyOf:
+                    - { $ref: "#/components/schemas/Signed" }
+                    - { allOf: [{ $ref: "#/components/schemas/Signed" }, { type: object, properties: { date: { type: string } }, required: [date] }] }
+                - { type: object, properties: { title: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-either:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: string } }
+                - anyOf:
+                    - { allOf: [{ $ref: "#/components/schemas/Titled" }, { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }] }
+                    - { type: object, additionalProperties: { type: array, items: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-or-titled:
+            schema:
+              allOf:
+                - { type: object, additionalProperties: { type: string } }
+                - { anyOf: [{ type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }, { $ref: "#/components/schemas/Titled" }] }
+          multipart/x-labels:
+            schema:
+              allOf:
+                - anyOf:
+                    - { type: object, properties: { title: { type: string }, note: { type: string } }, required: [note] }
+                    - { type: object, properties: { title: { $ref: "#/components/schemas/Png" } } }
+                - { $ref: "#/components/schemas/Labels" }
+          multipart/x-one:
+            schema:
+              anyOf:
+                - { allOf: [{ type: object, additionalProperties: { type: string } }, { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }] }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+      responses: { "204": { description: ok } }
+  /text:
+    post:
+      description: A purpose and a named document, text that no schema says is a file, though the file's is, as any other key may be; a scan that is a file, as every key but meta is; the first scan, as every key is; a scan beside named counts, of which none is a file; a photo beside numbers, which are none; two forms that are alike once their other keys admit the first; the same of files, beside a text that may be one; a photo that is a document and a file, which nothing is; the second scan, which is text, though the first is a file; the first of the keys of a pattern, which are text, though the file is none of them; a note, which is text, as every key but a scan is; names, lists of them and flags, none of which is a file.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - { type: object, properties: { file: { $ref: "#/components/schemas/Png" } }, additionalProperties: { type: string } }
+                - { type: object, properties: { purpose: { type: string } } }
+                - { $ref: "#/components/schemas/Document" }
+          multipart/mixed:
+            schema:
+              allOf:
+                - { type: object, properties: { meta: {} }, additionalProperties: { $ref: "#/components/schemas/Png" } }
+                - { type: object, properties: { scan: { type: string } } }
+          multipart/related:
+            schema:
+              allOf:
+                - { type: object, properties: { scan_1: { type: string } }, patternProperties: { ^scan_: { type: string } } }
+                - { type: object, additionalProperties: { $ref: "#/components/schemas/Png" } }
+          multipart/x-counts:
+            schema: { allOf: [{ $ref: "#/components/schemas/Counts" }, { type: object, properties: { scan: { $ref: "#/components/schemas/Png" } } }] }
+          multipart/x-numbers:
+            schema:
+              allOf:
+                - { type: object, properties: { name: { type: string } }, additionalProperties: { type: integer } }
+                - { type: object, properties: { photo: { $ref: "#/components/schemas/Png" } } }
+          multipart/x-alike:
+            schema:
+              allOf:
+                - { type: object, properties: { a: { type: integer } }, additionalProperties: { type: string } }
+                - { type: object, properties: { a: { type: integer } }, additionalProperties: { type: [string, integer] } }
+          multipart/x-alike-files:
+            schema:
+              allOf:
+                - { type: object, properties: { a: { $ref: "#/components/schemas/Png" } }, additionalProperties: { type: string } }
+                - { type: object, properties: { a: { $ref: "#/components/schemas/Png" } }, additionalProperties: { anyOf: [{ type: string }, { $ref: "#/components/schemas/Png" }] } }
+                - { type: object, properties: { b: { type: string } } }
+          multipart/x-nothing:
+            schema:
+              type: object
+              properties: { photo: { allOf: [{ $ref: "#/components/schemas/Document" }, { $ref: "#/components/schemas/Png" }] } }
+              additionalProperties: { type: integer }
+          multipart/x-second:
+            schema:
+              allOf:
+                - { type: object, properties: { scan_1: { $ref: "#/components/schemas/Png" } }, patternProperties: { ^scan_: { type: string } } }
+                - { type: object, properties: { scan_2: { type: string } } }
+          multipart/x-keys:
+            schema:
+              allOf:
+                - { type: object, properties: { file: { $ref: "#/components/schemas/Png" } }, propertyNames: { pattern: ^(file|x_.*)$ }, additionalProperties: { type: string } }
+                - { type: object, properties: { x_1: { type: string } } }
+          multipart/x-scans:
+            schema:
+              allOf:
+                - { type: object, patternProperties: { ^scan_: { $ref: "#/components/schemas/Png" } }, additionalProperties: { type: string } }
+                - { type: object, properties: { note: { type: string } } }
+          multipart/x-plain:
+            schema:
+              type: object
+              properties: { name: { type: string } }
+              patternProperties: { ^name: { type: [string, array], items: { type: string } }, ^names_: { type: array, minItems: 1 } }
+              additionalProperties: { type: boolean }
+      responses: { "204": { description: ok } }
+components:
+  schemas:
+    Text: { type: string }
+    Png: { type: string, contentMediaType: image/png }
+    Labels: { type: object, additionalProperties: { type: string } }
+    Document: { type: object, properties: { title: { $ref: "#/components/schemas/Text" }, note: { type: string } }, required: [title] }
+    Signed: { allOf: [{ $ref: "#/components/schemas/Document" }, { type: object, properties: { signer: { type: string } } }] }
+    Titled: { type: object, required: [title] }
+    Line: { type: string }
+    Count: { type: integer }
+    Counts: { type: object, additionalProperties: { type: [integer, boolean] } }
+    Cover:
+      type: object
+      properties:
+        heading: { allOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Line" }] }
+        image: { anyOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Count" }] }
+        caption: { allOf: [{ anyOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Count" }] }, { $ref: "#/components/schemas/Line" }] }
+    Notes: { type: object, properties: { note: { $ref: "#/components/schemas/Text" } }, additionalProperties: { $ref: "#/components/schemas/Line" } }
+    Names: { type: array, items: { $ref: "#/components/schemas/Text" } }
+    Album: { type: object, properties: { photos: { $ref: "#/components/schemas/Names" }, notes: { $ref: "#/components/schemas/Names" } } }
+    Folder: { type: object, properties: { name: { type: string }, parent: { $ref: "#/components/schemas/Folder" } } }
+    Size: { type: string, enum: [small, large] }
+    Format: { allOf: [{ $ref: "#/components/schemas/Text" }, { $ref: "#/components/schemas/Size" }] }

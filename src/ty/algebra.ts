@@ -11,11 +11,13 @@ import {
 import {
 	admitsText,
 	combinations,
+	type Keyed,
 	MAX_COMBINATIONS,
 	NEVER,
 	type Prop,
 	type RefTy,
 	type Ty,
+	UNDEFINED,
 	UNKNOWN,
 	unionMembers,
 	type ValueKind,
@@ -70,6 +72,17 @@ export function union(items: Ty[]): Ty {
 		? only
 		: { kind: "union", items: out };
 }
+
+/**
+ * An index signature's type that admits the types of the keys it applies to, `undefined` too
+ * for an optional property, as TypeScript requires.
+ */
+export const admitting = (ty: Ty, keys: readonly (Prop | Keyed)[]): Ty =>
+	union([
+		ty,
+		...keys.map((k) => k.ty),
+		...(keys.some((k) => "optional" in k && k.optional) ? [UNDEFINED] : []),
+	]);
 
 /**
  * Builds a normalized intersection: flattens, removes duplicates and `unknown`,

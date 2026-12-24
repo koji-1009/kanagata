@@ -1,6 +1,7 @@
 // Generate TypeScript declarations from OpenAPI 3.0 / 3.1 / 3.2 (JSON or YAML).
 
 import { type Decl, render } from "./emit/emit.ts";
+import { withFiles } from "./emit/files.ts";
 import { inputNames, typeNames } from "./emit/ident.ts";
 import type { Hoisted } from "./input/components.ts";
 import { type Diag, DiagError } from "./input/diag.ts";
@@ -168,12 +169,13 @@ export function generate(
 			: {}),
 		name: names[i] as string,
 	}));
+	// Files are in the types of operations only: a component's type has text for them.
+	const component = componentTypes(components);
+	const files = (t: Ty): Ty => withFiles(t, component);
 	// The types of forms are read with a `refKinds` of their own: `kinds` notes what a type
 	// leaves out only where its `refKinds` reads that type first.
-	const p = pathsOf({
-		type: refKinds(converted),
-		component: componentTypes(components),
-	});
+	const formKinded = refKinds(converted);
+	const p = pathsOf({ type: (t) => files(formKinded(t)), component });
 	const differing = differingViews(components);
 	const withInput = components.filter((c) => differing.has(c.key));
 	const inputs = inputNames(
@@ -203,7 +205,7 @@ export function generate(
 		if (w !== undefined) decls.push(decl(w, present(c.write)));
 	}
 	const props = (ps: Prop[], at: (q: Prop, i: number) => string) =>
-		ps.map((q, i) => ({ ...q, ty: present(kinded(q.ty, at(q, i))) }));
+		ps.map((q, i) => ({ ...q, ty: present(files(kinded(q.ty, at(q, i)))) }));
 	const ops = {
 		paths: props(p.paths, (q) => child("#/paths", q.key)),
 		operations: props(p.operations, (_, i) => p.operationsAt[i] as string),

@@ -114,7 +114,8 @@ export type Ty =
 	| { readonly kind: "object"; readonly props: Prop[] }
 	/**
 	 * Object literal with index signatures: `{ a: A; [key: `x-${string}`]: K; [key: string]: T }`,
-	 * `keyed` by template literal types, `index` by any string.
+	 * `keyed` by template literal types, `index` by any string; each admits the types of the keys
+	 * it applies to, as TypeScript requires, but a multipart form's only from `withFiles` on.
 	 */
 	| {
 			readonly kind: "map";
@@ -229,6 +230,77 @@ export function itemTypes(t: TupleTy): Ty[] {
 	return t.rest === undefined ? items : [...items, t.rest];
 }
 
+/** The types a type is made of: a union's or intersection's, and those of its items, properties and index signatures. */
+export function partsOf(t: Ty): Ty[] {
+	switch (t.kind) {
+		case "array":
+			return [t.elem];
+		case "tuple":
+			return itemTypes(t);
+		case "object":
+			return t.props.map((p) => p.ty);
+		case "map":
+			return [
+				...[...t.props, ...(t.keyed ?? [])].map((p) => p.ty),
+				...(t.index === undefined ? [] : [t.index]),
+			];
+		case "union":
+		case "inter":
+			return t.items;
+		default:
+			return [];
+	}
+}
+
+/**
+ * A type made of what `part` makes of the types it is made of, a property's and that of an
+ * index signature by a template given with it. The type itself where none changes: what is
+ * known of it stays.
+ */
+export function withParts(t: Ty, part: (u: Ty, of?: Prop | Keyed) => Ty): Ty {
+	let changed = false;
+	const go = (u: Ty, of?: Prop | Keyed): Ty => {
+		const out = part(u, of);
+		if (out !== u) changed = true;
+		return out;
+	};
+	const each = <P extends Prop | Keyed>(list: P[]): P[] =>
+		list.map((p) => {
+			const ty = go(p.ty, p);
+			return ty === p.ty ? p : { ...p, ty };
+		});
+	let out = t;
+	switch (t.kind) {
+		case "array":
+			out = { kind: "array", elem: go(t.elem) };
+			break;
+		case "tuple": {
+			// The items of a long tuple are one type, gone through once.
+			const items: Ty[] = [];
+			for (const [i, u] of t.items.entries())
+				items.push(u === t.items[i - 1] ? (items[i - 1] as Ty) : go(u));
+			out = { ...t, items, ...(t.rest && { rest: go(t.rest) }) };
+			break;
+		}
+		case "object":
+			out = { kind: "object", props: each(t.props) };
+			break;
+		case "map":
+			out = {
+				kind: "map",
+				props: each(t.props),
+				...(t.keyed && { keyed: each(t.keyed) }),
+				...(t.index && { index: go(t.index) }),
+			};
+			break;
+		case "union":
+		case "inter":
+			out = { kind: t.kind, items: t.items.map((u) => go(u)) };
+			break;
+	}
+	return changed ? out : t;
+}
+
 /** A required property without documentation. */
 export const prop = (key: string, ty: Ty): Prop => ({
 	key,
@@ -327,32 +399,8 @@ export function equal(a: Ty, b: Ty, views = true): boolean {
 
 /** Every component schema a type refers to. */
 export function refs(t: Ty, out = new Set<string>()): Set<string> {
-	const props = (ps: Prop[]) => {
-		for (const p of ps) refs(p.ty, out);
-	};
-	switch (t.kind) {
-		case "ref":
-			out.add(t.schema);
-			break;
-		case "array":
-			refs(t.elem, out);
-			break;
-		case "tuple":
-			for (const i of itemTypes(t)) refs(i, out);
-			break;
-		case "object":
-			props(t.props);
-			break;
-		case "map":
-			props(t.props);
-			for (const k of t.keyed ?? []) refs(k.ty, out);
-			if (t.index !== undefined) refs(t.index, out);
-			break;
-		case "union":
-		case "inter":
-			for (const i of t.items) refs(i, out);
-			break;
-	}
+	if (t.kind === "ref") out.add(t.schema);
+	for (const part of partsOf(t)) refs(part, out);
 	return out;
 }
 

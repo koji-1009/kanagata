@@ -99,7 +99,7 @@ export interface paths {
           "multipart/x-both": {
             [key: string]: Blob | string;
           } & {
-            note?: string;
+            note?: string | Blob;
             [key: string]: Blob | string | undefined;
           };
           "multipart/x-rows": {
