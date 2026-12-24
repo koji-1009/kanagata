@@ -1,0 +1,9 @@
+# A file with an openapi version is taken for a document, but a $dynamicRef at its root counts where it is a schema.
+openapi: 3.1.0
+info: { title: A file of a schema with a keyword openapi, version: "1" }
+components:
+  schemas:
+    Unit:
+      description: The $dynamicRef in the file reaches a string of one character.
+      $ref: unit.yaml
+      enum: [a, bcd]

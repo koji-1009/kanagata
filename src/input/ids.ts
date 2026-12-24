@@ -1,6 +1,12 @@
 // The schema resources (`$id`) and anchors of the documents read, by absolute URI.
 
-import { JsonObject, jsonKind, unescapeToken, type Value } from "./json.ts";
+import {
+	JsonObject,
+	jsonKind,
+	str,
+	unescapeToken,
+	type Value,
+} from "./json.ts";
 import { notUriReference, resolveId } from "./uri.ts";
 import { DATA, NAME_MAPS, REFS } from "./vocab.ts";
 
@@ -65,6 +71,8 @@ export interface Declared {
 	url: string;
 	/** Its base URI: its `$self` (3.2), or the URL. */
 	base: string;
+	/** What it is, parsed. */
+	root: Value;
 	/** Its schema resources (`$id`). */
 	ids: Map<string, Value>;
 	/** Its `$anchor`s and `$dynamicAnchor`s. */
@@ -109,12 +117,8 @@ export function indexIds(
 	doc: Value,
 	base: string,
 ): void {
-	const walk = (v: Value, base: string, names: boolean): void => {
-		if (Array.isArray(v)) {
-			for (const x of v) walk(x, base, false);
-			return;
-		}
-		if (!(v instanceof JsonObject)) return;
+	/** Notes the $id and the anchors of a schema: its base URI. */
+	const declare = (v: JsonObject, base: string): string => {
 		let here = base;
 		const id = v.str("$id");
 		// An $id that is not a URI cannot be referred to.
@@ -136,6 +140,18 @@ export function indexIds(
 			addTo(index.dynamicNames, here, dynamic);
 			addTo(index.dynamicOwners, dynamic, here);
 		}
+		return here;
+	};
+	const walk = (v: Value, base: string, names: boolean): void => {
+		if (Array.isArray(v)) {
+			for (const x of v) walk(x, base, false);
+			return;
+		}
+		if (!(v instanceof JsonObject)) return;
+		// An OpenAPI document's root is no schema: an $id or an anchor there says nothing (its
+		// base URI is `$self`).
+		const isDocument = v === own.root && str(v, "openapi") !== undefined;
+		const here = isDocument ? base : declare(v, base);
 		for (const key of REFS) {
 			const ref = v.str(key);
 			// One that is no URI reference reaches nothing.
