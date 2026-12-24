@@ -1,0 +1,3 @@
+User:
+  type: object
+  properties: { id: { type: string }, photos: { type: array, items: { type: string, contentMediaType: image/png } } }

@@ -33,7 +33,8 @@ export function referenced(
 /**
  * A `$ref`'s or `$dynamicRef`'s target written out without the keys the group leaves out
  * of this view, where it names one that it does not leave out itself: the reference's own
- * view would have it. Undefined where the reference stays.
+ * view would have it. In the position the reference is in, as the target is the same value.
+ * Undefined where the reference stays.
  */
 function leftOutTarget(
 	cx: Ctx,
@@ -50,7 +51,9 @@ function leftOutTarget(
 		return undefined;
 	try {
 		return cx.refs.inTarget(target, () =>
-			cx.withLeftOut([value], group, () => cx.schema(value, where)),
+			cx.withLeftOut([value], group, () =>
+				cx.withRaw(cx.here, () => cx.schema(value, where)),
+			),
 		);
 	} finally {
 		cx.leave();

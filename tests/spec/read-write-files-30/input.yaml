@@ -1,0 +1,20 @@
+# As read-write-files, in 3.0: a file's content type is its own, so there is none to name.
+openapi: 3.0.3
+paths:
+  /user:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            encoding: { photo: { contentType: "image/png, image/jpeg" } }
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/User"
+                - { type: object, required: [name], properties: { id: { type: integer, readOnly: true } } }
+      responses: { "204": { description: "" } }
+components:
+  schemas:
+    User:
+      type: object
+      required: [photo]
+      properties: { id: { type: integer }, name: { type: string }, photo: { type: string, format: binary } }

@@ -74,6 +74,7 @@
 - Find the `$dynamicAnchor` that a `$dynamicRef` reaches in a schema of another file with an `$id`, at the file's root or inside it, or in a file with a `$self`, instead of reading that URI as a file ([#196](https://github.com/koji-1009/kanagata/pull/196))
 - Find an `$anchor` or `$id` under a key such as `default` of another file also where only a `$ref` in a file not read yet leads to it: whether it was found depended on the order of the properties ([#202](https://github.com/koji-1009/kanagata/pull/202))
 - Write the `description` and `deprecated` of a schema that a component gives its name (`User: { $ref: schemas/User.yaml }`) as the JSDoc of its type, which had only a `description` next to the `$ref` ([#202](https://github.com/koji-1009/kanagata/pull/202))
+- Type the files of a form or a body also in what a `$ref` refers to beside a schema that makes one of its properties `readOnly` or `writeOnly`: `allOf: [{ $ref: User }, { properties: { id: { readOnly: true } } }]` has `photo: Blob`, where it was `string` ([#203](https://github.com/koji-1009/kanagata/pull/203))
 
 ## 1.0.1
 
