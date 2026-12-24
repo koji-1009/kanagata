@@ -19,7 +19,6 @@ import { keyAdmits, keyLiterals, keyTerms, templateOf } from "./key-types.ts";
 import { forbid, valueKeys } from "./keys.ts";
 import { type Draft, kept, keyValue, nameAll, named } from "./object-draft.ts";
 import {
-	besides,
 	keyTotal,
 	MANY_KEYED,
 	signature,
@@ -76,9 +75,11 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 	// A pattern's signature is by the keys propertyNames admits too: all of its own where
 	// they are, else the keys each template of propertyNames shares with it, written as
 	// templates (see `meet`). Where those are too many to read, or more strings than
-	// kanagata writes, it stays.
-	const signatures: Keyed[] = [];
+	// kanagata writes, it stays. Their types are written once every property is named, which
+	// they admit.
+	const shared: { t: Template; ty: Ty }[] = [];
 	for (const [i, k] of d.keyed.entries()) {
+		const exact = { t: k.t, ty: d.exact[i] as Ty };
 		const both = own.some((n) => includes(n, k.t))
 			? [k.t]
 			: own.map((n) => meet(n, k.t));
@@ -87,56 +88,54 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 				child(child(d.at, "patternProperties"), k.pattern),
 				manyNote(MAX_VALUES, "keys", "typed by the pattern's keys"),
 			);
-		if (both.some((m) => m === undefined || m === "many"))
-			signature(
-				signatures,
-				k.t.key,
-				signatureType(d, d.exact[i] as Ty, within(k.t)),
-			);
+		if (both.some((m) => m === undefined || m === "many")) shared.push(exact);
 		else
 			for (const t of (both as (Template | Template[])[]).flat())
-				if (t === k.t)
-					signature(
-						signatures,
-						t.key,
-						signatureType(d, d.exact[i] as Ty, within(t)),
-					);
+				if (t === k.t) shared.push(exact);
 				else if (strings(t) !== undefined) nameAll(d, t, admits);
-				else
-					signature(
-						signatures,
-						t.key,
-						signatureType(d, inter(types(d, t)), within(t)),
-					);
+				else shared.push({ t, ty: inter(types(d, t)) });
 	}
-	// A template whose keys a pattern's include has that pattern's signature, and one a
-	// pattern of every key, or one no template says, matches has their types:
-	// additionalProperties applies to none of them.
-	const others = [
+	// A template whose keys a pattern's include has that pattern's signature, and where any
+	// other key is closed, so are a template's, unless a pattern no template says may match them.
+	const closed = d.additional?.kind === "never" && d.unwritten.length === 0;
+	const rest = own.filter(
+		(t) => !closed && !d.keyed.some((k) => k.all.some((o) => includes(o, t))),
+	);
+	if (shared.length === 0 && rest.length === 0) return closedOver(d, admits);
+	// A signature can apply to keys propertyNames does not admit.
+	d.props.push(...outside(d, admits).map(neverProp));
+	const signatures: Keyed[] = [];
+	for (const { t, ty } of shared)
+		signature(signatures, t.key, signatureType(d, ty, within(t)));
+	// A template that a pattern of every key, or one no template says, matches has their types:
+	// additionalProperties applies to none of its keys. Any other template's have the type of the
+	// patterns that match some of them too, as far as is known; `signatureType` adds the
+	// properties'.
+	const others = (t: Template): Ty[] => [
 		...d.unwritten.map((u) => u.ty),
-		...signatures.map((s) => s.ty),
-		...besides(d, d.props).map((p) => p.ty),
+		...signatures
+			.filter((s) => {
+				const both = meet(templateOf(s.key), t);
+				return !Array.isArray(both) || both.length > 0;
+			})
+			.map((s) => s.ty),
 	];
 	const out = [...signatures];
-	for (const t of own) {
-		if (d.keyed.some((k) => k.all.some((o) => includes(o, t)))) continue;
-		// Where any other key is closed, so are its keys, unless a pattern no template
-		// says may match them.
-		if (d.additional?.kind === "never" && d.unwritten.length === 0) continue;
+	for (const t of rest) {
 		const all = types(d, t);
 		const ty =
-			all.length > 0 ? inter(all) : union([d.additional ?? UNKNOWN, ...others]);
+			all.length > 0
+				? inter(all)
+				: union([d.additional ?? UNKNOWN, ...others(t)]);
 		signature(out, t.key, signatureType(d, ty, within(t)));
 	}
-	if (out.length === 0) return closedOver(d, admits);
-	const props = [...d.props, ...outside(d, admits).map(neverProp)];
 	if (keyTotal(out.map((s) => s.key)) <= MAX_KEYS)
-		return { kind: "map", props, keyed: out };
+		return { kind: "map", props: d.props, keyed: out };
 	// Past the keys kanagata keys an object type by, any key has their types.
 	d.cx.diags.info(child(d.at, "propertyNames"), MANY_KEYED);
 	return {
 		kind: "map",
-		props,
+		props: d.props,
 		index: signatureType(d, union(out.map((s) => s.ty)), () => true),
 	};
 }

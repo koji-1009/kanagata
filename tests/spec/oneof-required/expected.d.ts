@@ -35,6 +35,10 @@ export interface schemas {
   ShortText: ShortText;
   TextInCounted: TextInCounted;
   TextInCountedOnly: TextInCountedOnly;
+  Twice: Twice;
+  TwiceAfter: TwiceAfter;
+  OrBoth: OrBoth;
+  OrAll: OrAll;
 }
 
 export type Anything = unknown;
@@ -357,3 +361,44 @@ export type TextInCountedOnly = {
 } | {
   a?: never;
 };
+
+/** An object with a matches all three members, one without it none. */
+export type Twice = never;
+
+export type TwiceAfter = never;
+
+/** An object with a and b matches the first two members, whatever the third asks of c. */
+export type OrBoth = {
+  a: {} | null;
+  b?: never;
+} | {
+  b: {} | null;
+  a?: never;
+};
+
+/** Nor does one with b, c and d match one alone, the second and the third both, though the first asks for fewer keys than they do. */
+export type OrAll = Record<string, unknown> & (({
+  b?: never;
+} | {
+  d?: never;
+}) & ({
+  a: {} | null;
+  b?: never;
+  c?: unknown;
+  d?: unknown;
+} | {
+  a: {} | null;
+  b?: unknown;
+  c?: never;
+  d?: unknown;
+}) | {
+  b: {} | null;
+  c: {} | null;
+  a?: never;
+  d?: never;
+} | {
+  b: {} | null;
+  d: {} | null;
+  a?: never;
+  c?: never;
+});

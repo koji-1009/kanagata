@@ -31,8 +31,9 @@ export class Version {
 
 	/**
 	 * Whether a schema's keywords apply: everywhere in 3.1 and 3.2, and in 3.0 where it has
-	 * no `$ref`, next to which they are ignored (`description` too; see `schemaDoc`). Every
-	 * reader of a schema's keywords asks this, and then reads its `$ref` target alone.
+	 * no `$ref`, next to which they are ignored (`description` too; see `schemaDoc`). There a
+	 * schema has none (`SchemaObjects.read`) but `nullable`, which `looseNullable` reads, so
+	 * a reader that asks this reads its `$ref` target alone.
 	 */
 	readsSiblings(s: Value): boolean {
 		return this.refSiblings || get(s, "$ref") === undefined;

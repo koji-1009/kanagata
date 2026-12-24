@@ -93,6 +93,24 @@
           { "$ref": "#/components/schemas/Name", "maxLength": 0 },
           { "$ref": "#/components/schemas/Base", "maxLength": 0 }
         ]
+      },
+      "Kinds": {
+        "description": "Nor does the not leave out one of the values next to a $ref: kind is any Name.",
+        "type": "object",
+        "properties": { "kind": { "$ref": "#/components/schemas/Name", "enum": ["a", "b"] } },
+        "not": { "required": ["kind"], "properties": { "kind": { "enum": ["a"] } } }
+      },
+      "TypeList": {
+        "description": "A list of types, which 3.0 does not have, is ignored next to a $ref too.",
+        "type": "object",
+        "properties": { "name": { "$ref": "#/components/schemas/Name", "type": ["string", "null"] } }
+      },
+      "Tag": { "description": "A pointer still reaches what is next to a $ref.", "allOf": [{ "$ref": "#/components/schemas/Ext/properties/tag" }] },
+      "NoRef": {
+        "$ref": null,
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "$ref": null, "type": "integer" } }
       }
     }
   }

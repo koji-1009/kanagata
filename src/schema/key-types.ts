@@ -64,9 +64,10 @@ export function keyAdmits(
 }
 
 /** The template a template literal type of keys is, as `object` compares templates: its segments. */
-export function templateOf(t: Extract<Ty, { kind: "template" }>): Template {
-	return { seq: t.seq, key: t };
-}
+export const templateOf = (key: Ty): Template => ({
+	seq: (key as Extract<Ty, { kind: "template" }>).seq,
+	key,
+});
 
 /** Whether the keys `propertyNames` admits (`propertyKeys`) say which keys the object has, as the object type reads them. */
 export function readsKeys(keys: Ty | undefined): boolean {

@@ -8,6 +8,9 @@ export interface schemas {
   Extensions: Extensions;
   Fallback: Fallback;
   Closed: Closed;
+  Named: Named;
+  Apart: Apart;
+  Shared: Shared;
   ClosedExtensions: ClosedExtensions;
 }
 
@@ -26,6 +29,26 @@ export type Fallback = {
 /** Without patternProperties, a closed object admits no key, whatever propertyNames admits. */
 export type Closed = {
   [key: string]: never;
+};
+
+/** A property the pattern's index signature does not apply to adds nothing to its type. */
+export type Named = {
+  id?: number;
+  [key: `x-${string}`]: string;
+};
+
+/** Nor does a pattern that shares no key with it. */
+export type Apart = {
+  [key: `y-${string}`]: boolean;
+  [key: `x-${string}`]: string;
+};
+
+/** One that shares some of its keys does, and so does a property it applies to. */
+export type Shared = {
+  "x-id"?: number;
+  "x-y"?: boolean;
+  [key: `x-${string}-y`]: boolean;
+  [key: `x-${string}`]: string | boolean | number | undefined;
 };
 
 /** The keys patternProperties gives a value are the only ones a closed object admits. */

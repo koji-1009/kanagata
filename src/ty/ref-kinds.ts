@@ -98,11 +98,12 @@ function refKindedParts(
 		case "inter": {
 			let items = t.items.map((u) => go(u, true));
 			// What a reference written out is made of may be written out in turn.
-			let written = writtenOut(items, components);
+			const read = (type: Ty) => go(type, true);
+			let written = writtenOut(items, components, read);
 			while (written !== undefined) {
-				items = written.map((u) => go(u, true));
+				items = written;
 				changed = true;
-				written = writtenOut(items, components);
+				written = writtenOut(items, components, read);
 			}
 			if (changed || isDeferred(t)) out = inter(items);
 			// With references written out, it may meet nowhere (`meetsNowhere`).
@@ -124,9 +125,14 @@ function refKindedParts(
  * meets each member of the reference's type with the other parts on its own, and
  * `string & { y?: string }` admits every string, so `Value & { y?: string }` with `Value`
  * being `{ x?: number } | string` is `{ x?: number; y?: string }`. It reads `null` met
- * with an object type, and two other kinds, as `never`. undefined where none is.
+ * with an object type, and two other kinds, as `never`. undefined where none is. Each type
+ * written out is gone through once, by `read`: the names kept in it stay.
  */
-function writtenOut(items: Ty[], components: Components): Ty[] | undefined {
+function writtenOut(
+	items: Ty[],
+	components: Components,
+	read: (type: Ty) => Ty,
+): Ty[] | undefined {
 	const rows = items.map(unionMembers);
 	const kinds = rows.map((ms) => ms.flatMap((m) => memberKinds(m) ?? []));
 	const apart = (k: ValueKind, o: ValueKind) =>
@@ -147,7 +153,7 @@ function writtenOut(items: Ty[], components: Components): Ty[] | undefined {
 			const type = components.type(m as RefTy);
 			if (going.has(type)) return m;
 			own = true;
-			return type;
+			return read(type);
 		});
 		if (!own) return t;
 		written = true;

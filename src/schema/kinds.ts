@@ -332,11 +332,17 @@ const typedKinds = ({ only, some, made }: Said): readonly string[] =>
 /**
  * The kinds the object and array keywords of a schema and of the schemas it applies make
  * it, where these do not name the kinds of all its values: values of the other kinds pass
- * it as its keywords for them say (passing.ts). None where its `if`, `then` or `else` are
- * of objects or arrays and it is not: its own type says those, not `passed`.
+ * it as its keywords for them say (passing.ts). Where its `if`, `then` or `else` are of
+ * objects or arrays and its other keywords are not, its own type is of every kind its
+ * keywords are of, if they are of several (`keywordsOf`): then those kinds.
  */
-export const typelessKinds = (cx: Reader, m: Value): string[] =>
-	kindsUnnamed(kindsSaid(cx, m));
+export function typelessKinds(cx: Reader, m: Value): string[] {
+	const said = kindsSaid(cx, m);
+	if (said.only !== undefined || !(m instanceof JsonObject)) return [];
+	return kindsUnnamed(said).length === 0 && keywordKinds(cx, m, true).length > 1
+		? kindsOf(cx, m)
+		: [...said.made];
+}
 
 function kindsUnnamed({ only, made, asked }: Said): string[] {
 	const passes =

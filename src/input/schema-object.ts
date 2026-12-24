@@ -17,8 +17,9 @@ export class SchemaObjects {
 
 	/**
 	 * A Schema Object as the document's version defines it: in 3.1 and 3.2 as written; in
-	 * 3.0 without the keywords a 3.0 Schema Object does not define (`NOT_IN_30`), in it and
-	 * in the schemas it holds, so that no reader sees them. A schema without them is itself,
+	 * 3.0 without the keywords a 3.0 Schema Object does not define (`NOT_IN_30`) or that are
+	 * next to a `$ref`, which ignores them, in it and in the schemas it holds, so that no
+	 * reader sees them. A schema without them is itself,
 	 * and one with them always gives the same schema, so schemas stay matched by identity
 	 * (`Components.key`). Every schema is read through this: the document's (`schema`), the
 	 * components (`Components.key`), and every `$ref` target.
@@ -34,7 +35,9 @@ export class SchemaObjects {
 		}
 		const known = this.#read30.get(v);
 		if (known !== undefined) return known;
-		const type = v.get("type");
+		// Next to a $ref nothing applies, but `nullable` where an option reads it (`looseNullable`).
+		const alone = typeof v.get("$ref") === "string";
+		const type = alone ? undefined : v.get("type");
 		if (type !== undefined && typeof type !== "string")
 			throw new DiagError(
 				child(at, "type"),
@@ -43,9 +46,8 @@ export class SchemaObjects {
 		let changed = false;
 		const entries: [string, Value][] = [];
 		for (const [k, x] of v.entries) {
-			const read = NOT_IN_30.has(k)
-				? undefined
-				: this.#held(k, x, child(at, k));
+			const left = alone ? k !== "$ref" && k !== "nullable" : NOT_IN_30.has(k);
+			const read = left ? undefined : this.#held(k, x, child(at, k));
 			if (read !== x) changed = true;
 			if (read !== undefined) entries.push([k, read]);
 		}

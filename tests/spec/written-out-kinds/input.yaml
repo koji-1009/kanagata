@@ -1,0 +1,19 @@
+openapi: 3.1.0
+info: { title: References to types of several kinds, version: "1" }
+paths: {}
+components:
+  schemas:
+    Tree:
+      description: An object with another tree, or an array.
+      type: [object, array]
+      properties:
+        a: { $ref: "#/components/schemas/Tree", required: [a] }
+    Rooted:
+      description: Tree is written out here, and in it as far as a Tree inside its own type, which keeps its name.
+      $ref: "#/components/schemas/Tree"
+      required: [a]
+    Duration: { type: string, pattern: "^-?[0-9]+s$" }
+    Timeout:
+      description: Duration is several types of one kind, so it keeps its name.
+      $ref: "#/components/schemas/Duration"
+      pattern: ^(5|10)s$

@@ -129,10 +129,19 @@ function ownPassed(
 			? undefined
 			: (refuted(cx, cond, [m, ...parents]) ??
 				((m.get("else") ?? true) === true ? undefined : UNKNOWN));
+	// The objects (arrays) an `if` names by `type` are not in the type of `m`, which is of
+	// other kinds: any may be one it admits.
+	const names =
+		(kind === "object" || kind === "array") &&
+		cond instanceof JsonObject &&
+		typeKinds(cx, cond)?.includes(kind);
 	if (not !== undefined)
 		parts.push(
 			union([
-				inter([inner(cond as Value), inner(m.get("then") ?? true)]),
+				inter([
+					names ? KIND_TY[kind] : inner(cond as Value),
+					inner(m.get("then") ?? true),
+				]),
 				...unionMembers(not).map((x) =>
 					inter([x, inner(m.get("else") ?? true)]),
 				),

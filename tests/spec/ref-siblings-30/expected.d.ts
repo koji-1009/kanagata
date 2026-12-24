@@ -52,6 +52,10 @@ export interface schemas {
   NotBase: NotBase;
   NotName: NotName;
   Listed: Listed;
+  Kinds: Kinds;
+  TypeList: TypeList;
+  Tag: Tag;
+  NoRef: NoRef;
 }
 
 export type Base = {
@@ -146,3 +150,20 @@ export type NotName = number | boolean | null | unknown[] | Record<string, unkno
 
 /** Nor do they reject the values the schema lists, which are of the first member alone. */
 export type Listed = ("a" | "b") & Name;
+
+/** Nor does the not leave out one of the values next to a $ref: kind is any Name. */
+export type Kinds = {
+  kind?: Name;
+};
+
+/** A list of types, which 3.0 does not have, is ignored next to a $ref too. */
+export type TypeList = {
+  name?: Name;
+};
+
+/** A pointer still reaches what is next to a $ref. */
+export type Tag = string;
+
+export type NoRef = {
+  id: number;
+};

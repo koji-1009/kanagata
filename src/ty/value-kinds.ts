@@ -127,13 +127,13 @@ export function kindsWith(
 	}
 	if (t.kind === "ref") return ref(t);
 	if (t.kind !== "union") return memberKinds(t);
-	const kinds: ValueKind[] = [];
+	const kinds = new Set<ValueKind>();
 	for (const m of t.items) {
-		const k = of(m);
-		if (k === undefined) return undefined;
-		kinds.push(...k);
+		const own = of(m);
+		if (own === undefined) return undefined;
+		for (const k of own) kinds.add(k);
 	}
-	return kinds;
+	return [...kinds];
 }
 
 /** `kindsWith`, a reference of the kinds it has (`withRefKinds`). */

@@ -89,7 +89,7 @@ export function oneOfMembers(
 		keysOnly(cx, m, undefined, declared)?.filter((k) => !left.has(k)),
 	);
 	const each = shared(cx, members, exclusive(keys, tys));
-	return apart(cx, members, each, parents, left, keys, unsaid);
+	return apart(cx, members, each, parents, left, keys, unsaid, tys);
 }
 
 /**
@@ -98,7 +98,8 @@ export function oneOfMembers(
  * those. Not where `exclusive` reads both (each asks only for `keys`), nor where the two
  * types meet nowhere, as no value is of both. `parents` are the schemas that read the
  * same value, `left` the keys left out of this view; `unsaid` gets the members a member
- * is left wider for, as TypeScript cannot say what they do not admit.
+ * is left wider for, as TypeScript cannot say what they do not admit. `whole` are the types
+ * of all each member admits, where `tys` leave out what others admit too.
  */
 export function apart(
 	cx: Ctx,
@@ -108,6 +109,7 @@ export function apart(
 	left: ReadonlySet<string> = new Set(),
 	keys: readonly (string[] | undefined)[] = [],
 	unsaid: Set<number> = new Set(),
+	whole: Ty[] = tys,
 ): Ty[] {
 	const known = new Map<number, Ty | undefined>();
 	const oneSided = cx.version.requiredOneSided ? left : undefined;
@@ -128,15 +130,30 @@ export function apart(
 	// kind another member admits every value of match both.
 	const inBoth = (m: Ty, i: number) =>
 		memberKinds(m)?.every((k) => k !== "object" && !alone(said(), i, k));
+	// Whether a member asks for all the keys another does and more: what it admits, that
+	// other does, so leaving that one's out leaves out this one's.
+	const within = once(() =>
+		keys.map(
+			(own) =>
+				own !== undefined &&
+				keys.some(
+					(ks) =>
+						ks !== undefined &&
+						ks.length < own.length &&
+						ks.every((key) => own.includes(key)),
+				),
+		),
+	);
 	return tys.map((ty, i) => {
 		const t =
 			keys[i] === undefined
 				? ty
 				: union(unionMembers(ty).filter((m) => !inBoth(m, i)));
 		const asked: number[] = [];
-		const others = tys.flatMap((u, j) => {
+		const others = tys.flatMap((narrowed, j) => {
 			if (j === i || (keys[i] !== undefined && keys[j] !== undefined))
 				return [];
+			const u = within()[j] ? narrowed : (whole[j] as Ty);
 			if (apartKinds(kinds[i], kinds[j]) || inter([t, u]).kind === "never")
 				return [];
 			const l = refutes(j);
