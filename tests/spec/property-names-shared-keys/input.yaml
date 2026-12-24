@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info: { title: Keys that a pattern's index signature applies to and propertyNames names or leaves out, version: "1" }
+paths: {}
+components:
+  schemas:
+    NamedLast:
+      description: The keys -y$ and the last two patterns share name x-y and z-y, which the signature by -y$ admits.
+      type: object
+      patternProperties: { "-y$": { type: string }, "^x-": { type: string }, "^z-": { type: integer } }
+      propertyNames: { pattern: "-y$" }
+    LeftOut:
+      description: A pattern that shares too many keys with propertyNames keeps its own, a11 among them, which cannot be there.
+      type: object
+      properties: { a11: { type: string } }
+      allOf:
+        - type: object
+          patternProperties: { "[0-9]{2}$": { type: string } }
+          propertyNames: { pattern: "^[0-9]{2}" }

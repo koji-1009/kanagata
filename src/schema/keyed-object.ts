@@ -75,9 +75,11 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 	// A pattern's signature is by the keys propertyNames admits too: all of its own where
 	// they are, else the keys each template of propertyNames shares with it, written as
 	// templates (see `meet`). Where those are too many to read, or more strings than
-	// kanagata writes, it stays.
-	const signatures: Keyed[] = [];
+	// kanagata writes, it stays. Their types are written once every property is named, which
+	// they admit.
+	const shared: { t: Template; ty: Ty }[] = [];
 	for (const [i, k] of d.keyed.entries()) {
+		const exact = { t: k.t, ty: d.exact[i] as Ty };
 		const both = own.some((n) => includes(n, k.t))
 			? [k.t]
 			: own.map((n) => meet(n, k.t));
@@ -86,28 +88,18 @@ export function keyedObject(d: Draft, keys: Ty): Ty {
 				child(child(d.at, "patternProperties"), k.pattern),
 				manyNote(MAX_VALUES, "keys", "typed by the pattern's keys"),
 			);
-		if (both.some((m) => m === undefined || m === "many"))
-			signature(
-				signatures,
-				k.t.key,
-				signatureType(d, d.exact[i] as Ty, within(k.t)),
-			);
+		if (both.some((m) => m === undefined || m === "many")) shared.push(exact);
 		else
 			for (const t of (both as (Template | Template[])[]).flat())
-				if (t === k.t)
-					signature(
-						signatures,
-						t.key,
-						signatureType(d, d.exact[i] as Ty, within(t)),
-					);
+				if (t === k.t) shared.push(exact);
 				else if (strings(t) !== undefined) nameAll(d, t, admits);
-				else
-					signature(
-						signatures,
-						t.key,
-						signatureType(d, inter(types(d, t)), within(t)),
-					);
+				else shared.push({ t, ty: inter(types(d, t)) });
 	}
+	// A pattern's keys can be ones propertyNames does not admit, where its signature stays.
+	if (shared.length > 0) d.props.push(...outside(d, admits).map(neverProp));
+	const signatures: Keyed[] = [];
+	for (const { t, ty } of shared)
+		signature(signatures, t.key, signatureType(d, ty, within(t)));
 	// A template whose keys a pattern's include has that pattern's signature, and one a
 	// pattern of every key, or one no template says, matches has their types:
 	// additionalProperties applies to none of them. Any other template's have the type of the
