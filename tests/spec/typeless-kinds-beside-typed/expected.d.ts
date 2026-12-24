@@ -17,7 +17,7 @@ export interface paths {
               a: string;
               b?: never;
             } | Blob | string;
-            /** contentMediaType says a file only next to a type that names strings. */
+            /** Next to object keywords without a type, contentMediaType says no file. */
             untyped: {
               b: {} | null;
             } | string;

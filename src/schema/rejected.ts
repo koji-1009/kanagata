@@ -7,8 +7,9 @@ import { equalValues } from "../ty/literal.ts";
 import { NEVER, type Ty, unionMembers, type ValueKind } from "../ty/ty.ts";
 import { ofKinds } from "../ty/value-kinds.ts";
 import { accepts } from "./accepts.ts";
+import { isUntypedFile } from "./binary.ts";
 import type { Ctx, Reader } from "./ctx.ts";
-import { looseNull, typeKinds } from "./kinds.ts";
+import { kindsBeside, looseNull, typeKinds } from "./kinds.ts";
 import { once } from "./lazy.ts";
 import { excluded, refuted } from "./not.ts";
 import { admitting } from "./number.ts";
@@ -94,10 +95,12 @@ export function withoutRejected(cx: Ctx, v: JsonObject, at: string, t: Ty): Ty {
 	const literals = all.some(listsLiteral);
 	const schemas = literals ? withAllOf(cx, v) : [];
 	const own = allAdmitting(schemas.map((s) => admitting(cx, s)));
-	const choices = choicesAdmitting(cx, schemas);
+	const choicesOf = (each: JsonObject[]) =>
+		choicesAdmitting(cx, each, [v, ...cx.around]);
+	const choices = choicesOf(schemas);
 	const ofNull =
 		literals && cx.options.looseNullable
-			? choicesAdmitting(cx, withAllOf(cx, v, new Set(), true))
+			? choicesOf(withAllOf(cx, v, new Set(), true))
 			: choices;
 	const admits = (m: Ty) =>
 		own(m) && (m.kind === "null" ? ofNull(m) : choices(m));
@@ -187,28 +190,42 @@ const allAdmitting =
  * members' keywords decide it (`accepts`): oneOf admits a value only one member admits,
  * and neither one no member admits. A value the schema's own keywords narrow its kind to
  * (`maxLength: 0` for `""`, an `enum`) is one the members' types do not list, so `shared`
- * and the members' types do not leave it out.
+ * and the members' types do not leave it out. A member that is a file here without `type`
+ * (`isUntypedFile`) admits the values of the kinds its type is of, beside `applying`.
  */
 function choicesAdmitting(
-	cx: Reader,
+	cx: Ctx,
 	schemas: JsonObject[],
+	applying: readonly JsonObject[],
 ): (t: Ty) => boolean {
 	const groups = schemas.flatMap((s) =>
 		["oneOf", "anyOf"].flatMap((key) => {
 			const ms = s.get(key);
-			return Array.isArray(ms) ? [{ one: key === "oneOf", ms }] : [];
+			if (!Array.isArray(ms)) return [];
+			// The kinds of a member that is a file without `type`, read once for all values.
+			const each = ms.map((m) => ({
+				m,
+				file: once(() =>
+					m instanceof JsonObject && isUntypedFile(cx, m)
+						? (kindsBeside(cx, [...applying, m], ms) as ValueKind[])
+						: undefined,
+				),
+			}));
+			return [{ one: key === "oneOf", each }];
 		}),
 	);
 	return (t) => {
 		if (t.kind !== "lit" && t.kind !== "null") return true;
 		const x = t.kind === "lit" ? parse(t.text) : null;
-		return groups.every(({ one, ms }) => {
+		return groups.every(({ one, each }) => {
 			// Members that may admit it, and those that do: as few as decide are asked.
 			let may = false;
 			let does = 0;
-			for (const m of ms) {
+			for (const { m, file } of each) {
 				const a = m instanceof JsonObject ? accepts(cx, m, x) : m !== false;
-				if (a === false) continue;
+				const kinds = file();
+				if (a === false || (kinds !== undefined && !ofKinds(kinds, t)))
+					continue;
 				if (!one) return true;
 				may = true;
 				if (a === true && ++does === 2) return false;

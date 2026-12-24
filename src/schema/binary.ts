@@ -3,9 +3,11 @@
 import { isBinaryMedia } from "../client.ts";
 import { JsonObject, type Value } from "../input/json.ts";
 import { additional, applied, restItems } from "../input/vocab.ts";
-import { BLOB, type Ty } from "../ty/ty.ts";
+import { union } from "../ty/algebra.ts";
+import { BLOB, type Ty, type ValueKind } from "../ty/ty.ts";
+import { KIND_TY } from "../ty/value-kinds.ts";
 import type { Ctx, RawPosition, Reader } from "./ctx.ts";
-import { text } from "./kinds.ts";
+import { keywordKinds, kindsBeside, text, typeKinds } from "./kinds.ts";
 import {
 	type Answers,
 	admitsNone,
@@ -94,6 +96,7 @@ function bytesIn(
 		isBinaryString(cx, v, encoded)
 	)
 		return true;
+	if (isUntypedBinary(cx, v, encoded)) return true;
 	if (pos !== "part") return false;
 	return items.some((s) => s !== undefined && at(s, "part"));
 }
@@ -155,6 +158,41 @@ export function isBinaryString(
 		v.str("format") === "binary"
 	)
 		return true;
+	return isBinaryContent(v, encoded);
+}
+
+/**
+ * Whether a schema without `type` says raw bytes, as OpenAPI 3.1 and 3.2 write them. One
+ * whose keywords say it is an object or an array is that.
+ */
+export const isUntypedBinary = (
+	cx: Reader,
+	v: JsonObject,
+	encoded: boolean,
+): boolean =>
+	isBinaryContent(v, encoded) &&
+	typeKinds(cx, v) === undefined &&
+	keywordKinds(cx, v).length === 0;
+
+/** Whether a schema without `type` says raw bytes (`isUntypedBinary`) where a string may be bytes. */
+export const isUntypedFile = (cx: Ctx, v: JsonObject): boolean =>
+	mayBeBytes(cx.here) && isUntypedBinary(cx, v, cx.encoded);
+
+/**
+ * The type of a schema that is an `isUntypedFile`: a `Blob` for the strings among the kinds
+ * the schemas that apply to the value say it is of (`kindsBeside`), any value of the others.
+ */
+export const untypedBinary = (cx: Ctx, v: JsonObject): Ty | undefined =>
+	isUntypedFile(cx, v)
+		? union(
+				kindsBeside(cx, [v, ...cx.around]).map((k) =>
+					k === "string" ? BLOB : KIND_TY[k as ValueKind],
+				),
+			)
+		: undefined;
+
+/** Whether a schema's `contentMediaType` or `contentEncoding` says raw bytes (see `isBinaryString`). */
+function isBinaryContent(v: JsonObject, encoded: boolean): boolean {
 	if (encoded) return false;
 	const media = v.str("contentMediaType");
 	return media === undefined

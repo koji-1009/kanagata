@@ -15,7 +15,7 @@ import {
 } from "../ty/ty.ts";
 import { KIND_TY } from "../ty/value-kinds.ts";
 import { array } from "./array.ts";
-import { strings } from "./binary.ts";
+import { strings, untypedBinary } from "./binary.ts";
 import type { Ctx } from "./ctx.ts";
 import type { Reading } from "./evaluated.ts";
 import { readsKeys } from "./key-types.ts";
@@ -67,6 +67,8 @@ export function own(cx: Ctx, v: JsonObject, at: string, read: Reading): Ty {
 				: undefined;
 	if (one !== undefined)
 		return union([...new Set([one, ...said().left])].map(kind));
+	const file = untypedBinary(cx, v);
+	if (file !== undefined) return file;
 	// Keywords for strings and numbers without type constrain those kinds alone.
 	const s = text(v);
 	const n = numeric(cx, v, false);

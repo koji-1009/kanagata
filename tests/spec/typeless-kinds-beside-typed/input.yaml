@@ -28,7 +28,7 @@ paths:
                   additionalProperties: false
                   anyOf: [{ required: [b], anyOf: [{ $ref: "#/components/schemas/Png" }, { minProperties: 1 }] }, { required: [a] }]
                 untyped:
-                  description: contentMediaType says a file only next to a type that names strings.
+                  description: Next to object keywords without a type, contentMediaType says no file.
                   type: [object, string]
                   allOf: [{ required: [b], contentMediaType: image/png }]
       responses: { "204": { description: ok } }

@@ -833,6 +833,36 @@ test("the kinds of a schema, and whether it names arrays, are read once, however
 	);
 });
 
+test("the kinds of a file without type are read once beside the values listed with it", () => {
+	// Read for each file, the 4,000 members are read 2,000 times, for longer than a test may take.
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			paths: {
+				"/a": {
+					post: {
+						requestBody: {
+							content: {
+								"*/*": {
+									schema: {
+										anyOf: Array.from({ length: 4000 }, (_, i) =>
+											i % 2
+												? { contentMediaType: `image/x${i}` }
+												: { const: `v${i}` },
+										),
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		}),
+	);
+	assert.match(code, /\bBlob\b/);
+	assert.match(code, /"v3998"/);
+});
+
 test("schemas that all reach one another are read once, however many ways lead through them", () => {
 	// Read once for each way, each of these is read in every order of the others.
 	const names = Array.from({ length: 8 }, (_, i) => `M${i}`);

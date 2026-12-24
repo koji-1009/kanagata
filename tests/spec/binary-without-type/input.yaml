@@ -1,0 +1,112 @@
+# Raw binary as OpenAPI 3.1 and 3.2 write it, without type: a file, beside the other kinds that the schemas that apply with it say.
+openapi: 3.2.0
+paths:
+  /parts:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { contentMediaType: image/png }
+                raw: { contentEncoding: binary }
+                named: { $ref: "#/components/schemas/Raw" }
+                list: { type: array, items: { $ref: "#/components/schemas/Raw" } }
+                text: { contentMediaType: text/plain, description: A text media type says no kind of value. }
+                encoded: { contentMediaType: image/png, contentEncoding: base64, description: Nor does an encoding. }
+                encodedBeside: { $ref: "#/components/schemas/Raw", contentEncoding: base64 }
+                any: { description: Nor does a schema without keywords. }
+                sized: { contentMediaType: image/png, maxLength: 100, description: Of its text; its bytes are not counted. }
+                string: { allOf: [{ type: string }, { contentMediaType: image/png }] }
+                stringBeside: { type: string, allOf: [{ contentMediaType: image/png }] }
+                or: { type: [object, string], allOf: [{ contentMediaType: image/png }], description: The strings alone are a file. }
+                orNull: { anyOf: [{ contentMediaType: image/png }, { type: "null" }] }
+                orKeyed: { anyOf: [{ contentMediaType: image/png }, { properties: { a: { type: string } } }], description: Each member says its own. }
+                orReferred: { oneOf: [{ $ref: "#/components/schemas/Object" }, { $ref: "#/components/schemas/Raw" }] }
+                orComposed: { oneOf: [{ $ref: "#/components/schemas/Composed" }, { $ref: "#/components/schemas/Raw" }], description: Its strings alone are left out of the others. }
+                orDescribed: { oneOf: [{ $ref: "#/components/schemas/Object" }, { allOf: [{ $ref: "#/components/schemas/Raw" }] }] }
+                orEither: { oneOf: [{ $ref: "#/components/schemas/Object" }, { oneOf: [{ contentMediaType: image/png }, { type: "null" }] }] }
+                nullTwice: { oneOf: [{ type: "null" }, { oneOf: [{ contentMediaType: image/png }, { type: "null" }] }], description: Both admit null. }
+                orItems: { oneOf: [{ items: { type: string } }, { contentMediaType: image/png }] }
+                inTwo: { oneOf: [{ contentMediaType: image/png }, { type: object }], anyOf: [{ contentMediaType: image/jpeg }, { type: array }], description: Each is beside what the other group says. }
+                oneOrNull: { oneOf: [{ contentMediaType: image/png }, { type: "null" }, { const: 1 }] }
+                within: { allOf: [{ oneOf: [{ contentMediaType: image/png }, { type: "null" }] }] }
+                typed: { type: [string, "null"], anyOf: [{ contentMediaType: image/png }, { contentMediaType: image/jpeg }], description: "Each admits null, as the type says." }
+                typedBeside: { allOf: [{ anyOf: [{ contentMediaType: image/png }, { type: object }] }, { type: [string, "null", object] }] }
+                inBoth: { type: [string, object], oneOf: [{ contentMediaType: image/png }, { type: object }], description: "Each admits an object, as the type says." }
+                keyedTarget: { $ref: "#/components/schemas/Keyed", contentMediaType: image/png }
+                orObject: { contentMediaType: image/png, anyOf: [{ type: object }, {}] }
+                object: { $ref: "#/components/schemas/Object", contentMediaType: image/png, description: An object is no file. }
+                keyed: { contentMediaType: image/png, properties: { a: { type: string } } }
+                drawing: { $ref: "#/components/schemas/Drawing" }
+                sketch: { $ref: "#/components/schemas/Sketch" }
+                upload: { $ref: "#/components/schemas/Upload" }
+                condition: { if: { contentMediaType: image/png }, then: { type: object }, description: Every value passes the if. }
+                conditional: { if: { type: string }, then: { contentMediaType: image/png }, else: { type: object } }
+            encoding:
+              file: { contentType: "image/png, image/jpeg" }
+              text: { contentType: "text/plain, text/csv" }
+              or: { contentType: "application/xml, text/csv" }
+      responses:
+        "200":
+          description: ""
+          content:
+            "*/*": { schema: { contentMediaType: image/png } }
+            application/json: { schema: { contentMediaType: image/png } }
+  /other-keys:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, additionalProperties: { contentMediaType: image/png } }
+            encoding: { a: { contentType: "image/png, image/jpeg" } }
+          multipart/x-or:
+            schema: { type: object, additionalProperties: { type: [string, object], allOf: [{ contentMediaType: image/png }] } }
+            encoding: { a: { contentType: "application/xml, text/csv" } }
+          multipart/x-condition:
+            schema: { type: object, additionalProperties: { contentMediaType: image/png, if: { type: object }, then: { type: object, required: [a] } } }
+            encoding: { a: { contentType: "application/xml, text/csv" } }
+          multipart/x-null:
+            schema: { type: object, additionalProperties: { anyOf: [{ contentMediaType: image/png }, { type: "null" }] } }
+            encoding: { a: { contentType: "image/png, image/jpeg" } }
+          multipart/x-list:
+            schema: { type: object, additionalProperties: { type: array, items: { contentMediaType: image/png } } }
+            encoding: { a: { contentType: "image/png, image/jpeg" } }
+          multipart/x-encoded:
+            schema: { type: object, additionalProperties: { contentMediaType: image/png, contentEncoding: base64 } }
+            encoding: { a: { contentType: "image/png, image/jpeg" } }
+          multipart/x-any:
+            schema: { type: object, additionalProperties: { description: Any value. } }
+            encoding: { a: { contentType: text/plain } }
+          application/x-www-form-urlencoded:
+            schema: { type: object, additionalProperties: { contentMediaType: image/png } }
+            encoding: { a: { contentType: "image/png, image/jpeg" } }
+      responses: { "204": { description: "" } }
+  /text:
+    post:
+      description: A URL-encoded form has the text of a file, whose type is the file's unless it is JSON.
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, additionalProperties: { type: string, allOf: [{ contentMediaType: image/png }] } }
+            encoding: { a: { contentType: "image/png, image/jpeg" }, b: { contentType: application/json } }
+      responses: { "204": { description: "" } }
+  /positions:
+    post:
+      requestBody:
+        content:
+          multipart/mixed:
+            schema: { type: array, prefixItems: [{ type: object }, { contentMediaType: image/png }], items: { contentMediaType: image/png } }
+            prefixEncoding: [{}, { contentType: "image/png, image/jpeg" }]
+            itemEncoding: { contentType: "image/png, image/jpeg" }
+      responses: { "204": { description: "" } }
+components:
+  schemas:
+    Raw: { contentMediaType: image/png }
+    Object: { type: object, properties: { a: { type: string } } }
+    Composed: { allOf: [{ $ref: "#/components/schemas/Object" }, { type: object, properties: { b: { type: string } } }] }
+    Keyed: { properties: { a: { type: string } } }
+    Drawing: { type: object, contentMediaType: image/png }
+    Sketch: { contentMediaType: image/png, properties: { a: { type: string } } }
+    Upload: { type: file, contentMediaType: image/png, description: A type JSON Schema does not have. }
