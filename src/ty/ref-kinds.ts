@@ -98,11 +98,16 @@ function refKindedParts(
 		case "inter": {
 			let items = t.items.map((u) => go(u, true));
 			// What a reference written out is made of may be written out in turn.
-			let written = writtenOut(items, components);
+			const types = new Set<Ty>();
+			let written = writtenOut(items, components, types);
 			while (written !== undefined) {
+				// In a union with other types, those written out are not gone through themselves.
+				const entered = [...types].filter((type) => !going.has(type));
+				for (const type of entered) going.add(type);
 				items = written.map((u) => go(u, true));
+				for (const type of entered) going.delete(type);
 				changed = true;
-				written = writtenOut(items, components);
+				written = writtenOut(items, components, types);
 			}
 			if (changed || isDeferred(t)) out = inter(items);
 			// With references written out, it may meet nowhere (`meetsNowhere`).
@@ -124,9 +129,14 @@ function refKindedParts(
  * meets each member of the reference's type with the other parts on its own, and
  * `string & { y?: string }` admits every string, so `Value & { y?: string }` with `Value`
  * being `{ x?: number } | string` is `{ x?: number; y?: string }`. It reads `null` met
- * with an object type, and two other kinds, as `never`. undefined where none is.
+ * with an object type, and two other kinds, as `never`. undefined where none is. The types
+ * written out are added to `types`.
  */
-function writtenOut(items: Ty[], components: Components): Ty[] | undefined {
+function writtenOut(
+	items: Ty[],
+	components: Components,
+	types: Set<Ty>,
+): Ty[] | undefined {
 	const rows = items.map(unionMembers);
 	const kinds = rows.map((ms) => ms.flatMap((m) => memberKinds(m) ?? []));
 	const apart = (k: ValueKind, o: ValueKind) =>
@@ -147,6 +157,7 @@ function writtenOut(items: Ty[], components: Components): Ty[] | undefined {
 			const type = components.type(m as RefTy);
 			if (going.has(type)) return m;
 			own = true;
+			types.add(type);
 			return type;
 		});
 		if (!own) return t;

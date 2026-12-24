@@ -863,6 +863,31 @@ test("the kinds of a file without type are read once beside the values listed wi
 	assert.match(code, /"v3998"/);
 });
 
+test("the kinds of a union are counted once, however many of its members are of each", () => {
+	// Counted for each member, those of the first of n levels are 2^n.
+	const n = 28;
+	const { code } = generate(
+		JSON.stringify({
+			openapi: "3.1.0",
+			components: {
+				schemas: {
+					...Object.fromEntries(
+						Array.from({ length: n }, (_, i) => {
+							const next = { $ref: `#/components/schemas/L${i + 1}` };
+							const own = { type: "object", properties: { a: {} } };
+							return [`L${i}`, { anyOf: [next, { allOf: [next, own] }] }];
+						}),
+					),
+					[`L${n}`]: { type: "object", properties: { b: {} } },
+				},
+			},
+		}),
+	);
+	assert.ok(
+		code.includes("export type L27 = L28 | L28 & {\n  a?: unknown;\n};"),
+	);
+});
+
 test("schemas that all reach one another are read once, however many ways lead through them", () => {
 	// Read once for each way, each of these is read in every order of the others.
 	const names = Array.from({ length: 8 }, (_, i) => `M${i}`);

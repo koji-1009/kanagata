@@ -83,6 +83,7 @@
 - Ignore every keyword next to a `$ref` in OpenAPI 3.0 documents, as 3.0 says: some were read where a `not`, a `oneOf` or listed values are, so `kind: { $ref: Text, enum: [a, b] }` next to `not: { required: [kind], properties: { kind: { enum: [a] } } }` was `Text & "b"`; and a `type` there that is a list was an error ([#205](https://github.com/koji-1009/kanagata/pull/205))
 - Leave out of a `oneOf` member the objects that two other members admit: `oneOf: [{ required: [a] }, { required: [b] }, { required: [a, b], properties: { c: { type: string } } }]` admits no object with `a` and `b`, which its type had ([#205](https://github.com/koji-1009/kanagata/pull/205))
 - Keep the `null`, arrays and strings that a schema's `type` names where a member or the schema a `$ref` names has an `if`, `then` or `else` of objects (or arrays), and its other keywords are of other kinds: `{ type: [object, "null"], allOf: [{ $ref: Closed }] }`, where `Closed` is `{ pattern: "^x", if: { required: [a] }, then: { properties: { a: true }, additionalProperties: false } }`, admitted no `null` ([#205](https://github.com/koji-1009/kanagata/pull/205))
+- Type a schema of several kinds that refers to itself with keywords next to the `$ref` (`Tree: { type: [object, array], properties: { a: { $ref: Tree, required: [a] } } }`) where another schema refers to it so too, and a chain of 20 schemas whose `anyOf` each names the next one twice, instead of ending with `Maximum call stack size exceeded` ([#205](https://github.com/koji-1009/kanagata/pull/205))
 
 ## 1.0.1
 
