@@ -257,22 +257,11 @@ export class Documents {
 		let found = this.#find(r, base, at);
 		if (found instanceof GenerateError && this.#indexThrough())
 			found = this.#find(r, base, at);
-		if (found instanceof GenerateError) this.#missed++;
-		else this.#located.set(key, found);
+		if (!(found instanceof GenerateError)) this.#located.set(key, found);
 		return found;
 	}
 
 	readonly #located = new Map<string, Located>();
-
-	/**
-	 * How many times a target was not found. It may be later, once another reference leads to
-	 * it, so what was read while this grew may be read otherwise then.
-	 */
-	get missed(): number {
-		return this.#missed;
-	}
-
-	#missed = 0;
 
 	#find(r: string, base: string, at: string): Located | GenerateError {
 		const why = notUriReference(r, base);
